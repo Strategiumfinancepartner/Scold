@@ -284,48 +284,48 @@ function receiveConversationVoice(event) {
 // Windows recognition is weak at free speech. Offer the person's own online provider
 // once, and never send microphone audio anywhere before they agree.
 let speechChoicePending = false;
+// Voice starts straight away. The first time it goes online, say where the audio goes.
 async function withSpeechChoice(start) {
-  const engine = document.querySelector('#voice-engine'), panel = document.querySelector('#voice-review');
-  let asked = true;
-  try { asked = localStorage.getItem('scold-speech-choice') === 'done'; } catch {}
   if (speechChoicePending) return;
-  if (asked || !engine || !panel || engine.value !== 'windows' || conversationVoice) return void start();
   speechChoicePending = true;
   try {
-    const settings = await window.fluffy.getSettings(), ready = settings.configuredProviders || [];
-    const choice = [settings.provider, 'gemini', 'groq'].find(id => ['gemini', 'groq'].includes(id) && ready.includes(id));
-    if (choice) {
-      const name = choice === 'gemini' ? 'Gemini' : 'Groq', company = choice === 'gemini' ? 'Google' : 'Groq';
-      const picked = await new Promise(resolve => {
-        const text = document.createElement('p'), actions = document.createElement('div');
-        text.textContent = 'Windows speech recognition often gets words wrong. ' + name + ' understands speech better, including Urdu, Hindi and mixed speech. ' +
-          'It uses your saved ' + name + ' key and sends your microphone audio to ' + company + ' while voice is on.';
-        actions.className = 'voice-review-options';
-        for (const [label, value] of [['Use ' + name, choice], ['Keep Windows', 'windows']]) {
-          const button = document.createElement('button'); button.type = 'button'; button.textContent = label;
-          button.onclick = () => resolve(value); actions.append(button);
-        }
-        panel.replaceChildren(text, actions); panel.hidden = false;
-      });
-      panel.replaceChildren(); panel.hidden = true;
-      if (picked !== 'windows') { engine.value = picked; engine.dispatchEvent(new Event('change')); }
-      try { localStorage.setItem('scold-speech-choice', 'done'); } catch {}
-    }
+    const engine = conversationVoice ? '' : await refreshSpeechEngine();
+    if (['groq', 'gemini'].includes(engine) && document.querySelector('#voice-engine')?.value === 'auto') showSpeechNotice(engine);
   } catch {} finally { speechChoicePending = false; }
   start();
+}
+function showSpeechNotice(engine) {
+  const panel = document.querySelector('#voice-review');
+  try { if (localStorage.getItem('scold-speech-notice') === engine) return; } catch { return; }
+  if (!panel || !panel.hidden) return;
+  const text = document.createElement('p'), actions = document.createElement('div');
+  text.textContent = 'To understand you well, Scold sends your microphone audio to ' + (engine === 'groq' ? 'Groq' : 'Google') + ' while voice is on, using your saved key.';
+  actions.className = 'voice-review-options';
+  const add = (label, action) => {
+    const button = document.createElement('button'); button.type = 'button'; button.textContent = label;
+    button.onclick = () => { panel.replaceChildren(); panel.hidden = true; try { localStorage.setItem('scold-speech-notice', engine); } catch {} action?.(); };
+    actions.append(button);
+  };
+  add('OK');
+  if (onWindows()) add('Use Windows instead', () => {
+    if (conversationVoice) stopVoiceConversation();
+    stopActiveDictation();
+    const select = document.querySelector('#voice-engine'); select.value = 'windows'; select.dispatchEvent(new Event('change'));
+  });
+  panel.replaceChildren(text, actions); panel.hidden = false;
 }
 function toggleVoiceConversation() {
   if (typeof realtimeVoiceActive === 'function' && realtimeVoiceActive()) return stopRealtimeVoice();
   if (conversationVoice) return stopVoiceConversation();
   stopActiveDictation();
-  if (document.querySelector('#voice-engine')?.value === 'openai-live' && typeof startRealtimeVoice === 'function') return void startRealtimeVoice();
+  if (speechEngine() === 'openai-live' && typeof startRealtimeVoice === 'function') return void startRealtimeVoice();
   if (!voiceListenerInstalled) { window.fluffy.onVoiceEvent(receiveConversationVoice); voiceListenerInstalled = true; }
   const id = 'conversation-' + Date.now() + '-' + Math.random().toString(36).slice(2);
   conversationVoice = { id, parts: [], previewId: '', preview: null };
   if (typeof startBargeIn === 'function') {
     const session = conversationVoice;
     // Online recognition returns words later than Windows, so hold the reply longer for it.
-    const wait = ['gemini', 'groq', 'whisper-local'].includes(document.querySelector('#voice-engine')?.value) ? 4000 : 2500;
+    const wait = ['gemini', 'groq', 'whisper-local'].includes(speechEngine()) ? 4000 : 2500;
     void startBargeIn(session, () => {
       if (conversationVoice !== session) return;
       session.bargedAt = Date.now();

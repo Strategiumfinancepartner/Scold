@@ -6,6 +6,32 @@ let voiceReviewFinish = null;
 function speechLanguage() {
   return document.querySelector('#voice-language')?.value || navigator.language || 'en-US';
 }
+// "Automatic" uses the best recogniser there is a key for: Groq, then Gemini, then Windows.
+const onWindows = () => /Windows/i.test(navigator.userAgent || 'Windows');
+let speechKeys = [], refreshSpeechLanguages = () => {};
+function speechEngine() {
+  const chosen = document.querySelector('#voice-engine')?.value || 'windows';
+  if (chosen !== 'auto') return chosen;
+  return ['groq', 'gemini'].find(id => speechKeys.includes(id)) || (onWindows() ? 'windows' : 'groq');
+}
+async function refreshSpeechEngine() {
+  const before = speechEngine();
+  try { speechKeys = (await window.fluffy.getSettings()).configuredProviders || []; } catch {}
+  if (speechEngine() !== before) refreshSpeechLanguages();
+  describeSpeech();
+  return speechEngine();
+}
+function describeSpeech() {
+  const note = document.querySelector('#voice-summary'), engine = speechEngine();
+  if (!note) return;
+  note.textContent = {
+    groq: 'Voice uses Groq. Your microphone audio goes to Groq while voice is on.',
+    gemini: 'Voice uses Gemini. Your microphone audio goes to Google while voice is on.',
+    windows: 'Voice uses Windows, which often gets words wrong.' + (speechKeys.some(id => ['groq', 'gemini'].includes(id)) ? '' : ' Add a Groq or Gemini key in Settings and voice improves by itself.'),
+    'whisper-local': 'Voice uses the Whisper server on this PC (port 8178).',
+    'openai-live': 'Voice uses OpenAI Live. Your microphone streams to OpenAI while voice is on, and OpenAI bills that audio.'
+  }[engine] || '';
+}
 function uncertainVoice(event) {
   return Number.isFinite(event?.confidence) && event.confidence < 0.72;
 }
@@ -14,19 +40,20 @@ async function initializeSpeechLanguages() {
   const select = document.querySelector('#voice-language');
   if (!select || !window.fluffy?.voiceLanguages) return;
   const engine = document.querySelector('#voice-engine');
-  let saved = '', savedEngine = 'windows', languages = [];
+  let saved = '', savedEngine = 'auto', languages = [];
   try {
     saved = localStorage.getItem('scold-speech-language') || '';
-    savedEngine = localStorage.getItem('scold-speech-engine') || 'windows';
+    // An earlier version asked, and "Keep Windows" was only remembered as an answer.
+    savedEngine = localStorage.getItem('scold-speech-engine') || (localStorage.getItem('scold-speech-choice') === 'done' ? 'windows' : 'auto');
   } catch {}
-  if (engine && ['windows', 'gemini', 'groq', 'whisper-local', 'openai-live'].includes(savedEngine)) engine.value = savedEngine;
+  if (engine && ['auto', 'windows', 'gemini', 'groq', 'whisper-local', 'openai-live'].includes(savedEngine)) engine.value = savedEngine;
   // Windows speech exists only on Windows.
-  if (engine && !/Windows/i.test(navigator.userAgent || 'Windows')) {
+  if (engine && !onWindows()) {
     engine.querySelector?.('option[value="windows"]')?.remove();
-    if (engine.value === 'windows' || !engine.value) engine.value = 'groq';
+    if (engine.value === 'windows' || !engine.value) engine.value = 'auto';
   }
   function populate() {
-    const online = engine && engine.value !== 'windows';
+    const online = engine && speechEngine() !== 'windows';
     select.replaceChildren();
     if (online) {
       for (const [label, value] of [['Automatic / mixed speech', 'auto'], ['English', 'en'], ['Urdu', 'ur'], ['Hindi', 'hi']])
@@ -43,10 +70,12 @@ async function initializeSpeechLanguages() {
     }
   }
   populate();
+  refreshSpeechLanguages = populate;
+  void refreshSpeechEngine();
   engine?.addEventListener('change', () => {
     saved = '';
     try { localStorage.setItem('scold-speech-engine', engine.value); localStorage.removeItem('scold-speech-language'); } catch {}
-    populate();
+    populate(); describeSpeech();
   });
   select.addEventListener('change', () => {
     saved = select.value;
@@ -54,7 +83,7 @@ async function initializeSpeechLanguages() {
   });
   try {
     languages = await window.fluffy.voiceLanguages();
-    if (!engine || engine.value === 'windows') populate();
+    if (!engine || speechEngine() === 'windows') populate();
   } catch { /* Keep the default available if Windows cannot list languages. */ }
 }
 function reviewVoiceTranscript(event) {

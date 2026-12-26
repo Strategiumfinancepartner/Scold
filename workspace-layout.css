@@ -247,10 +247,19 @@ body.app-body { background: #fff; }
   bottom: 40px;
   width: min(265px, calc(100vw - 40px));
   padding: 13px;
+  max-height: calc(100vh - 130px);
+  overflow-y: auto;
   border-radius: 10px;
 }
 .task-settings-popover label, .task-settings-popover select, .task-settings-popover button { font-size: 12px; }
 .task-settings-popover p { font-size: 11px; color: var(--muted); }
+.task-settings-popover label:has(> input[type="checkbox"]) { flex-direction: row; align-items: center; gap: 7px; }
+.task-settings-popover button { margin-bottom: 6px; }
+#demo-run, .settings-section > button { padding: 7px 12px; border: 1px solid #e2e2e6; border-radius: 8px; background: #fafafb; color: #42434a; font: inherit; font-size: 12px; cursor: pointer; }
+.voice-advanced { margin-top: 10px; }
+.voice-advanced summary { margin-bottom: 10px; color: var(--muted); font-size: 12px; cursor: pointer; }
+.settings-dialog #advanced-models { margin: 10px 0; }
+#advanced-models .settings-fields { margin-top: 10px; }
 .composer-footer {
   margin: 4px 2px 0;
   padding: 0;

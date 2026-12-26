@@ -7,6 +7,7 @@
       el('setup-hint').hidden = settings.provider === 'local' || (settings.configuredProviders || []).includes(settings.provider);
     } catch { el('setup-hint').hidden = false; }
   }
+  el('settings-dialog').addEventListener('close', () => void updateHint());
   el('setup-open').onclick = () => el('settings-open').click();
   el('test-provider').onclick = async () => {
     const button = el('test-provider'), status = el('test-provider-status');
@@ -41,7 +42,7 @@
     button.disabled = true; list.replaceChildren(); button.textContent = 'Checking…';
     try {
       await flushProviderKey();
-      for (const item of (await window.fluffy.checkSetup()).checks) add(item.label, item.state, item.detail);
+      for (const item of (await window.fluffy.checkSetup()).checks) if (item.id !== 'speech' || speechEngine() === 'windows') add(item.label, item.state, item.detail);
     } catch (error) { add('Setup check', 'fix', error.message || 'The check could not finish.'); }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -56,7 +57,7 @@
     'Model-assisted tasks send your request and relevant conversation context to the provider you choose. Provider policies and charges may apply.',
     'Selected files, clipboard content, browser content and window previews can be shared when you approve the relevant preview. A task can include permission to share fresh previews of the same target.',
     'Chats, task checkpoints, memories and settings are stored on this PC. Clearing chat history does not remove task checkpoints, memories, connected services or provider keys.',
-    'Voice recognition runs locally through Windows. Its transcript becomes conversation text when you send it. Continuous voice planning can send stable interim transcripts to the configured provider.',
+    'With a saved Groq or Gemini key, voice sends your microphone audio to that service while it is on. Otherwise it runs locally through Windows. You can choose under More voice options. The transcript becomes conversation text when you send it. Continuous voice planning can send stable interim transcripts to the configured provider.',
     'Connected services and optional cloud tasks use the accounts and external services you configure. Calendar monitoring checks accessible calendars while Scold is open and can be stopped in Agent memory and tasks. Review service settings before enabling them.'
   ]) { const p = document.createElement('p'); p.textContent = text; privacy.append(p); }
   const close = document.createElement('button'); close.type = 'button'; close.textContent = 'Close'; close.onclick = () => privacy.close();

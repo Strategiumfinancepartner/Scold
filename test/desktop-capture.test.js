@@ -29,7 +29,8 @@ test('window capture retries incomplete labels and compares frames from the same
         const label = ++scans === 1 ? { id: 0, role: 'Button', name: 'File', x: 0, y: 0, width: 100, height: 100 }
           : { id: 0, role: 'Button', name: 'Run sample', x: 100, y: 100, width: 100, height: 100 };
         child.stdout.emit('data', JSON.stringify(label) + '\n');
-      } else if (args[0] === '--capture') child.stdout.emit('data', Buffer.from('png'));
+      } else if (args[0] === '--inspect') child.stdout.emit('data', JSON.stringify({ private: false, admin: false, terminal: false, areas: [] }));
+      else if (args[0] === '--capture') child.stdout.emit('data', Buffer.from('png'));
       child.emit('close', 0);
     });
     return child;

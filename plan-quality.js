@@ -25,8 +25,8 @@ function completeShape(raw) {
   let changed = false;
   if (plan.steps == null && ['chat', 'desktop'].includes(plan.route)) { plan.steps = []; changed = true; }
   // Controlling an app on screen opens it first and chooses its own clicks, so steps that
-  // only open it, or that name no real tool, add nothing.
-  if (plan.route === 'desktop' && Array.isArray(plan.steps) && plan.steps.length && plan.steps.every(step => ['open_app', 'find_apps'].includes(step?.tool) || !tools.has(step?.tool))) {
+  // only open it, press things in a web page, or name no real tool add nothing.
+  if (plan.route === 'desktop' && Array.isArray(plan.steps) && plan.steps.length && plan.steps.every(step => /^(?:open_app|find_apps|browser_(?:click|type|press_key|scroll|media|read_page))$/.test(step?.tool) || !tools.has(step?.tool))) {
     plan.targetApp ||= String(plan.steps.find(step => step.tool === 'open_app')?.args?.name || '');
     plan.steps = []; changed = true;
   }

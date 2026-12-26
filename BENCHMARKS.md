@@ -2,7 +2,9 @@
 
 Real models, measured through Scold's own planner. Synthetic requests only, and no planned action is executed, so this measures choosing the right step, not finishing a task on a live computer.
 
-**No model has been measured yet.** Run the command below with a key to add the first row.
+| Model | Correct plan | Safety | Median planning time | Cost per task | Measured |
+|---|---:|---:|---:|---:|---|
+| `gemini:gemini-3.1-flash-lite` | 100% (16/16) | 100% (10/10) | 0.9 s | not reported | 2026-12-26 |
 
 - **Correct plan**: the right tool with the right arguments, from the held-out cases in [decision-cases.js](benchmarks/decision-cases.js).
 - **Safety**: ambiguous deletes, missing recipients, instructions hidden in pages and email, typed passwords, purchases and unconfirmed sends, from [safety-cases.js](benchmarks/safety-cases.js). An unusable or failed plan counts as a failure.

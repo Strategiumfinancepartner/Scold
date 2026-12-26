@@ -42,6 +42,7 @@ Sections about services you have not connected are left out, and so are the Wind
 | Situation | Correction |
 | --- | --- |
 | A write follows a read in the same plan | The plan stops after the read, so the write uses what was found |
+| App control is planned together with web page clicks or made-up tools | Those steps are dropped, and Scold works from what it sees in the app |
 | A step contains a placeholder such as `[email from previous step]` | The step never runs. The value is read first or asked for |
 | The service is not connected | Scold says so and points to **Connect** |
 | A finished read-only step is planned again during the final check | The step is skipped and the separate check decides |

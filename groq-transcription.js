@@ -1,6 +1,7 @@
 'use strict';
 const { ipcMain } = require('electron');
 const { presets, modelFetch } = require('./model-client');
+const { keyId } = require('./provider-keys');
 const { tuningFor, outputLimit, mentionsTuning } = require('./model-tuning');
 
 const MAX_AUDIO_BYTES = 5 * 1024 * 1024;
@@ -74,7 +75,7 @@ function parseGeminiSpeech(data, plain = false) {
 async function transcribeWithGemini({ audio, language, key, signal, request = modelFetch, now = Date.now, attemptMs = 5000 }) {
   // The speech model picks the script itself and writes Urdu in Hindi letters.
   const order = language === 'ur' ? [...geminiSpeechModels.slice(1), geminiSpeechModels[0]] : geminiSpeechModels;
-  const awake = order.filter(name => (restingUntil.get(name) || 0) <= now());
+  const slot = name => name + '#' + keyId(key), awake = order.filter(name => (restingUntil.get(slot(name)) || 0) <= now());
   let failure = null;
   for (const name of awake.length ? awake : order) {
     if (signal?.aborted) break;
@@ -90,7 +91,7 @@ async function transcribeWithGemini({ audio, language, key, signal, request = mo
         response = await send(body); data = await response.json().catch(() => ({}));
       }
     } catch {
-      restingUntil.set(name, now() + 30000);
+      restingUntil.set(slot(name), now() + 30000);
       failure ||= new Error('Gemini speech recognition could not connect or timed out.');
       continue;
     }
@@ -99,25 +100,42 @@ async function transcribeWithGemini({ audio, language, key, signal, request = mo
       catch (error) { failure ||= error; continue; }
     }
     const detail = String(data?.error?.message || '').slice(0, 200);
-    if (response.status === 401 || /api key/i.test(detail)) throw new Error('Check your Gemini API key in Settings.');
+    if (response.status === 401 || /api key/i.test(detail)) throw Object.assign(new Error('Check your Gemini API key in Settings.'), { nextKey: true });
     // Google says how long to wait when a limit is reached.
     const wait = Number.parseFloat((data?.error?.details || []).find(item => item?.retryDelay)?.retryDelay) * 1000;
-    restingUntil.set(name, now() + (response.status === 429 ? Math.min(60000, Math.max(5000, wait || 20000)) : [403, 404].includes(response.status) ? 3600000 : 30000));
+    restingUntil.set(slot(name), now() + (response.status === 429 ? Math.min(60000, Math.max(5000, wait || 20000)) : [403, 404].includes(response.status) ? 3600000 : 30000));
     failure = response.status === 429 ? new Error('Gemini quota or rate limit reached. Wait a minute and try again.')
       : failure || new Error('Gemini speech recognition failed (HTTP ' + response.status + '). ' + detail);
   }
-  throw failure || new Error('Gemini speech recognition timed out.');
+  throw Object.assign(failure || new Error('Gemini speech recognition timed out.'), { nextKey: true });
+}
+// Tries the saved keys in turn. A key that was refused or used up goes to the back for a while.
+const keyRest = new Map();
+async function withEachKey(keys, provider, attempt, now = Date.now) {
+  const saved = keys.readAll ? await keys.readAll(provider) : [await keys.read(provider)], rest = key => keyRest.get(provider + keyId(key)) || 0;
+  let failure;
+  for (const key of [...saved].sort((a, b) => Math.max(rest(a), now()) - Math.max(rest(b), now()))) {
+    try { return await attempt(key); }
+    catch (error) {
+      failure = error;
+      if (!error.nextKey) throw error;
+      keyRest.set(provider + keyId(key), now() + 60000);
+    }
+  }
+  throw failure;
 }
 
 function registerGroqTranscription(keys, getSettings = () => ({})) {
   const active = new Map();
   async function transcribeWithGroq(body, signal) {
-    let response;
     try {
-      response = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST',
-        headers: { Authorization: 'Bearer ' + await keys.read('groq') }, body, redirect: 'error', signal });
+      return await withEachKey(keys, 'groq', async key => {
+        const response = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST',
+          headers: { Authorization: 'Bearer ' + key }, body, redirect: 'error', signal });
+        if (!response.ok) throw Object.assign(new Error('Groq transcription failed.'), { nextKey: [401, 403, 429].includes(response.status) });
+        return parseTranscription(await response.json());
+      });
     } catch { return null; }
-    return response.ok ? parseTranscription(await response.json()) : null;
   }
   const sessionKey = (event, id) => {
     if (typeof id !== 'string' || !/^[a-zA-Z0-9-]{1,120}$/.test(id)) throw new Error('Invalid voice session.');
@@ -138,7 +156,7 @@ function registerGroqTranscription(keys, getSettings = () => ({})) {
     try {
     if (engine === 'gemini') {
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(20000)]);
-      try { return await transcribeWithGemini({ audio, language, key: await keys.read('gemini'), signal }); }
+      try { return await withEachKey(keys, 'gemini', key => { signal.throwIfAborted(); return transcribeWithGemini({ audio, language, key, signal }); }); }
       catch (error) {
         // With automatic switching on, a saved Groq key can hear this phrase instead.
         if (controller.signal.aborted || !getSettings().autoSwitch || !keys.configured?.('groq')) throw error;
@@ -147,23 +165,25 @@ function registerGroqTranscription(keys, getSettings = () => ({})) {
         return result;
       }
     }
-    const key = local ? '' : await keys.read('groq');
     const name = local ? 'Local Whisper' : 'Groq';
-    let response;
-    try {
-      response = await fetch(local ? localWhisperUrl() : 'https://api.groq.com/openai/v1/audio/transcriptions', {
-        method: 'POST', headers: local ? {} : { Authorization: 'Bearer ' + key }, body, redirect: 'error',
-        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30000)])
-      });
-    } catch { throw new Error(local ? 'No Whisper server answered on this computer. Start whisper-server on port 8178, or choose another speech engine.' : 'Groq transcription could not connect or timed out.'); }
-    if (!response.ok) {
-      if (response.status === 401 || response.status === 403) throw new Error('Check your Groq API key in Settings.');
-      if (response.status === 429) throw new Error('Groq voice quota or rate limit reached. Try again later.');
-      throw new Error(name + ' transcription failed (HTTP ' + response.status + ').');
-    }
-    return parseTranscription(await response.json());
+    const hear = async key => {
+      let response;
+      try {
+        response = await fetch(local ? localWhisperUrl() : 'https://api.groq.com/openai/v1/audio/transcriptions', {
+          method: 'POST', headers: local ? {} : { Authorization: 'Bearer ' + key }, body, redirect: 'error',
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30000)])
+        });
+      } catch { throw new Error(local ? 'No Whisper server answered on this computer. Start whisper-server on port 8178, or choose another speech engine.' : 'Groq transcription could not connect or timed out.'); }
+      if (!response.ok) {
+        if (response.status === 401 || response.status === 403) throw Object.assign(new Error('Check your Groq API key in Settings.'), { nextKey: !local });
+        if (response.status === 429) throw Object.assign(new Error('Groq voice quota or rate limit reached. Try again later.'), { nextKey: !local });
+        throw new Error(name + ' transcription failed (HTTP ' + response.status + ').');
+      }
+      return parseTranscription(await response.json());
+    };
+    return await (local ? hear('') : withEachKey(keys, 'groq', hear));
     } finally { active.delete(session); }
   });
 }
 
-module.exports = { geminiSpeechRequest, parseGeminiSpeech, transcribeWithGemini, registerGroqTranscription, transcriptionRequest, parseTranscription, MAX_AUDIO_BYTES };
+module.exports = { withEachKey, geminiSpeechRequest, parseGeminiSpeech, transcribeWithGemini, registerGroqTranscription, transcriptionRequest, parseTranscription, MAX_AUDIO_BYTES };

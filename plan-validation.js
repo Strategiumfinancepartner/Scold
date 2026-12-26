@@ -209,4 +209,4 @@ function validatePlan(raw, prompt = '', hasContext = false) {
   if (issue) throw new Error('Invalid task plan: ' + issue + '.');
   return plan;
 }
-module.exports = { validatePlan, validStep, planIssue, singleJsonObject, requestedArtifactIssue };
+module.exports = { tools, validatePlan, validStep, planIssue, singleJsonObject, requestedArtifactIssue };

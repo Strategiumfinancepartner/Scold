@@ -694,12 +694,23 @@ function flushProviderKey() {
   if (!provider || provider === 'local' || !key) return Promise.resolve();
   const existing = keySaves.get(provider);
   if (existing?.key === key) return existing.promise;
-  const promise = window.fluffy.saveProviderKey(provider, key).then(() => {
-    if (settings && !settings.configuredProviders.includes(provider)) settings.configuredProviders.push(provider);
+  const promise = window.fluffy.saveProviderKey(provider, key).then(result => {
+    const providers = result?.providers || [provider];
+    if (settings) {
+      const before = settings.configuredProviders;
+      settings.configuredProviders = [...new Set([...before, ...providers])];
+      // A second service is only useful when Scold may move to it. The box shows the change.
+      if (settings.configuredProviders.length > before.length && settings.configuredProviders.filter(id => switchable.includes(id)).length > 1) $('#auto-switch').checked = true;
+    }
     void refreshSpeechEngine();
     if (keyEditingProvider === provider && input.value.trim() === key) {
-      $('#key-status').textContent = 'API key saved on this PC. Save settings to activate provider or model changes.';
+      input.value = '';
+      // Pasting a Gemini key while Groq is selected is a Gemini key, not a mistake.
+      if (settings && !settings.configuredProviders.includes(provider)) { $('#provider').value = providers[0]; populateProvider(true); }
+      else if (settings) describeSwitching();
+      $('#key-status').textContent = 'Saved on this PC: ' + providers.map(id => providerLabels[id] || id).join(', ') + '. Press Save settings to finish, or paste another key.';
     }
+    void showSavedKeys();
   }).catch(error => {
     $('#settings-error').textContent = 'Could not save API key: ' + error.message;
     throw error;
@@ -729,6 +740,24 @@ function ensureProviderRegistry(savedSettings) {
   savedSettings.providers = registry;
   return registry;
 }
+const switchable = ['gemini', 'groq', 'openai', 'anthropic'];
+async function showSavedKeys(list = null) {
+  const keys = list || await window.fluffy.savedKeys().catch(() => []);
+  $('#saved-keys').replaceChildren(...keys.map(({ provider, id, hint }) => {
+    const row = document.createElement('li'), name = document.createElement('strong'), text = document.createElement('span'), remove = document.createElement('button');
+    name.textContent = providerLabels[provider] || provider; text.textContent = hint;
+    remove.type = 'button'; remove.textContent = 'Remove'; remove.setAttribute('aria-label', 'Remove ' + name.textContent + ' key ' + hint);
+    remove.onclick = async () => {
+      if (remove.textContent !== 'Confirm') { remove.textContent = 'Confirm'; return; }
+      try {
+        const left = await window.fluffy.removeProviderKey(provider, id);
+        settings.configuredProviders = [...new Set(left.map(item => item.provider))];
+        void refreshSpeechEngine(); describeSwitching(); void showSavedKeys(left);
+      } catch (error) { $('#settings-error').textContent = error.message; }
+    };
+    row.append(name, text, remove); return row;
+  }));
+}
 const providerLabels = {
   openai: 'OpenAI',
   anthropic: 'Anthropic',
@@ -746,10 +775,10 @@ const providerHelp = {
   local: 'Connect to a local OpenAI-compatible server. No API key is required.'
 };
 function describeSwitching() {
-  const ready = (settings.configuredProviders || []).filter(id => ['gemini', 'groq', 'openai', 'anthropic'].includes(id)).map(id => providerLabels[id]);
-  $('#auto-switch-note').textContent = 'When a model is busy or out of quota, Scold uses another one from your saved keys. ' +
-    (ready.length ? 'Ready: ' + ready.join(', ') + '. ' : '') + 'To add one, choose it under Provider and paste its key. ' +
-    'Your requests, screenshots and voice may then go to any of these services, and paid ones may bill you.';
+  const ready = (settings.configuredProviders || []).filter(id => switchable.includes(id)).map(id => providerLabels[id]);
+  $('#auto-switch-note').textContent = 'Several keys for one service always take turns. With this on, Scold also moves to another model or service when one is busy or out of quota' +
+    (ready.length ? ' (ready: ' + ready.join(', ') + ')' : '') + '. Your requests, screenshots and voice may then go to any of them, and paid ones may bill you. ' +
+    'Keys from the same account usually share one limit.';
 }
 function populateProvider(changed = false) {
   describeSwitching();
@@ -773,7 +802,7 @@ function populateProvider(changed = false) {
   }
   keyInput.disabled = id === 'local';
   $('#api-key-toggle').disabled = id === 'local';
-  keyInput.placeholder = id === 'groq' ? 'gsk_…' : id === 'local' ? 'Not required for a local model' : 'Paste your provider API key';
+  keyInput.placeholder = id === 'groq' ? 'gsk_… (one key, or several at once)' : id === 'local' ? 'Not required for a local model' : 'Paste one key, or several at once';
   $('#api-base').readOnly = ['anthropic', 'gemini'].includes(id);
   $('#key-status').textContent = id === 'local'
     ? 'Local provider · no API key required'
@@ -807,7 +836,7 @@ $('#settings-open').onclick = async () => {
     $('#fallback-provider').value = settings.fallbackProvider || '';
     $('#auto-switch').checked = settings.autoSwitch === true;
     $('#api-key').value = ''; $('#api-key').type = 'password'; $('#api-key-toggle').textContent = 'Show'; $('#api-key-toggle').setAttribute('aria-pressed', 'false'); $('#personality').value = settings.personality; $('#speak-replies').checked = speakReplies;
-    $('#settings-error').textContent = ''; populateProvider(); showSettingsTab('ai'); dialog.showModal();
+    $('#settings-error').textContent = ''; populateProvider(); void showSavedKeys(); showSettingsTab('ai'); dialog.showModal();
   } catch (error) { toast(error.message); }
 };
 $('#companion-image-pick').onclick = async () => {
@@ -838,6 +867,14 @@ $('#api-key').addEventListener('input', event => {
     $('#key-status').textContent = 'API key will be saved on this PC.';
     if (event.inputType === 'insertFromPaste') saveKeyInBackground();
   }
+});
+// A one-line field would join several pasted keys into one, so read them first.
+$('#api-key').addEventListener('paste', event => {
+  const keys = (event.clipboardData?.getData('text') || '').split(/[\s,;]+/).filter(Boolean);
+  if (keys.length < 2) return;
+  event.preventDefault();
+  $('#api-key').value = keys.join(' ');
+  saveKeyInBackground();
 });
 $('#api-key').addEventListener('blur', saveKeyInBackground);
 $('#api-key-toggle').onclick = () => {

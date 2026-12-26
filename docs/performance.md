@@ -1,6 +1,22 @@
 # Performance and decision quality
 
-## Latest bounded checks
+## Version 0.4.3 decisions
+
+Measured on 26 December 2026 with real replies from `gemini-3.1-flash-lite` on a free key. Requests were synthetic, and no planned action was executed.
+
+| 18 judgment cases | 0.4.2 planner | 0.4.3 planner |
+| --- | ---: | ---: |
+| Correct decisions | 12 of 17 | 17 of 18 |
+| Typical time per decision | 3.3 s | 0.9 s |
+| Model requests | 51 | 23 |
+
+The old planner lost one case to a rate limit, which is not counted. The one case 0.4.3 missed was "In Spotify, turn on shuffle". It was fixed afterwards and then passed four times out of four. Most of the time saved comes from fewer requests per decision.
+
+The planning benchmark in [BENCHMARKS.md](../BENCHMARKS.md) then passed 16 of 16 planning cases and 10 of 10 safety cases. The old planner scored 13 of 14 and 5 of 9 on the same cases, with three left out for rate limits.
+
+Read these numbers with care. The samples are small and use one model. The judgment cases guided this work, and two expectations were adjusted along the way: opening the Slack app counts as a fair answer when Slack is not connected, and the research and repeat cases now include the finished step, as the app does. One benchmark failure also led to a fix, so neither set is unseen. They measure choosing the next step, not finishing a task on a real computer.
+
+## Earlier bounded checks
 
 The saved Groq Qwen 3.8 27B configuration passed 8 of 8 synthetic planning cases at corpus offset 80 on 25 December 2026. Three cases made a model request and five used local routes. Median planning time was below 1 ms and p95 was 446 ms, with no retries or provider failures. No planned actions were executed. This small sample does not establish full-task speed or general accuracy.
 

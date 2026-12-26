@@ -6,6 +6,8 @@ function canFinishDirect(goal, tool) {
   if (/\band\s+(?:an?\s+)?(?:document|report|spreadsheet|workbook|presentation|slide deck|letter|brief)\b|\b(?:in|into|to|under|on)\s+(?:(?:my|the|a|an)\s+)?(?:[\w-]+\s+){0,3}(?:folder|drive|directory|word|excel|powerpoint)\b/i.test(text)) return false;
   if (tool === 'create_artifact') return /^(?:please\s+)?(?:create|make|write|prepare|build|draft)\s+(?:me\s+)?(?:an?\s+)?(?:editable\s+)?(?:word\s+|excel\s+|powerpoint\s+)?(?:document|report|spreadsheet|workbook|presentation|slide deck|letter|brief|outline|notes)\b/i.test(text);
   if (tool === 'browser_youtube_play' || tool === 'browser_media') return /^(?:please\s+)?(?:play|resume)\b/i.test(text);
+  if (tool === 'open_app') return /^(?:please\s+)?(?:open|launch|start|run)\s+(?:the\s+)?(?:(?!\b(?:and|with|to|my|a|an|new|latest|last)\b)[\p{L}\p{N}.+&-]+\s*){1,4}(?:\s*(?:on|in)\s+(?:windows|this pc|my pc))?[.!]?$/iu.test(text);
+  if (tool === 'browser_navigate') return /^(?:please\s+)?(?:open|visit|go to|navigate to)\s+(?:https?:\/\/)?[\w-]+(?:\.[\w-]+)+\S*(?:\s+in (?:the browser|chrome|edge))?[.!]?$/i.test(text);
   if (tool === 'open_meeting') return /^(?:please\s+)?(?:open|launch)\b/i.test(text);
   return false;
 }

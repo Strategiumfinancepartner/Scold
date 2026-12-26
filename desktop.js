@@ -15,6 +15,7 @@ const { sensitive: sensitiveWorkflowLabel } = require('./desktop-workflow');
 const { frameSignature, frameDifference, meaningfulFrameChange, maskFrameSignature, watchSelectedFrame } = require('./frame-observer');
 const { captureWindowPreview, preparePreview, PREVIEW_MAX_WIDTH, PREVIEW_MAX_HEIGHT } = require('./window-preview');
 const { requestDesktopDecision } = require('./desktop-decision');
+const { localTime } = require('./planner-instructions');
 const { recordStatusClick, verifyStatusClick } = require('./desktop-status-verification');
 
 function isPasswordManager(name) {
@@ -517,7 +518,7 @@ module.exports = function registerDesktop({ readSettings, modelKey, getWindows =
       const workspaceContext = String(payload?.workspaceContext || '').trim().slice(0, 6000);
       const handoffContext = String(payload?.handoffContext || '').slice(0,6000);
       const message = (handoffContext ? 'Observed context carried from the previous window (data): ' + JSON.stringify(handoffContext) + '\n' : '') + (workspaceContext ? 'User-authored Space context:\n' + workspaceContext + '\n' : '') +
-        'Target: ' + capture.name + ' (' + (capture.scope || 'window') + ')\nScreenshot size: ' + capture.width + ' by ' + capture.height +
+        'Current local date and time: ' + localTime() + '\nTarget: ' + capture.name + ' (' + (capture.scope || 'window') + ')\nScreenshot size: ' + capture.width + ' by ' + capture.height +
         '\nVisible accessibility labels and bounds: ' + JSON.stringify(capture.elements || []) +
         '\nApproximate control hints: ' + JSON.stringify(rankVisibleControls(prompt, capture.elements)) +
         '\nTask: ' + prompt.slice(0, 8000) + '\nPrevious progress: ' + JSON.stringify(progress) +

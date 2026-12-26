@@ -2,7 +2,7 @@
 
 ## Project layout
 
-The root JavaScript files are intentionally small modules. See [Architecture](architecture.md) for the process map. The HTML and CSS files implement the frameless chat workspace and transparent corner companion. The native folder contains the C# source for the Windows voice, input, and Office helpers.
+The root JavaScript files are intentionally small modules. The [repository map](repository-map.md) says what each one does, and [Architecture](architecture.md) shows the processes. The HTML and CSS files implement the frameless chat workspace and transparent corner companion. The native folder contains the C# source for the Windows voice, input, and Office helpers.
 
 ## Run locally
 

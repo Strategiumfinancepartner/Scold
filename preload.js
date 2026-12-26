@@ -31,6 +31,8 @@ contextBridge.exposeInMainWorld('fluffy', {
   onUpdateStatus: callback => listen('updates:status', callback),
   saveSettings: values => invoke('settings:save', values),
   saveProviderKey: (provider, key) => invoke('settings:save-key', provider, key),
+  savedKeys: () => invoke('settings:keys'),
+  removeProviderKey: (provider, id) => invoke('settings:remove-key', provider, id),
   getCompanionAppearance: () => invoke('companion:appearance'),
   pickCompanionImage: () => invoke('companion:pick-image'),
   onCompanionAppearance: callback => listen('companion:appearance', callback),

@@ -93,11 +93,15 @@ jobs:
           body: |
             Electron desktop release for Windows.
 
-            New in 0.4.2:
-            - Gemini can now do the listening for voice, with your saved Gemini key. Scold offers this the first time you press the microphone, because Windows recognition often gets words wrong. It sends microphone audio to Google while voice is on.
-            - If a Gemini speech model is busy or out of quota, Scold switches to another one.
-            - With Gemini, Groq or Whisper, Scold ignores the microphone while it talks unless you talk over it, and adapts to background noise.
-            - For Urdu script, set Speech language to Urdu.
+            New in 0.4.3:
+            - Several API keys at once. Paste them together in Settings > AI. When a key is used up or refused, Scold continues with the next one. It can also switch to another model or service automatically.
+            - Better decisions. Scold knows today's date, reads before it writes, never fills gaps with placeholders, reuses what it already found, and tells you when a service is not connected.
+            - Fewer model requests. Opening one app or web page finishes as soon as Scold sees it.
+            - Hands-free voice. Press the microphone once and speak. No Enter key and no engine to choose: Scold uses your Groq or Gemini key, or Windows recognition without one.
+            - Quiet microphones are heard better, and Settings has a Test microphone button.
+            - New design with the animated companion and four views: Mini, Standard, Side and Wide.
+
+            Keys from the same account usually share one limit.
 
             - Run `Scold-Setup.exe` on Windows 10/11 (64-bit).
             - The installer includes the native Windows helpers.

@@ -36,7 +36,7 @@ const { registerWorkspace } = require('./workspace');
 const { registerOffice } = require('./office');
 const { sizes, appearanceSettings, readAppearance, updateImage, registerCompanionConfig } = require('./companion-config');
 const { ChatStore } = require('./chat-store');
-const { ProviderKeys } = require('./provider-keys');
+const { ProviderKeys, keyHint } = require('./provider-keys');
 const { renameSyncWithRetry } = require('./rename-retry');
 const { resetLocalData } = require('./reset-local-data');
 const { registerAgentState } = require('./agent-state');
@@ -100,8 +100,8 @@ const getConnectorNames = registerConnectors(app.getPath('userData'), url => she
 });
 const modelClient = require('./model-client');
 modelClient.setModelObserver(metric => agentState.recordMetric(metric));
-modelClient.setFallbackKeyProvider(provider => providerKeys.read(provider),
-  () => Object.keys(presets).filter(id => id !== 'local' && providerKeys.configured(id)));
+const configuredProviders = () => Object.keys(presets).filter(id => id !== 'local' && providerKeys.configured(id));
+modelClient.setFallbackKeyProvider(provider => providerKeys.read(provider), configuredProviders, provider => providerKeys.readAll(provider));
 
 function readSettings() {
   try {
@@ -125,6 +125,8 @@ function writeSettings(settings) {
 registerMeetingNotes(ipcMain, { readSettings, modelKey });
 async function modelKey(settings) {
   const { provider } = providerConfig(settings);
+  // With automatic switching, a key saved for another provider is enough.
+  if (settings.autoSwitch && provider !== 'local' && !providerKeys.configured(provider) && configuredProviders().length) return '';
   return providerKeys.read(provider);
 }
 // These windows hold the preload bridge, so they must never load outside content.
@@ -309,19 +311,26 @@ ipcMain.handle('fluffy:updates:install', () => {
 });
 async function testSavedProvider() {
   const settings = { ...readSettings(), fallbackProvider: '', autoSwitch: false };
-  const key = await modelKey(settings);
-  const start = performance.now();
-  const result = await modelClient.requestModel(settings, key, 'Reply with the word ready.',
-    [{ role: 'user', content: 'Connection test.' }], null, null,
-    { maxOutputTokens: 32, deadlineMs: 15000, reasoningEffort: 'none', task: 'setup-test' });
-  if (!String(result || '').trim()) throw new Error('The provider returned an empty response.');
-  return { provider: settings.provider, ms: Math.round(performance.now() - start) };
+  // Each key is tried on its own, so a used-up or mistyped one is named.
+  const results = await Promise.all((await providerKeys.readAll(settings.provider)).map(async key => {
+    const start = performance.now();
+    try {
+      await modelClient.requestModel(settings, key, 'Reply with the word ready.',
+        [{ role: 'user', content: 'Connection test.' }], null, null,
+        { maxOutputTokens: 32, deadlineMs: 15000, reasoningEffort: 'none', onlyThisKey: true, task: 'setup-test' });
+      return { hint: keyHint(key), ms: Math.round(performance.now() - start) };
+    } catch (error) { return { hint: keyHint(key), error: String(error.message || error).slice(0, 240) }; }
+  }));
+  const working = results.filter(item => !item.error);
+  if (!working.length) throw new Error(results[0].error);
+  return { provider: settings.provider, ms: Math.min(...working.map(item => item.ms)), keys: results };
 }
 ipcMain.handle('fluffy:settings:test-provider', testSavedProvider);
 ipcMain.handle('fluffy:settings:save-key', async (_event, provider, key) => {
-  await providerKeys.save(provider, key);
-  return { saved: true };
+  return { saved: true, providers: await providerKeys.add(provider, key) };
 });
+ipcMain.handle('fluffy:settings:keys', () => providerKeys.describe());
+ipcMain.handle('fluffy:settings:remove-key', async (_event, provider, id) => { await providerKeys.remove(provider, String(id)); return providerKeys.describe(); });
 ipcMain.on('fluffy:chats:store', (event, action, ...args) => {
   try {
     if (event.sender !== agentWindow?.webContents) throw new Error('Chat storage is unavailable.');
@@ -335,7 +344,7 @@ ipcMain.on('fluffy:chats:store', (event, action, ...args) => {
   }
 });
 ipcMain.handle('fluffy:settings:save', async (_event, values) => {
-  if (values.apiKey && values.provider !== 'local') await providerKeys.save(values.provider, values.apiKey);
+  if (values.apiKey && values.provider !== 'local') await providerKeys.add(values.provider, values.apiKey);
   const current = readSettings();
   const provider = Object.hasOwn(presets, values.provider) ? values.provider : 'openai';
   const preset = presets[provider];

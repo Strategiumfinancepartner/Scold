@@ -736,21 +736,23 @@ async function runAgentTask(text, history, answer, mode, officeContext = null, r
         } else if (step.tool === 'plugin_run') {
           result = JSON.stringify(await window.fluffy.runPlugin({ taskId: run.taskId, name: step.args.name, args: step.args.args }));
         } else if (step.tool === 'research_sources') {
-          const sources = [], seen = new Set();
+          const sources = [], seen = new Set(), found = [];
           for (const query of step.args.queries.slice(0, 3)) {
             if (run.stopped) break;
-            const page = await runBrowserAction({ type: 'search', query, site: 'web' });
-            for (const link of (page.links || [])) {
-              if (sources.length >= 4 || run.stopped) break;
-              let url;
-              try { url = new URL(link.url); } catch { continue; }
-              if (!['http:', 'https:'].includes(url.protocol) || /(^|\.)google\.com$|(^|\.)bing\.com$/i.test(url.hostname) || seen.has(url.href)) continue;
-              seen.add(url.href);
-              try {
-                const source = await runBrowserAction({ type: 'navigate', url: url.href });
-                if (source.text) sources.push({ title: source.title || link.text, url: source.url || url.href, text: source.text.slice(0, 4500) });
-              } catch {}
-            }
+            found.push((await runBrowserAction({ type: 'search', query, site: 'web' })).links || []);
+          }
+          // Take turns between the searches, so each question gets a source.
+          const ranked = Array.from({ length: Math.max(0, ...found.map(links => links.length)) }, (_, rank) => found.map(links => links[rank])).flat().filter(Boolean);
+          for (const link of ranked) {
+            if (sources.length >= 4 || run.stopped) break;
+            let url;
+            try { url = new URL(link.url); } catch { continue; }
+            if (!['http:', 'https:'].includes(url.protocol) || /(^|\.)google\.com$|(^|\.)bing\.com$/i.test(url.hostname) || seen.has(url.href)) continue;
+            seen.add(url.href);
+            try {
+              const source = await runBrowserAction({ type: 'navigate', url: url.href });
+              if (source.text) sources.push({ title: source.title || link.text, url: source.url || url.href, text: source.text.slice(0, 4500) });
+            } catch {}
           }
           if (!sources.length) throw new Error('No readable sources were found.');
           const content = 'Research sources:\n' + JSON.stringify(sources);
@@ -843,6 +845,7 @@ async function runAgentTask(text, history, answer, mode, officeContext = null, r
               type: 'start', browser: appName.includes('edge') ? 'edge' : 'chrome', background: false
             });
             result = JSON.stringify(opened);
+            if (opened?.started || opened?.browser) { terminalOutcome = 'The browser is open.'; directTool = step.tool; }
             const outcome = document.createElement('p');
             outcome.className = 'tool-result';
             outcome.textContent = summarizeBrowserResult('browser_start', opened);
@@ -862,6 +865,8 @@ async function runAgentTask(text, history, answer, mode, officeContext = null, r
               opened = { ...opened, windowObserved: !!observed, ...(observed ? { windowName: observed } : {}) };
             }
             result = JSON.stringify(opened);
+            // Its window is on screen, so no model needs to be asked whether it opened.
+            if (opened?.windowObserved) { terminalOutcome = opened.opened + ' is open.'; directTool = step.tool; }
             const outcome = document.createElement('p');
             outcome.className = 'tool-result';
             outcome.textContent = opened?.windowObserved ? 'Observed ' + opened.windowName + '.' :
@@ -940,6 +945,7 @@ async function runAgentTask(text, history, answer, mode, officeContext = null, r
           if (plan.continue === false && ['browser_navigate', 'browser_read_page'].includes(step.tool)) {
             const heading = completedPageHeading(text, plan.steps, index, browserResult);
             if (heading) { terminalOutcome = heading; directPageOutcome = true; }
+            else if (step.tool === 'browser_navigate' && browserResult.title && browserResult.url) { terminalOutcome = 'Opened ' + browserResult.title + '.'; directTool = step.tool; }
           }
           const outcome = document.createElement('p');
           outcome.className = 'tool-result';

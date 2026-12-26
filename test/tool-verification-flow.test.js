@@ -48,3 +48,23 @@ test('a tool completion claim is checked and an unsupported claim is retried', a
   assert.match(checks[1].observations.at(-1), /INDEPENDENT CHECK/);
   assert.deepEqual(spoken, ['Notepad opened']);
 });
+
+test('an app whose window is seen finishes without asking the model again', async () => {
+  let plans = 0, checks = 0; const spoken = [];
+  const context = vm.createContext({
+    window: { crypto: { randomUUID: () => 'test' }, fluffy: {
+      planTask: async () => { plans++; return { output: { route: 'tools', reply: 'Opening', steps: [{ tool: 'open_app', args: { name: 'notepad' } }], continue: false } }; },
+      openApp: async () => ({ opened: 'Notepad', launchRequested: true }),
+      listDesktopTargets: async () => ({ windows: [{ id: 'w1', name: 'Untitled - Notepad' }] }),
+      verifyTask: async () => { checks++; return { complete: true, evidence: 'x', missing: [] }; }
+    } },
+    document: { createElement: element, createTextNode: text => ({ textContent: text }) },
+    ScoldTaskStateMachine: require('../task-state-machine'), ScoldEvidence: require('../outcome-evidence'), ScoldWindowTargets: { suggestWindow: () => 'w1' },
+    activeAgentRun: null, reconcileEarlySteps: async () => {}, MAX_TASK_ROUNDS: 24, isLocalOfficeCommand: () => false,
+    parseAgentPlan: x => x, describeAgentStep: step => step.tool, setAgentMood() {}, setMoodForTool() {}, saveAgentTaskCheckpoint() {},
+    clearAgentTaskCheckpoint() {}, persistAgentThread() {}, stopAgentRun() {}, summarizeBrowserResult: () => '', speakAgentReply: text => spoken.push(text), $: () => ({ value: 'tools' })
+  });
+  vm.runInContext(runTask, context);
+  await vm.runInContext("runAgentTask('Open Notepad', [], answer, 'act')", Object.assign(context, { answer: element() }));
+  assert.deepEqual([plans, checks, spoken], [1, 0, ['Notepad is open.']]);
+});

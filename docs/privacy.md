@@ -1,6 +1,6 @@
 # Privacy guide
 
-Scold stores conversations in local SQLite and keeps agent memory, task checkpoints, metrics, skills and settings on the PC. Provider keys and connector tokens are stored separately using Windows-backed Electron storage. Local data can contain sensitive material from your work.
+Scold stores conversations in local SQLite and keeps agent memory, task checkpoints, metrics, skills and settings on the PC. Provider keys and connector tokens are stored separately using Windows-backed Electron storage. You can save several keys per provider. With **Switch models and providers automatically** on, a request, screenshot or voice recording can go to any provider you saved a key for. Local data can contain sensitive material from your work.
 
 Memory scopes and retention are described in [Memory and privacy](memory.md). Memory is selected locally for each request. Relevant entries may be included in model requests.
 

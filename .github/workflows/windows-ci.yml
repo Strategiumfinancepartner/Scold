@@ -28,3 +28,6 @@ jobs:
       - name: Control a real app and check typing, clicks and privacy
         run: node scripts/check-windows-control.js
         timeout-minutes: 5
+      - name: Check Scold Guard warnings in a real browser
+        run: node scripts/check-scold-guard.js
+        timeout-minutes: 5

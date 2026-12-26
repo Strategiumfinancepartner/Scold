@@ -182,8 +182,9 @@
 
       <div class="settings-tabs" role="tablist" aria-label="Settings sections">
         <button type="button" role="tab" data-settings-tab="ai">AI</button>
+        <button type="button" role="tab" data-settings-tab="guard">Guard</button>
         <button type="button" role="tab" data-settings-tab="look">Companion</button>
-        <button type="button" role="tab" data-settings-tab="help">Help and updates</button>
+        <button type="button" role="tab" data-settings-tab="help">Help</button>
       </div>
       <section data-tab="ai" class="settings-section" aria-labelledby="provider-settings-title">
         <div class="settings-section-heading">
@@ -237,6 +238,18 @@
         <button type="button" id="update-check">Check for updates</button>
         <button type="button" id="update-download" hidden>Download update</button>
         <button type="button" id="update-install" hidden>Restart and install</button>
+      </section>
+
+      <section data-tab="guard" class="settings-section" aria-labelledby="guard-title">
+        <strong id="guard-title">Scold Guard</strong>
+        <p>The cloud warns you just before a costly mistake, while you work by yourself.</p>
+        <label class="settings-check"><input type="checkbox" id="guard-enabled"> Warn me before I make a mistake</label>
+        <p id="guard-status" class="muted" role="status"></p>
+        <label class="settings-check"><input type="checkbox" id="guard-attachment"> I mention a file but forgot to attach it</label>
+        <label class="settings-check"><input type="checkbox" id="guard-signin"> A sign-in page pretends to be a bank or well-known site</label>
+        <label class="settings-check"><input type="checkbox" id="guard-remote"> A remote-control app is open while I’m on a money site</label>
+        <button type="button" id="guard-preview">Show an example</button>
+        <p class="muted">Everything is checked on this PC. Nothing is saved or sent, and no AI is used. Scold Guard reads the web address in your browser, looks for a password box only on suspicious sites, and reads a message only while you write it in a supported mail site or app. It cannot catch everything and does not replace an antivirus.</p>
       </section>
 
       <section data-tab="look" class="settings-section" aria-labelledby="personalization-title">
@@ -441,6 +454,7 @@
   <script src="app.js"></script>
   <script src="voice-ui.js"></script>
   <script src="layout-ui.js"></script>
+  <script src="guard-settings.js"></script>
   <script src="onboarding.js"></script>
 </body>
 </html>

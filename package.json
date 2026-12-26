@@ -98,6 +98,10 @@
         {
           "from": "native/FluffyGuard.exe",
           "to": "FluffyGuard.exe"
+        },
+        {
+          "from": "native/FluffyWatch.exe",
+          "to": "FluffyWatch.exe"
         }
       ]
     },

@@ -138,6 +138,7 @@ If the Windows recognizer stops unexpectedly, continuous voice tries to reconnec
 
 - **Asks first.** Act and report runs on its own but stops before sending, deleting, paying, or closing a window you did not ask to close. Payments always ask. Scold never types passwords, card numbers or codes.
 - **Esc twice stops everything.** On Windows this works in any app while a task runs. Using the mouse or keyboard while Scold controls the foreground pauses it.
+- **Scold Guard watches your back.** Turn it on in **Settings > Guard** and the cloud warns you before you send an email without the file you mentioned, sign in on a page pretending to be a well-known site, or open your bank while a remote-control app is running. It works on this PC without AI. See [Scold Guard](docs/scold-guard.md).
 - **Password managers stay private.** On Windows their windows are never listed, captured or clicked, and are painted black in a full-screen preview.
 - **Terminal commands always ask.** Scold shows the command before running it in PowerShell, Command Prompt or another terminal, and refuses damaging ones.
 - **Simple requests skip the model.** "Open Calculator", "go to example.com", "scroll down" and "what time is it" run at once.

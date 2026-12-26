@@ -17,7 +17,8 @@ const requiredFiles = [
   path.join(resources, 'FluffyDesktop.exe'),
   path.join(resources, 'FluffyVoice.exe'),
   path.join(resources, 'FluffyOffice.exe'),
-  path.join(resources, 'FluffyGuard.exe')
+  path.join(resources, 'FluffyGuard.exe'),
+  path.join(resources, 'FluffyWatch.exe')
 ];
 for (const file of [installer, ...requiredFiles]) {
   if (!fs.existsSync(file) || !fs.statSync(file).size) throw new Error('Windows package is missing a required file: ' + path.relative(root, file));
@@ -31,7 +32,7 @@ const bundledApplicationFiles = [
   'screen-agent.js', 'quality-metrics.js', 'agent-state.js', 'agent-tools.js', 'agent-tools-panel.js', 'index.html'
   , 'spreadsheet-formulas.js', 'artifacts.js', 'artifact-ui.js', 'outcome-evidence.js',
   'memory-policy.js', 'skill-inputs.js', 'skill-revisions.js', 'skill-discovery.js',
-  'action-risk.js', 'decision-guard.js', 'desktop-direct.js', 'model-tuning.js', 'model-switching.js', 'planner-instructions.js', 'plan-quality.js', 'input-guard.js', 'window-inspection.js', 'terminal-safety.js', 'voice-turns.js', 'voice-segments.js', 'voice-worklet.js', 'voice-test.js', 'voice-ui.js', 'layout-ui.js', 'barge-in.js', 'realtime-voice.js', 'setup-check.js',
+  'action-risk.js', 'decision-guard.js', 'desktop-direct.js', 'model-tuning.js', 'model-switching.js', 'planner-instructions.js', 'plan-quality.js', 'input-guard.js', 'scold-guard.js', 'guard-rules.js', 'guard-settings.js', 'guard-alert-window.js', 'guard-alert-preload.js', 'guard-alert.js', 'guard-alert.html', 'guard-alert.css', 'window-inspection.js', 'terminal-safety.js', 'voice-turns.js', 'voice-segments.js', 'voice-worklet.js', 'voice-test.js', 'voice-ui.js', 'layout-ui.js', 'barge-in.js', 'realtime-voice.js', 'setup-check.js',
   'meeting-notes.js', 'meeting-notes-ui.js'
 ];
 for (const entry of bundledApplicationFiles) {
@@ -46,5 +47,5 @@ console.log(JSON.stringify({
   installerBytes: fs.statSync(installer).size,
   sha256: digest,
   bundledApplicationFiles,
-  nativeResources: ['FluffyDesktop.exe', 'FluffyVoice.exe', 'FluffyOffice.exe', 'FluffyGuard.exe']
+  nativeResources: ['FluffyDesktop.exe', 'FluffyVoice.exe', 'FluffyOffice.exe', 'FluffyGuard.exe', 'FluffyWatch.exe']
 }, null, 2));

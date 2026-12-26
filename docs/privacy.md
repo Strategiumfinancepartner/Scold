@@ -34,6 +34,10 @@ When a task could send, delete or pay and a button's name is unclear, the reques
 
 On Windows, password manager windows are left out of the window list, cannot be captured or clicked, and are painted black in a full-screen preview before the picture is shown or sent. This covers 1Password, Bitwarden, KeePass, KeePassXC, KeeWeb, Dashlane, LastPass, Proton Pass, NordPass, Enpass, RoboForm, Keeper, the Windows sign-in prompt and Credential Manager. If Windows cannot confirm what is on the screen, nothing is captured. A password manager open inside a browser tab, a browser extension popup or an app not listed here is not recognised, so close it first.
 
+## Scold Guard
+
+[Scold Guard](scold-guard.md) is off until you turn it on. While on, a helper (`FluffyWatch.exe`) reads the address of the browser window in front and checks whether a known remote-control app is open. It looks for a password box only when the address imitates a known name, and never reads what is typed in one. In a supported mail site or app it reads the message you are writing, compares it with fixed phrases in memory and drops it. Nothing is saved or sent, and no AI service is used.
+
 ## Terminals and administrator apps
 
 Running a command in a terminal or the Windows Run box always shows you the command first. Scold refuses commands that delete many files, erase disks, edit the registry, weaken security, change accounts, run hidden or downloaded code, or ask for administrator rights. This check is a safety net, not a guarantee, so read each command. Terminals inside another app, such as a code editor, are not recognised.

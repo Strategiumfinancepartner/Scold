@@ -49,6 +49,8 @@ const { createMcpBridgeServer, resolveMcpEndpoint } = require('./mcp-bridge');
 const { preparePreview, PREVIEW_MAX_WIDTH, PREVIEW_MAX_HEIGHT } = require('./window-preview');
 const { captureApprovedMcpWindow } = require('./mcp-screenshot');
 const { isPasswordManager } = require('./window-inspection');
+const { createScoldGuard, KINDS: guardKinds } = require('./scold-guard');
+const { createAlertWindow } = require('./guard-alert-window');
 const { resolveMcpAccessPath, readOrCreateMcpAccess } = require('./mcp-auth');
 const { autoUpdater } = require('electron-updater');
 
@@ -378,6 +380,27 @@ const inputGuard = createInputGuard({
   onStop: () => agentWindow?.webContents.send('fluffy:agent:stop'),
   enabled: () => agentState.data.preferences.pauseOnInput !== false
 });
+const guardAlert = createAlertWindow({ BrowserWindow, screen, ipcMain, getCompanion: () => companionWindow, onAnswer: mutedKind => {
+  if (mutedKind) saveGuard({ muted: { [mutedKind]: true } });
+  scoldGuard.dismiss(); guardAlert.hide();
+} });
+const scoldGuard = createScoldGuard({
+  spawnHelper: () => process.platform === 'win32' ? spawn(nativePath('FluffyWatch.exe'), [], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] }) : null,
+  show: warning => void guardAlert.show(warning), hide: guardAlert.hide,
+  enabled: () => process.platform === 'win32' && agentState.data.preferences.scoldGuard === true,
+  muted: () => agentState.data.preferences.scoldGuardMuted || {}
+});
+function saveGuard({ enabled, muted } = {}) {
+  const preferences = agentState.data.preferences, before = JSON.stringify([preferences.scoldGuard, preferences.scoldGuardMuted]);
+  if (typeof enabled === 'boolean') preferences.scoldGuard = enabled;
+  if (muted && typeof muted === 'object') preferences.scoldGuardMuted = Object.fromEntries(guardKinds.map(kind =>
+    [kind, typeof muted[kind] === 'boolean' ? muted[kind] : preferences.scoldGuardMuted?.[kind] === true]));
+  if (before !== JSON.stringify([preferences.scoldGuard, preferences.scoldGuardMuted])) agentState.save();
+  scoldGuard.refresh();
+  return { enabled: preferences.scoldGuard === true, muted: preferences.scoldGuardMuted || {}, status: process.platform === 'win32' ? scoldGuard.status() : 'unsupported' };
+}
+ipcMain.handle('fluffy:scold-guard:set', (_event, values) => saveGuard(values));
+ipcMain.handle('fluffy:scold-guard:preview', () => scoldGuard.preview());
 const cursorOverlay = createCursorOverlay({ BrowserWindow, screen, app, enabled: () => agentState.data.preferences.cursorOverlay !== false });
 registerDesktop({ readSettings, modelKey, getWindows: () => ({ agentWindow, companionWindow }),
   showCursor: cursorOverlay.show, hideCursor: cursorOverlay.hide,
@@ -385,6 +408,7 @@ registerDesktop({ readSettings, modelKey, getWindows: () => ({ agentWindow, comp
 ipcMain.on('fluffy:guard:active', (event, active) => {
   if (event.sender !== agentWindow?.webContents) return;
   if (active) inputGuard.hold('task'); else inputGuard.release('task');
+  scoldGuard.pause('task', active);
 });
 ipcMain.handle('fluffy:voice:realtime-connect', async (_event, sdp, language) => {
   let key = '';
@@ -393,7 +417,7 @@ ipcMain.handle('fluffy:voice:realtime-connect', async (_event, sdp, language) =>
 });
 ipcMain.handle('fluffy:setup:check', () => checkSetup({
   settings: readSettings(), hasKey: provider => providerKeys.configured(provider), testModel: testSavedProvider,
-  helperPaths: ['FluffyDesktop.exe', 'FluffyVoice.exe', 'FluffyOffice.exe', 'FluffyGuard.exe'].map(nativePath),
+  helperPaths: ['FluffyDesktop.exe', 'FluffyVoice.exe', 'FluffyOffice.exe', 'FluffyGuard.exe', 'FluffyWatch.exe'].map(nativePath),
   findBrowser: () => resolveBrowserExecutable('chrome').catch(() => resolveBrowserExecutable('edge')), speechLanguages: listSpeechLanguages, guardStatus: inputGuard.status,
   secureStorage: safeStorage.isEncryptionAvailable()
 }));
@@ -555,7 +579,7 @@ else {
       getChatStore().clearChats();
       showAgent(); // Removes the legacy renderer chat keys after the database is committed.
     }
-    createTray(); createCompanion();
+    createTray(); createCompanion(); scoldGuard.refresh();
     // MCP is an optional integration. A busy pipe must not stop the app from opening.
     try { await startMcpBridge(); }
     catch (error) { startupNotices.push('MCP tools are unavailable: ' + String(error.message || error).slice(0, 160)); }
@@ -590,7 +614,7 @@ else {
       Promise.race([closing.catch(() => {}), new Promise(resolve => setTimeout(resolve, 2000))]).then(() => setTimeout(() => app.quit(), 0));
       return;
     }
-    stopWindowsVoice(); stopSpeech(); inputGuard.stop(); globalShortcut.unregisterAll(); tray?.destroy(); chatStore?.close(); mcpBridge?.close().catch(() => {});
+    stopWindowsVoice(); stopSpeech(); inputGuard.stop(); scoldGuard.stop(); guardAlert.close(); globalShortcut.unregisterAll(); tray?.destroy(); chatStore?.close(); mcpBridge?.close().catch(() => {});
   });
   app.on('window-all-closed', () => {});
 }

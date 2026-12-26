@@ -6,7 +6,7 @@ function recoveryAdvice(step, error) {
   const message = String(error?.message || error);
   // The tool rejected the request before sending any input, so nothing is uncertain.
   if (/No action was run\.\s*$/.test(message)) return { retry: false, uncertain: false, notRun: true,
-    instruction: 'Nothing was changed. Correct the target or arguments using the visible controls, or read the page again.' };
+    instruction: 'Nothing was changed. Correct the target or arguments using the visible controls, or read the page again. If something is in the way, plan both steps together: remove it, then repeat this step.' };
   const temporary = /timeout|timed out|temporar|disconnected|429|503|unavailable/i.test(message);
   return {
     retry: safeRead && temporary,

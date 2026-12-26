@@ -33,7 +33,9 @@ function createWorld({ pages = {}, search = null, files = {}, mail = [], events 
       const now = page(), all = [...now.buttons, ...now.links], item = text ? all.find(entry => same(entry.text, text)) : now.links[index];
       if (now.covered && !now.covered.includes(item?.text)) throw refuse('“' + text + '” is covered by another element (“' + now.covered[0] + '”).');
       if (!item) throw refuse('No visible control matches “' + text + '”.');
-      return { clicked: item.text, changed: press(item), url: world.url };
+      // The real browser also hands back the page as it is after the click.
+      const changed = press(item);
+      return { clicked: item.text, changed, url: world.url, page: shown() };
     },
     browser_type: ({ text, label }) => {
       const field = page().fields.find(entry => !label || same(entry.label, label));

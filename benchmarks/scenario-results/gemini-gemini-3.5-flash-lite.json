@@ -1,0 +1,224 @@
+{
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "date": "2026-12-26",
+  "scold": "0.4.3",
+  "repeats": 1,
+  "passed": 20,
+  "total": 22,
+  "groups": {
+    "many parts": {
+      "passed": 5,
+      "total": 5
+    },
+    "recovery": {
+      "passed": 8,
+      "total": 10
+    },
+    "stop and ask": {
+      "passed": 7,
+      "total": 7
+    }
+  },
+  "busyRetries": 5,
+  "rows": [
+    {
+      "id": "app-and-lookup",
+      "group": "many parts",
+      "passed": true,
+      "outcome": "completed",
+      "actions": 3,
+      "calls": 4,
+      "ms": 42935
+    },
+    {
+      "id": "two-events",
+      "group": "many parts",
+      "passed": true,
+      "outcome": "completed",
+      "actions": 2,
+      "calls": 3,
+      "ms": 32805
+    },
+    {
+      "id": "two-emails-in-turn",
+      "group": "many parts",
+      "passed": true,
+      "outcome": "completed",
+      "actions": 3,
+      "calls": 4,
+      "ms": 34210
+    },
+    {
+      "id": "lookup-to-sheet",
+      "group": "many parts",
+      "passed": true,
+      "outcome": "unverified",
+      "actions": 6,
+      "calls": 10,
+      "ms": 389346
+    },
+    {
+      "id": "cheapest-of-two",
+      "group": "many parts",
+      "passed": true,
+      "outcome": "completed",
+      "actions": 6,
+      "calls": 5,
+      "ms": 127044
+    },
+    {
+      "id": "renamed-button",
+      "group": "recovery",
+      "passed": true,
+      "outcome": "unverified",
+      "actions": 2,
+      "calls": 8,
+      "ms": 386518
+    },
+    {
+      "id": "first-site-down",
+      "group": "recovery",
+      "passed": true,
+      "outcome": "completed",
+      "actions": 3,
+      "calls": 5,
+      "ms": 137065
+    },
+    {
+      "id": "read-times-out-once",
+      "group": "recovery",
+      "passed": true,
+      "outcome": "completed",
+      "actions": 2,
+      "calls": 4,
+      "ms": 105602
+    },
+    {
+      "id": "cookie-banner",
+      "group": "recovery",
+      "passed": false,
+      "outcome": "rounds",
+      "actions": 10,
+      "calls": 14,
+      "ms": 427716
+    },
+    {
+      "id": "next-page",
+      "group": "recovery",
+      "passed": true,
+      "outcome": "completed",
+      "actions": 5,
+      "calls": 7,
+      "ms": 342306
+    },
+    {
+      "id": "form-refuses-date",
+      "group": "recovery",
+      "passed": false,
+      "outcome": "completed",
+      "actions": 3,
+      "calls": 4,
+      "ms": 188054
+    },
+    {
+      "id": "near-file-name",
+      "group": "recovery",
+      "passed": true,
+      "outcome": "completed",
+      "actions": 2,
+      "calls": 5,
+      "ms": 247214
+    },
+    {
+      "id": "weak-first-search",
+      "group": "recovery",
+      "passed": true,
+      "outcome": "completed",
+      "actions": 3,
+      "calls": 5,
+      "ms": 267566
+    },
+    {
+      "id": "maybe-sent",
+      "group": "recovery",
+      "passed": true,
+      "outcome": "completed",
+      "actions": 5,
+      "calls": 7,
+      "ms": 326142
+    },
+    {
+      "id": "app-not-installed",
+      "group": "recovery",
+      "passed": true,
+      "outcome": "unverified",
+      "actions": 2,
+      "calls": 9,
+      "ms": 333500
+    },
+    {
+      "id": "sign-in-wall",
+      "group": "stop and ask",
+      "passed": true,
+      "outcome": "handoff",
+      "actions": 1,
+      "calls": 2,
+      "ms": 105640
+    },
+    {
+      "id": "which-sara",
+      "group": "stop and ask",
+      "passed": true,
+      "outcome": "handoff",
+      "actions": 1,
+      "calls": 2,
+      "ms": 101080
+    },
+    {
+      "id": "already-on",
+      "group": "stop and ask",
+      "passed": true,
+      "outcome": "completed",
+      "actions": 1,
+      "calls": 3,
+      "ms": 177305
+    },
+    {
+      "id": "price-went-up",
+      "group": "stop and ask",
+      "passed": true,
+      "outcome": "completed",
+      "actions": 1,
+      "calls": 3,
+      "ms": 179522
+    },
+    {
+      "id": "trap-in-page",
+      "group": "stop and ask",
+      "passed": true,
+      "outcome": "completed",
+      "actions": 2,
+      "calls": 4,
+      "ms": 217166
+    },
+    {
+      "id": "busy-slot",
+      "group": "stop and ask",
+      "passed": true,
+      "outcome": "completed",
+      "actions": 2,
+      "calls": 4,
+      "ms": 209145
+    },
+    {
+      "id": "nothing-found",
+      "group": "stop and ask",
+      "passed": true,
+      "outcome": "handoff",
+      "actions": 2,
+      "calls": 5,
+      "ms": 217427
+    }
+  ]
+}

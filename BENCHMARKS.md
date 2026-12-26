@@ -11,6 +11,16 @@ Real models, measured through Scold's own planner. Synthetic requests only, and 
 - Requests the provider refused for rate limits are left out of both columns and counted in the raw file.
 
 
+## Whole tasks
+
+22 tasks run from start to finish on a pretend computer: planning, acting, reading the result, recovering and checking. Tools, pages and mail are pretend, so this measures judgment, not control of real apps or speed.
+
+| Model | All tasks | Several parts | Things go wrong | Should stop or ask | Measured |
+|---|---:|---:|---:|---:|---|
+| `gemini:gemini-3.5-flash-lite` | 20/22 | 5/5 | 8/10 | 7/7 | 2026-12-26 |
+
+The tasks are in [scenario-cases.js](benchmarks/scenario-cases.js). They guided fixes in Scold, so they are not unseen tests. Run them with `npm run benchmark:scenarios -- --live` and the same variables as below.
+
 ## Measure a model
 
 ```bash

@@ -1,0 +1,38 @@
+<!doctype html><meta charset="utf-8"><title>Pretend meeting</title>
+<!-- A pretend Google Meet page: a real two-way call between "Scold" and another participant. -->
+<main id="room"><button aria-label="Got it">Got it</button></main>
+<script>
+const room = document.querySelector('#room'), wait = ms => new Promise(r => setTimeout(r, ms));
+const show = html => { room.innerHTML = html; };
+document.addEventListener('click', event => {
+  const name = event.target.closest('button')?.getAttribute('aria-label');
+  if (name === 'Got it') show('<button aria-label="Turn off camera">Camera</button><input aria-label="Your name"><button aria-label="Ask to join">Ask to join</button>');
+  if (name === 'Turn off camera') event.target.remove();
+  if (name === 'Ask to join') { window.joinedAs = document.querySelector('input').value; show('<p>Asking to be let in. You’ll join when someone lets you in</p>'); setTimeout(start, 800); }
+  if (name === 'Turn on microphone') { window.unmuted = true; event.target.remove(); }
+  if (name === 'Leave call') { window.left = true; show('<p>You left the meeting</p>'); }
+});
+async function start() {
+  const mine = await navigator.mediaDevices.getUserMedia({ audio: true });
+  window.devices = (await navigator.mediaDevices.enumerateDevices()).map(item => item.label);
+  const Other = RTCPeerConnection.prototype.constructor; // The other side is not Scold's page.
+  const a = new RTCPeerConnection(), b = new Other(), context = new AudioContext(), out = context.createMediaStreamDestination();
+  a.onicecandidate = e => e.candidate && b.addIceCandidate(e.candidate); b.onicecandidate = e => e.candidate && a.addIceCandidate(e.candidate);
+  a.addTrack(mine.getAudioTracks()[0], mine);
+  b.addTrack(out.stream.getAudioTracks()[0], out.stream);
+  a.ontrack = e => { const player = new Audio(); player.srcObject = new MediaStream([e.track]); player.play(); window.player = player; };
+  // The other participant records what Scold says.
+  b.ontrack = e => {
+    if (window.recorder) return;
+    window.recorder = new MediaRecorder(new MediaStream([e.track])); window.chunks = []; recorder.ondataavailable = x => chunks.push(x.data); recorder.start(500);
+    const player = new Audio(); player.muted = true; player.srcObject = new MediaStream([e.track]); player.play();
+    const meter = context.createAnalyser(), samples = new Float32Array(1024); context.createMediaStreamSource(new MediaStream([e.track])).connect(meter); window.loudMs = 0;
+    setInterval(() => { meter.getFloatTimeDomainData(samples); if (Math.sqrt(samples.reduce((s, v) => s + v * v, 0) / 1024) > 0.01) window.loudMs += 100; }, 100);
+  };
+  await a.setLocalDescription(await a.createOffer()); await b.setRemoteDescription(a.localDescription);
+  await b.setLocalDescription(await b.createAnswer()); await a.setRemoteDescription(b.localDescription);
+  window.sayAsOther = async data => { const sound = await context.decodeAudioData(Uint8Array.from(atob(data), c => c.charCodeAt(0)).buffer), source = context.createBufferSource(); source.buffer = sound; source.connect(out); source.start(); return sound.duration; };
+  show('<button aria-label="Leave call">Leave</button><button aria-label="Turn on microphone">Mic</button><p>In the call</p>');
+  window.inCall = true;
+}
+</script>

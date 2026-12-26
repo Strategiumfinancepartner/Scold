@@ -81,7 +81,7 @@ const MAX_TASK_ROUNDS = 24;
 function parseAgentPlan(raw) {
   const plan = JSON.parse(String(raw || '').trim().replace(/^\x60{3}(?:json)?\s*/i, '').replace(/\s*\x60{3}$/, ''));
   const allowed = ['research_sources', 'parallel_analyze', 'create_artifact', 'pick_file', 'pick_folder', 'read_folder_file', 'write_folder_file', 'create_folder_artifact', 'read_clipboard', 'write_clipboard', 'pick_office_document', 'read_office_document', 'edit_office_document', 'save_office_document', 'open_app', 'open_url', 'open_meeting', 'browser_search', 'browser_navigate', 'browser_read_page', 'browser_click', 'browser_type', 'browser_press_key', 'browser_media', 'browser_youtube_play', 'browser_tabs', 'browser_start'];
-  allowed.push('parallel_work', 'connector_read', 'connector_write', 'plugin_run', 'find_apps', 'pick_open_file', 'open_folder_file', 'browser_scroll');
+  allowed.push('attend_meeting', 'parallel_work', 'connector_read', 'connector_write', 'plugin_run', 'find_apps', 'pick_open_file', 'open_folder_file', 'browser_scroll');
   if (!Array.isArray(plan.steps) || plan.steps.length > 5 || plan.steps.some(step => !allowed.includes(step.tool) || !step.args || typeof step.args !== 'object')) {
     throw new Error('The model returned an unusable plan. Try again.');
   }
@@ -108,6 +108,7 @@ function describeAgentStep(step) {
     pick_office_document: 'Choose an open Office file', read_office_document: 'Read the selected Office file',
     edit_office_document: 'Edit the selected Office file', save_office_document: 'Save the selected Office file',
     open_url: 'Open ' + (a.url || 'web page'),
+    attend_meeting: 'Send Scold to the meeting',
     open_meeting: 'Open the ' + (a.provider || 'next') + ' meeting link',
     browser_search: 'Search ' + (a.site || 'the web') + ' for ' + (a.query || ''),
     browser_navigate: 'Navigate browser to ' + (a.url || 'web page'),
@@ -631,7 +632,7 @@ async function runAgentTask(text, history, answer, mode, officeContext = null, r
         selectedOfficeKind: officeContext?.kind || ''
       });
       if (run.stopped) break;
-      const plan = parseAgentPlan(response.output);
+      const parsed = parseAgentPlan(response.output), plan = globalThis.ScoldHandoff?.readPageFirst(parsed, text, observations) || parsed;
       await reconcileEarlySteps(run, plan, observations);
       if (run.stopped) break;
       stage.replaceChildren();
@@ -655,11 +656,25 @@ async function runAgentTask(text, history, answer, mode, officeContext = null, r
         return;
       }
       if (!plan.steps.length) {
+        // A question or an honest "this cannot be done" needs the person, not another check.
+        const handoff = globalThis.ScoldHandoff, nudge = hasExecuted ? handoff?.keepGoing(plan, observations) : '';
+        if (nudge) {
+          observations.push(nudge); verifying = false; summary.textContent = 'I’ll keep looking.';
+          continue;
+        }
+        if (hasExecuted && handoff?.isHandoff(plan)) {
+          clearAgentTaskCheckpoint(run.spaceId);
+          needsReview(summary.textContent);
+          if (typeof deliverAgentReply === 'function') deliverAgentReply(run.taskId, summary.textContent);
+          else speakAgentReply(summary.textContent);
+          setAgentMood('paused', plan.outcome === 'not_possible' ? 'Could not be done' : 'Waiting for you');
+          return;
+        }
         if (hasExecuted) {
           const proposedReply = summary.textContent;
           summary.textContent = 'Checking the recorded results…';
           setPhase('verifying', 'Checking observed outcomes');
-          const check = await window.fluffy.verifyTask({ taskId: run.taskId, goal: text, observations: run.observations });
+          const check = await window.fluffy.verifyTask({ taskId: run.taskId, goal: text, observations: run.observations, answer: proposedReply });
           if (run.stopped) break;
           record('Independent outcome check');
           if (!check.complete) {
@@ -830,6 +845,14 @@ async function runAgentTask(text, history, answer, mode, officeContext = null, r
           const content = 'File: ' + file.name + '\n' + file.text;
           if (!await reviewObservation(answer, content, response.provider, run)) { run.stopped = true; break; }
           result = content;
+        } else if (step.tool === 'attend_meeting') {
+          // The link must come from the user, not from a page or a message Scold read.
+          const link = String(step.args.link || '').trim();
+          if (link && !String(text + ' ' + (history || []).filter(item => item.role === 'user').map(item => item.content).join(' ')).includes(link))
+            throw new Error('Scold only attends a meeting link that you gave it. Paste the link in the Meeting window. No action was run.');
+          const attended = await attendMeeting({ link, brief: String(step.args.brief || '') });
+          terminalOutcome = attended.needs || attended.message; directTool = step.tool;
+          result = JSON.stringify(attended);
         } else if (step.tool === 'open_meeting') {
           const state = await window.fluffy.meetings('status');
           const wanted = String(step.args.provider || '').toLowerCase();

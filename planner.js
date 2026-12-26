@@ -101,7 +101,7 @@ function registerPlanner({ readSettings, modelKey, getMemoryContext = () => '', 
     try {
       const settings = readSettings(), key = await modelKey(settings);
       if (controller.signal.aborted) throw new Error('Request cancelled.');
-      return await verifyToolOutcome(settings, key, payload.goal, payload.observations, controller.signal, undefined, taskId);
+      return await verifyToolOutcome(settings, key, payload.goal, payload.observations, controller.signal, undefined, taskId, payload.answer);
     } finally { if (activeRequests.get(id) === controller) activeRequests.delete(id); }
   });
   ipcMain.handle('fluffy:agent:risk', async (_event, payload) => {

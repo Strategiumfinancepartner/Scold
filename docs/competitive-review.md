@@ -1,5 +1,27 @@
 # Competitive review: Scold, Skydive, Dots, Meta Muse, and Claude Cowork
 
+## Scold, Freefall and Skydive at a glance
+
+**Checked December 26, 2026.** Nobody has run the three products on the same tasks and the same PC. Each number below comes from a different test, so no row shows a winner on speed or accuracy. "Not found" means that a search did not turn it up, not that it does not exist.
+
+| | Scold | Freefall | Skydive |
+| --- | --- | --- | --- |
+| Published speed | 0.9 s median to choose a step (own test, one Gemini model) | Not found for Windows | About 2 minutes a task, against 11 for OpenAI's older interface (OpenAI's own test) |
+| Published accuracy | See [BENCHMARKS.md](../BENCHMARKS.md): choosing steps and whole tasks on a pretend computer | Not found | "Similar" to the older interface; no score given |
+| Sees the screen | Still pictures and Windows control names | Still pictures and control names | Live video |
+| Voice | Several engines, can be interrupted | Yes | Live speech and vision together, the strongest of the three |
+| Model | Your own key, or a local model | Your own key, or a local model | OpenAI's, with a ChatGPT plan |
+| Systems | Windows; previews for Mac and Linux | Mac first; Windows builds exist | Mac and Windows |
+| Attends a meeting for you | Yes, tested on a pretend meeting only | Not found | Not found |
+| Warns you while you work yourself | Yes, [Scold Guard](scold-guard.md) | Not found | Not found |
+| Source code | Open | Open | Closed |
+
+**Where Scold is behind.** Skydive watches live video and reacts while it acts. Scold looks, acts and looks again. Freefall is more mature on the Mac. Scold has no result from a public benchmark such as OSWorld.
+
+**A correction.** Earlier notes on this project credited Freefall with typing into a field in 46 ms without a model and 1,232 ms with one. Those figures belong to [Parachute](https://github.com/villgass77888/parachute), a fork, measured on an M1 Pro Mac with a simulated app.
+
+Sources: [Meet Skydive](https://openai.com/index/meet-skydive/), [MarkTechPost on Skydive](https://www.marktechpost.com/2026/12/15/openai-skydive-brings-real-time-voice-computer-use-to-chatgpt-on-mac/), [Freefall](https://github.com/walidboulanouar/freefall), [Freefall for Windows listing](https://sourceforge.net/app/freefall/).
+
 **Research checked:** December 25, 2026. Product capabilities, access and platform availability change frequently; use the official sources at the end of this document for current eligibility.
 
 The latest Scold update adds bounded loading recovery for desktop tasks and recorded workflows, along with first-action dispatch metrics. [Skydive](https://openai.com/index/meet-skydive/) describes live steering and real-time interaction. [Claude](https://support.claude.com/en/articles/14128542-let-claude-use-your-computer-in-cowork) documents background windows on supported Macs, [Gemini](https://support.google.com/gemini/answer/18263854) documents Windows tasks, and [Microsoft](https://learn.microsoft.com/microsoft-copilot-studio/use-cloud-pc-pool) offers Cloud PC pools in preview. Scold still needs matched end-to-end measurements to establish a performance lead.

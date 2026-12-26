@@ -49,6 +49,18 @@ ipcMain.handle('fluffy:voice:speak', (_event, value) => {
     child.stdin.end(text, 'utf8');
   });
 });
+// The Windows voice as sound data instead of through the speakers.
+function renderSpeech(text) {
+  return new Promise((resolve, reject) => {
+    if (process.platform !== 'win32') return reject(new Error('Speaking in a meeting needs Windows.'));
+    const child = execFile(voiceExecutable(), ['--wav', 'en'], { windowsHide: true, timeout: 20000, maxBuffer: 64 * 1024 * 1024 }, (error, stdout) => {
+      const sound = Buffer.from(String(stdout || '').trim(), 'base64');
+      if (error || sound.length < 100) return reject(new Error('The Windows voice could not speak.'));
+      resolve(sound);
+    });
+    child.stdin.on('error', () => {}); child.stdin.end(String(text), 'utf8');
+  });
+}
 ipcMain.handle('fluffy:voice:stop-speech', () => { stopSpeech(); return true; });
 function stopWindowsVoice(id) {
   voice.stop(id);
@@ -65,4 +77,4 @@ ipcMain.handle('fluffy:voice:start', (event, options) => {
 });
 ipcMain.handle('fluffy:voice:stop', (_event, id) => { stopWindowsVoice(String(id || '')); return true; });
 
-module.exports = { stopWindowsVoice, stopSpeech, listSpeechLanguages };
+module.exports = { renderSpeech, stopWindowsVoice, stopSpeech, listSpeechLanguages };

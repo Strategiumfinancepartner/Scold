@@ -7,7 +7,7 @@ const tools = new Set(['create_artifact', 'pick_file', 'pick_folder', 'read_fold
   'create_folder_artifact', 'read_clipboard', 'write_clipboard', 'pick_office_document', 'read_office_document',
   'edit_office_document', 'save_office_document', 'open_app', 'open_url', 'browser_search', 'browser_navigate',
   'browser_read_page', 'browser_click', 'browser_type', 'browser_press_key', 'browser_media',
-  'browser_youtube_play', 'browser_tabs', 'browser_start', 'browser_scroll', 'open_meeting']);
+  'browser_youtube_play', 'browser_tabs', 'browser_start', 'browser_scroll', 'open_meeting', 'attend_meeting']);
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const text = value => typeof value === 'string' && value.trim().length > 0;
 const oneOf = (value, choices) => choices.includes(value);
@@ -70,6 +70,7 @@ function validStep(step) {
     case 'write_clipboard': return text(a.text);
     case 'browser_scroll': return oneOf(a.direction, ['up', 'down', 'top', 'bottom']);
     case 'open_meeting': return a.provider == null || oneOf(a.provider, ['zoom', 'teams', 'google-meet']);
+    case 'attend_meeting': return (a.link == null || webUrl(a.link)) && (a.brief == null || typeof a.brief === 'string');
     case 'browser_press_key': return text(a.key);
     case 'browser_media': return oneOf(a.action, ['play', 'pause', 'next', 'previous', 'mute', 'unmute', 'status']);
     case 'browser_tabs': return oneOf(a.action, ['list', 'new', 'close']) || a.action === 'switch' && text(a.targetId);
@@ -119,6 +120,7 @@ function stepIssue(step) {
     case 'browser_scroll': return 'browser_scroll needs a direction: up, down, top, or bottom';
     case 'browser_tabs': return 'browser_tabs needs an action: list, new, close, or switch with an observed targetId';
     case 'open_meeting': return 'open_meeting accepts an optional provider: zoom, teams, or google-meet';
+    case 'attend_meeting': return 'attend_meeting accepts an optional https meeting link and an optional brief string';
     case 'create_artifact': return 'create_artifact needs a supported kind, nonempty title, and complete body, rows, or slides for that kind';
     case 'open_app': return 'open_app needs a nonempty app name and an optional observed appId';
     case 'find_apps': return 'find_apps needs a string query no longer than 120 characters';
@@ -207,6 +209,7 @@ function validatePlan(raw, prompt = '', hasContext = false) {
   }
   const issue = planIssue(plan) || requestedArtifactIssue(plan, prompt, hasContext);
   if (issue) throw new Error('Invalid task plan: ' + issue + '.');
+  if (plan.outcome != null && (plan.steps.length || !['done', 'needs_user', 'not_possible'].includes(plan.outcome))) delete plan.outcome;
   return plan;
 }
 module.exports = { tools, validatePlan, validStep, planIssue, singleJsonObject, requestedArtifactIssue };

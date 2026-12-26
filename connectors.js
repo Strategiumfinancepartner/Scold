@@ -258,6 +258,6 @@ function registerConnectors(directory, openExternal = async () => {}, meetingSet
     return JSON.stringify(result).slice(0, 20000);
     } finally { if (key && pendingWrites.get(key) === controller) pendingWrites.delete(key); }
   });
-  return () => names.filter(name => keys.configured(name));
+  return Object.assign(() => names.filter(name => keys.configured(name)), { joinTarget: id => monitor.getJoinTarget(id) });
 }
 module.exports = { names, connectorRequest, connectorWritePreview, registerConnectors };

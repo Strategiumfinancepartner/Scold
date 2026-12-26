@@ -15,6 +15,7 @@ Where to find things. The app has no bundler: files in the root folder are loade
 | `scripts/` | Benchmarks, smoke tests and packaging checks |
 | `docs/` | Guides, plus the website in `docs/site/` |
 | `assets/` | Artwork and icons |
+| `build/appx/` | Tile and Store icons for the Microsoft Store package |
 
 ## Start here
 
@@ -26,6 +27,8 @@ Where to find things. The app has no bundler: files in the root folder are loade
 | How steps run and when a task ends | `agent-tools.js`, `outcome-evidence.js`, `outcome-verification.js` |
 | Keys, and which model answers | `provider-keys.js`, `model-switching.js`, `model-client.js` |
 | Settings and chat | `index.html`, `app.js`, `layout-ui.js`, `scold-ui.css` |
+| Meetings | `meeting-service.js`, `meeting-assistant.js`, `meeting-join.js` |
+| Microsoft Store package | `scripts/build-store.js`, `build/appx/` |
 | Voice | `agent-voice.js`, `multilingual-voice.js`, `groq-transcription.js`, `voice-ui.js` |
 
 ## App shell
@@ -46,7 +49,7 @@ Where to find things. The app has no bundler: files in the root folder are loade
 | `planner.js`, `planner-instructions.js` | Turn a request into a plan |
 | `plan-validation.js`, `plan-quality.js`, `goal-coverage.js` | Check and correct the plan |
 | `decision-models.js`, `model-routing.js`, `decision-cache.js` | Quick answers, model choice by difficulty, short reuse of plans |
-| `decision-policy.js`, `recovery-policy.js`, `task-state-machine.js` | Repeated actions, recovery after failures, task state |
+| `decision-policy.js`, `recovery-policy.js`, `task-state-machine.js`, `task-handoff.js` | Repeated actions, recovery after failures, task state, stopping to ask |
 | `action-risk.js`, `decision-guard.js`, `desktop-safety.js` | What needs your approval |
 | `outcome-evidence.js`, `outcome-verification.js`, `quality-metrics.js` | Is it really done, and how well it went |
 | `local-commands.js`, `desktop-direct.js`, `office-fast-plan.js`, `office-pivot-command.js` | Plain commands that need no model |
@@ -80,7 +83,10 @@ Where to find things. The app has no bundler: files in the root folder are loade
 | `connectors.js` | Mail, calendar, drive and chat accounts |
 | `workflow.js`, `desktop-workflow.js`, `desktop-workflow-ui.js`, `skill-*.js` | Recorded workflows and reusable skills |
 | `agent-state.js`, `memory-policy.js`, `suggestions.js`, `agent-tools-panel.js` | Memory, saved tasks and suggestions |
-| `meeting-*.js` | Calendar monitoring and meeting notes |
+| `meeting-calendar.js`, `meeting-candidates.js`, `meeting-monitor.js` | Calendar monitoring |
+| `meeting-service.js`, `meeting-assistant.js`, `meeting-brain.js`, `meeting-join.js`, `meeting-page.js`, `meeting-window.js`, `meeting-assistant-ui.js` | Attending a call |
+| `meeting-notes.js`, `meeting-notes-ui.js` | Meeting notes |
+| `report-answer.js` | Reporting an AI answer |
 | `mcp-*.js`, `plugin-sdk.js` | Connections from other tools, and plugins |
 
 ## Voice

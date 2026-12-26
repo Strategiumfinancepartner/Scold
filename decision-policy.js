@@ -51,7 +51,9 @@ function assessPlan(plan, ledger = []) {
     seen.add(key);
     const prior = [...entries].reverse().find(entry => entry.key === key);
     const resource = resourceKey(step);
-    if (resource && entries.some(entry => entry.resource === resource && entry.status === 'uncertain'))
+    // Every write is noted as uncertain first and settled by a later entry. Only the latest counts.
+    if (resource && entries.some((entry, index) => entry.resource === resource && entry.status === 'uncertain' &&
+        !entries.slice(index + 1).some(later => later.key === entry.key)))
       problems.push('A previous write to this destination is uncertain. Inspect the destination before another write.');
     if (!prior) continue;
     if (prior.status === 'uncertain' && !isReadOnly(step))

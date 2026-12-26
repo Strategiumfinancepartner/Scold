@@ -33,7 +33,8 @@ const bundledApplicationFiles = [
   , 'spreadsheet-formulas.js', 'artifacts.js', 'artifact-ui.js', 'outcome-evidence.js',
   'memory-policy.js', 'skill-inputs.js', 'skill-revisions.js', 'skill-discovery.js',
   'action-risk.js', 'decision-guard.js', 'desktop-direct.js', 'model-tuning.js', 'model-switching.js', 'planner-instructions.js', 'plan-quality.js', 'input-guard.js', 'scold-guard.js', 'guard-rules.js', 'guard-settings.js', 'guard-alert-window.js', 'guard-alert-preload.js', 'guard-alert.js', 'guard-alert.html', 'guard-alert.css', 'window-inspection.js', 'terminal-safety.js', 'voice-turns.js', 'voice-segments.js', 'voice-worklet.js', 'voice-test.js', 'voice-ui.js', 'layout-ui.js', 'barge-in.js', 'realtime-voice.js', 'setup-check.js',
-  'meeting-notes.js', 'meeting-notes-ui.js'
+  'meeting-notes.js', 'meeting-notes-ui.js', 'meeting-assistant.js', 'meeting-assistant-ui.js', 'meeting-brain.js', 'meeting-join.js', 'meeting-page.js', 'meeting-service.js', 'meeting-window.js',
+  'report-answer.js', 'task-handoff.js'
 ];
 for (const entry of bundledApplicationFiles) {
   if (!entries.has(entry)) throw new Error('Windows package is missing an application file: ' + entry);

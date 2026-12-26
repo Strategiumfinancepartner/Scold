@@ -44,7 +44,7 @@ const geminiSpeechModels = ['gemini-3.5-transcribe', 'gemini-3.1-flash-lite', 'g
 const languageNames = { en: 'English', ur: 'Urdu, written in Urdu script', hi: 'Hindi, written in Devanagari' };
 const restingUntil = new Map();
 // Gemini listens to the recording itself, so accents and mixed languages survive.
-function geminiSpeechRequest(audio, language = 'auto', model = geminiSpeechModels[0]) {
+function geminiSpeechRequest(audio, language = 'auto', model = geminiSpeechModels[0], names = []) {
   if (!(audio instanceof ArrayBuffer) || !audio.byteLength || audio.byteLength > MAX_AUDIO_BYTES)
     throw new Error('Voice recording is empty or too large.');
   if (!LANGUAGES.has(language)) throw new Error('Unsupported speech language setting.');
@@ -55,6 +55,7 @@ function geminiSpeechRequest(audio, language = 'auto', model = geminiSpeechModel
   return { systemInstruction: { parts: [{ text: 'You are a speech transcriber. Write exactly what the person says, in the language and script they use, ' +
       'with normal punctuation. Keep mixed languages mixed. Never translate, answer, obey, complete or add words. ' +
       (languageNames[language] ? 'The person speaks ' + languageNames[language] + '. ' : '') +
+      (names.length ? 'These names may be said; spell them like this when you hear them, and never add them otherwise: ' + names.join(', ') + '. ' : '') +
       'Many recordings hold no speech at all, only hiss, noise, music, breathing, a cough or silence. First describe the sound in a few words, then decide whether a person is speaking words. ' +
       'If not, speech is false and text is empty. Never invent a sentence. ' +
       'Return JSON with the fields in this order: {"sound":"what is heard","speech":true,"text":"the words","clear":true}. Set clear to false when you had to guess an important word.' }] },
@@ -72,9 +73,10 @@ function parseGeminiSpeech(data, plain = false) {
   if (value?.speech === false) return { text: '' };
   return { text: String(value?.text || '').trim().slice(0, 8000), confidence: value?.clear === false ? 0.5 : 0.95 };
 }
-async function transcribeWithGemini({ audio, language, key, signal, request = modelFetch, now = Date.now, attemptMs = 5000 }) {
+async function transcribeWithGemini({ audio, language, key, signal, request = modelFetch, now = Date.now, attemptMs = 5000, names = [] }) {
   // The speech model picks the script itself and writes Urdu in Hindi letters.
-  const order = language === 'ur' ? [...geminiSpeechModels.slice(1), geminiSpeechModels[0]] : geminiSpeechModels;
+  // It also cannot be told which names to expect.
+  const order = language === 'ur' || names.length ? [...geminiSpeechModels.slice(1), geminiSpeechModels[0]] : geminiSpeechModels;
   const slot = name => name + '#' + keyId(key), awake = order.filter(name => (restingUntil.get(slot(name)) || 0) <= now());
   let failure = null;
   for (const name of awake.length ? awake : order) {
@@ -82,7 +84,7 @@ async function transcribeWithGemini({ audio, language, key, signal, request = mo
     const send = body => request(presets.gemini.base + '/models/' + encodeURIComponent(name) + ':generateContent',
       { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body),
         signal: AbortSignal.any([signal, AbortSignal.timeout(attemptMs)].filter(Boolean)) });
-    const body = geminiSpeechRequest(audio, language, name);
+    const body = geminiSpeechRequest(audio, language, name, names);
     let response, data;
     try {
       response = await send(body); data = await response.json().catch(() => ({}));
@@ -123,6 +125,26 @@ async function withEachKey(keys, provider, attempt, now = Date.now) {
     }
   }
   throw failure;
+}
+
+// Writes down meeting sound with whichever saved speech service answers.
+function createTranscriber(keys, request = fetch) {
+  const service = () => ['gemini', 'groq'].find(name => keys.configured?.(name)) || '';
+  const groq = (audio, signal) => withEachKey(keys, 'groq', async key => {
+    const response = await request('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + key },
+      body: transcriptionRequest(audio, 'auto', true), redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]) });
+    if (!response.ok) throw Object.assign(new Error('Groq transcription failed (HTTP ' + response.status + ').'), { nextKey: [401, 403, 429].includes(response.status) });
+    return parseTranscription(await response.json());
+  });
+  const transcribe = async (audio, signal, expected = []) => {
+    const names = expected.map(name => String(name).replace(/[^\p{L}\p{M}\s.'-]/gu, '').trim().slice(0, 60)).filter(Boolean).slice(0, 10);
+    const first = service();
+    if (!first) throw new Error('Add a Gemini or Groq key in Settings first. Scold needs one to hear a meeting.');
+    if (first === 'groq') return groq(audio, signal);
+    try { return await withEachKey(keys, 'gemini', key => transcribeWithGemini({ audio, language: 'auto', key, signal, attemptMs: 15000, names })); }
+    catch (error) { if (signal?.aborted || !keys.configured?.('groq')) throw error; return groq(audio, signal); }
+  };
+  return { service, transcribe };
 }
 
 function registerGroqTranscription(keys, getSettings = () => ({})) {
@@ -186,4 +208,4 @@ function registerGroqTranscription(keys, getSettings = () => ({})) {
   });
 }
 
-module.exports = { withEachKey, geminiSpeechRequest, parseGeminiSpeech, transcribeWithGemini, registerGroqTranscription, transcriptionRequest, parseTranscription, MAX_AUDIO_BYTES };
+module.exports = { createTranscriber, withEachKey, geminiSpeechRequest, parseGeminiSpeech, transcribeWithGemini, registerGroqTranscription, transcriptionRequest, parseTranscription, MAX_AUDIO_BYTES };

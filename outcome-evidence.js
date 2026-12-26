@@ -8,6 +8,8 @@ function canFinishDirect(goal, tool) {
   if (tool === 'browser_youtube_play' || tool === 'browser_media') return /^(?:please\s+)?(?:play|resume)\b/i.test(text);
   if (tool === 'open_app') return /^(?:please\s+)?(?:open|launch|start|run)\s+(?:the\s+)?(?:(?!\b(?:and|with|to|my|a|an|new|latest|last)\b)[\p{L}\p{N}.+&-]+\s*){1,4}(?:\s*(?:on|in)\s+(?:windows|this pc|my pc))?[.!]?$/iu.test(text);
   if (tool === 'browser_navigate') return /^(?:please\s+)?(?:open|visit|go to|navigate to)\s+(?:https?:\/\/)?[\w-]+(?:\.[\w-]+)+\S*(?:\s+in (?:the browser|chrome|edge))?[.!]?$/i.test(text);
+  // Joining goes on in its own window, so this request is over once that has started.
+  if (tool === 'attend_meeting') return true;
   if (tool === 'open_meeting') return /^(?:please\s+)?(?:open|launch)\b/i.test(text);
   return false;
 }

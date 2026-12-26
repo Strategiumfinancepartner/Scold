@@ -341,9 +341,7 @@ function initializeChatChrome() {
     }
   });
   $$('.suggestion-card').forEach(button => button.addEventListener('click', () => {
-    input.value = button.dataset.prompt || '';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    input.focus();
+    void sendTask(button.dataset.prompt);
   }));
 }
 
@@ -443,6 +441,27 @@ async function sendTask(text, voicePlan = null, resumeCheckpoint = null) {
   return true;
 }
 
+// Finds the place to work without a question: the named app's window, the app opened
+// fresh, or the only display once the person has allowed whole-screen work.
+async function findDesktopTarget(targetApp) {
+  const list = () => [...$('#screen-window-select').options].map(option => ({ id: option.value, name: option.textContent }));
+  const match = () => globalThis.ScoldWindowTargets?.suggestWindow(list(), targetApp) || '';
+  if (targetApp) {
+    if (match()) return match();
+    if (!globalThis.ScoldWindowTargets?.windowsNamed(list(), targetApp).length) {
+      try {
+        await window.fluffy.openApp(targetApp);
+        for (let i = 0; i < 10 && !(isSubmittingTask && submissionCancelled); i++) {
+          await new Promise(resolve => setTimeout(resolve, 300)); await refreshWindows();
+          if (match()) return match();
+        }
+      } catch {}
+    }
+  }
+  const displays = list().filter(item => item.id.startsWith('screen:'));
+  return displays.length === 1 && wholeScreenAllowed() ? displays[0].id : '';
+}
+function wholeScreenAllowed() { try { return localStorage.getItem('scold-whole-screen') === 'on'; } catch { return false; } }
 async function startDesktopRoute(text, answer, mode, decisionSummary = '', options = {}) {
   const method = $('#task-method'), panel = $('#screen-panel'), select = $('#screen-window-select');
   let chosenTarget = options.resumeTask ? '' : selectedDesktopTargetByUser;
@@ -461,6 +480,13 @@ async function startDesktopRoute(text, answer, mode, decisionSummary = '', optio
     status: 'waiting_for_approval', result: 'Waiting for you to choose an app window or display in Scold.' }).catch(() => {});
   const choices = [...select.options].map(option => ({ id: option.value, name: option.textContent }));
   chosenTarget ||= recent;
+  // Tasks from other programs still need a person to pick what they may touch.
+  if (mode === 'act' && !options.mcpTaskId && !choices.some(choice => choice.id && choice.id === chosenTarget)) {
+    answer.textContent = targetApp ? 'Finding ' + targetApp + '…' : 'Looking at your screen…';
+    chosenTarget = await findDesktopTarget(targetApp);
+    if (isSubmittingTask && submissionCancelled || options.resumeTask?.stopped) { answer.textContent = 'Task stopped before desktop control started.'; return; }
+    if (chosenTarget) choices.push({ id: chosenTarget });
+  }
   const validChosenTarget = chosenTarget && choices.some(choice => choice.id === chosenTarget);
   select.value = validChosenTarget ? chosenTarget
     : globalThis.ScoldWindowTargets?.suggestWindow(choices, targetApp) || '';
@@ -530,6 +556,20 @@ async function startDesktopRoute(text, answer, mode, decisionSummary = '', optio
   if (mode === 'act') {
     select.onchange = () => { if (select.value) void start.onclick(); };
     if (validChosenTarget && select.value) queueMicrotask(() => { void start.onclick(); });
+    else {
+      const displays = [...select.options].filter(option => option.value.startsWith('screen:'));
+      if (displays.length === 1 && !options.mcpTaskId) {
+        const whole = document.createElement('button'); whole.type = 'button'; whole.className = 'primary-button';
+        whole.textContent = 'Always use my whole screen';
+        whole.title = 'Pictures of your screen go to your AI provider while a task runs. Change this under More options.';
+        whole.onclick = () => {
+          try { localStorage.setItem('scold-whole-screen', 'on'); } catch {}
+          $('#whole-screen').checked = true; select.value = displays[0].value; void start.onclick();
+        };
+        answer.append(whole);
+      }
+      if (typeof voiceConversationActive === 'function' && voiceConversationActive()) speakAgentReply('Which window should I use? You can also let me use your whole screen.', true);
+    }
   } else answer.append(start);
   select.focus();
 }
@@ -636,6 +676,8 @@ $('#agent-form').addEventListener('submit', event => {
 });
 $('#mic').onclick = () => activeLocalDictation ? finishLocalDictation() : withSpeechChoice(toggleVoiceConversation);
 $('#agent-input').addEventListener('input', () => window.fluffy.warmModel?.());
+$('#whole-screen').checked = wholeScreenAllowed();
+$('#whole-screen').onchange = event => { try { localStorage.setItem('scold-whole-screen', event.target.checked ? 'on' : 'off'); } catch {} };
 try { $('#voice-wake').checked = localStorage.getItem('scold-voice-wake') === 'on'; } catch {}
 $('#voice-wake').onchange = event => { try { localStorage.setItem('scold-voice-wake', event.target.checked ? 'on' : 'off'); } catch {} };
 $('#voice-dictation').onclick = () => withSpeechChoice(() => toggleLocalDictation($('#mic'), $('#agent-input')));
@@ -863,7 +905,7 @@ $('#update-download').onclick = async () => {
   catch (error) { $('#update-status').textContent = error.message; }
 };
 $('#update-install').onclick = () => window.fluffy.installUpdate();
-window.fluffy.onVoiceShortcut(() => { $('#agent-input').focus(); void withSpeechChoice(() => toggleLocalDictation($('#mic'), $('#agent-input'))); });
+window.fluffy.onVoiceShortcut(() => $('#mic').onclick());
 function stopEverything() {
   if (isSubmittingTask && !activeAgentRun && !activeScreenTask) submissionCancelled = true;
   stopAgentRun();

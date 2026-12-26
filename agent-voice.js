@@ -2,7 +2,6 @@ let speakReplies = false;
 let streamedReply = null;
 let nativeSpeaking = false;
 let nativeSpeechGeneration = 0;
-let voiceReviewFinish = null;
 function speechLanguage() {
   return document.querySelector('#voice-language')?.value || navigator.language || 'en-US';
 }
@@ -31,9 +30,6 @@ function describeSpeech() {
     'whisper-local': 'Voice uses the Whisper server on this PC (port 8178).',
     'openai-live': 'Voice uses OpenAI Live. Your microphone streams to OpenAI while voice is on, and OpenAI bills that audio.'
   }[engine] || '';
-}
-function uncertainVoice(event) {
-  return Number.isFinite(event?.confidence) && event.confidence < 0.72;
 }
 async function initializeSpeechLanguages() {
   if (typeof document === 'undefined' || typeof window === 'undefined') return;
@@ -85,31 +81,6 @@ async function initializeSpeechLanguages() {
     languages = await window.fluffy.voiceLanguages();
     if (!engine || speechEngine() === 'windows') populate();
   } catch { /* Keep the default available if Windows cannot list languages. */ }
-}
-function reviewVoiceTranscript(event) {
-  voiceReviewFinish?.(null);
-  const panel = document.querySelector('#voice-review');
-  if (!panel) return Promise.resolve(null);
-  panel.replaceChildren(); panel.hidden = false;
-  const label = document.createElement('label');
-  label.textContent = 'Check what Scold heard';
-  const input = document.createElement('textarea'); input.rows = 2; input.value = String(event.text || '');
-  label.append(input); panel.append(label);
-  const options = document.createElement('div'); options.className = 'voice-review-options';
-  for (const text of [...new Set(Array.isArray(event.alternatives) ? event.alternatives : [])].slice(0, 3)) {
-    if (!text || text === input.value) continue;
-    const choice = document.createElement('button'); choice.type = 'button'; choice.textContent = text;
-    choice.onclick = () => { input.value = text; input.focus(); }; options.append(choice);
-  }
-  const use = document.createElement('button'), cancel = document.createElement('button');
-  use.type = cancel.type = 'button'; use.textContent = 'Use text'; cancel.textContent = 'Discard';
-  const actions = document.createElement('div'); actions.className = 'voice-review-options'; actions.append(use, cancel);
-  panel.append(options, actions); input.focus();
-  return new Promise(resolve => {
-    const finish = value => { panel.hidden = true; panel.replaceChildren(); voiceReviewFinish = null; resolve(value); };
-    voiceReviewFinish = finish;
-    use.onclick = () => finish(input.value.trim() || null); cancel.onclick = () => finish(null);
-  });
 }
 initializeSpeechLanguages();
 
@@ -255,7 +226,6 @@ function finishLocalDictation(notifyWindows = true) {
   const session = activeLocalDictation;
   if (!session) return;
   activeLocalDictation = null;
-  voiceReviewFinish?.(null);
   session.button.classList.remove('listening');
   session.button.title = session.originalTitle;
   session.button.setAttribute('aria-pressed', 'false');
@@ -277,15 +247,6 @@ function receiveLocalVoice(event) {
   } else if (event.type === 'partial') {
     session.indicator.textContent = `Listening · ${event.text}`;
   } else if (event.type === 'final') {
-    if (uncertainVoice(event)) {
-      void reviewVoiceTranscript(event).then(text => {
-        if (!text || activeLocalDictation !== session) return;
-        const target = session.target, before = target.value;
-        target.value = before + (before && !/\s$/.test(before) ? ' ' : '') + text;
-        target.dispatchEvent(new Event('input', { bubbles: true }));
-      });
-      return;
-    }
     const text = String(event.text || '').trim();
     if (text) {
       const target = session.target;

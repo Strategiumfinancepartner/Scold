@@ -97,7 +97,7 @@ test('wake phrase, voice choice and turn timing', () => {
   assert.equal(turns.wakeCommand('Hey Scold, open my mail'), 'open my mail');
   assert.equal(turns.wakeCommand('hey scald'), '');
   for (const text of ['hey scolding is bad', 'they scold me', 'open my mail', 'scold him later']) assert.equal(turns.wakeCommand(text), null, text);
-  assert.equal(turns.remainingDelay('please open my mail inbox now', 650), 120);
+  assert.equal(turns.remainingDelay('please open my mail inbox now', 650), 30);
   assert.equal(turns.remainingDelay('send this to', 650), 1250);
   const voice = (name, lang) => ({ name, lang, localService: true }), voices = [voice('David', 'en-US'), voice('Aria Natural', 'en-US'), voice('Kalpana', 'hi-IN')];
   assert.equal(turns.pickVoice(voices, 'Hello', 'en-US').name, 'Aria Natural');

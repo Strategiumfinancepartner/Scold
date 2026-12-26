@@ -40,7 +40,7 @@ function ownVoice(event, text) {
   if (!spoken.length || globalThis.ScoldVoiceTurns?.approvalAnswer(text)) return false;
   if (spoken.some(entry => globalThis.ScoldVoiceTurns?.soundsLike(text, entry.text))) return true;
   // Unclear words heard over Scold's own voice are not worth a question.
-  return event.type === 'final' && !conversationVoice?.heldSpeech && typeof uncertainVoice === 'function' && uncertainVoice(event);
+  return event.type === 'final' && !conversationVoice?.heldSpeech && event.confidence < 0.72;
 }
 function voiceProgress(text) {
   if (!conversationVoice || nativeSpeaking || window.speechSynthesis?.speaking || Date.now() - lastVoiceProgress < 15000) return;
@@ -66,7 +66,6 @@ function stopVoiceConversation(reason = '') {
   const session = conversationVoice;
   if (!session) return;
   conversationVoice = null;
-  if (typeof voiceReviewFinish !== 'undefined') voiceReviewFinish?.(null);
   session.ended = true; session.stopBargeIn?.();
   if (typeof dropHeldSpeech === 'function') dropHeldSpeech(session);
   clearTimeout(session.finalTimer); cancelVoicePreview(session);
@@ -170,14 +169,12 @@ function receiveConversationVoice(event) {
   // A stop must remain available even when the spoken reply contains that word.
   // Matching echoes are otherwise ignored to avoid feeding speech back to the agent.
   const stoppingActiveTask = isVoiceStopCommand(text) && (activeAgentRun || activeScreenTask || isSubmittingTask);
-  if (stoppingActiveTask && session.pendingReview && typeof voiceReviewFinish === 'function') voiceReviewFinish(null);
   if (!key || (!stoppingActiveTask && spokenVoiceText && (spokenVoiceText.includes(key) || key.includes(spokenVoiceText)))) return;
   // Windows recognition listens to the speakers too. Once talking over Scold can be
   // measured, anything else heard while it speaks is its own voice.
   if (!stoppingActiveTask && session.stopBargeIn && !Number.isFinite(event.quietMs) && !session.heldSpeech &&
     Date.now() - (session.bargedAt || 0) > 5000 && (nativeSpeaking || window.speechSynthesis?.speaking)) return;
   if (!stoppingActiveTask && ownVoice(event, text)) return;
-  if (session.pendingReview && !stoppingActiveTask) return;
   if (!stoppingActiveTask && document.querySelector('#voice-wake')?.checked) {
     // Background talk must not start, redirect or question anything.
     const busy = activeAgentRun || activeScreenTask || isSubmittingTask;
@@ -194,17 +191,28 @@ function receiveConversationVoice(event) {
       }
     }
   }
-  if (event.type === 'final' && !stoppingActiveTask && typeof uncertainVoice === 'function' && uncertainVoice(event)) {
-    clearTimeout(session.finalTimer); cancelVoicePreview(session); session.parts = [];
-    session.pendingReview = true;
-    status.textContent = 'Check the transcript before continuing';
-    void reviewVoiceTranscript(event).then(corrected => {
-      session.pendingReview = false;
-      if (conversationVoice !== session) return;
+  // Speech runs without a button. Only unclear words, or a doubtful request that
+  // could send, delete or pay, get a spoken question first.
+  if (session.confirming && event.type === 'final') {
+    const request = session.confirming, reply = globalThis.ScoldVoiceTurns?.approvalAnswer(text);
+    session.confirming = '';
+    if (reply) {
       status.textContent = 'Listening · speak or type at any time';
-      if (corrected && !routeVoiceDirection(corrected)) void sendTask(corrected);
-    });
-    return;
+      if (reply === 'yes' && !routeVoiceDirection(request)) { void sendTask(request); acknowledgeSoon(session); }
+      return;
+    }
+  }
+  if (event.type === 'final' && !stoppingActiveTask) {
+    const doubt = globalThis.ScoldVoiceTurns?.speechDoubt(text, event.confidence, globalThis.ScoldActionRisk?.goalRisk(text));
+    const answering = typeof activeAgentRun !== 'undefined' && activeAgentRun?.voiceApproval;
+    if (doubt && !(answering && globalThis.ScoldVoiceTurns.approvalAnswer(text))) {
+      clearTimeout(session.finalTimer); cancelVoicePreview(session);
+      if (doubt === 'unclear') { status.textContent = 'Listening · I did not catch that. Please say it again.'; return; }
+      session.confirming = [...session.parts, text].join(' '); session.parts = [];
+      status.textContent = 'Did you say “' + session.confirming + '”? Say yes or no.';
+      speakAgentReply('Did you say: ' + session.confirming + '?', true);
+      return;
+    }
   }
   // A clear yes or no answers a waiting question instead of redirecting the task.
   const approval = typeof activeAgentRun !== 'undefined' && activeAgentRun?.voiceApproval;
@@ -261,9 +269,11 @@ function receiveConversationVoice(event) {
   clearTimeout(session.finalTimer);
   const finishTurn = () => {
     if (conversationVoice !== session) return;
-    // Online recognition returns late. Wait if the person has already started talking again.
-    if (typeof onlineVoiceSessions !== 'undefined' && onlineVoiceSessions.get(session.id)?.talking?.()) {
-      session.finalTimer = setTimeout(finishTurn, 300); return;
+    // Online recognition returns late. Wait if the person has already started talking
+    // again, or if more of the same request is still being transcribed.
+    const online = typeof onlineVoiceSessions !== 'undefined' ? onlineVoiceSessions.get(session.id) : null;
+    if (online?.talking?.() || online?.pending > 0) {
+      session.finalTimer = setTimeout(finishTurn, 150); return;
     }
     if (session.awakeUntil) session.awakeUntil = Date.now() + 20000;
     const request = session.parts.join(' ').trim();

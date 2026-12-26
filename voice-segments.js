@@ -23,7 +23,7 @@ function normalise(samples) {
   const gain = peak > 0 ? Math.min(30, 0.6 / peak) : 1;
   return gain > 1 ? samples.map(value => value * gain) : samples;
 }
-function createSegmenter({ silenceMs = 800, prerollMs = 600, maxMs = 20000 } = {}) {
+function createSegmenter({ silenceMs = 500, prerollMs = 600, maxMs = 20000 } = {}) {
   const levels = [], preroll = [], recent = [];
   let phrase = null, voiced = 0, quiet = 0;
   const reset = () => { phrase = null; voiced = quiet = 0; recent.length = 0; };

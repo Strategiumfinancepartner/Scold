@@ -45,6 +45,8 @@ if (typeof document !== 'undefined' && document.querySelector('#attend-dialog'))
     if (!link) { const { meetings = [] } = await window.fluffy.meetings('status').catch(() => ({})); const due = meetings.find(item => item.joinAvailable); if (due) { meetingId = due.id; meetingTitle = due.title; } else { await openAttend({ brief }); return { joined: false, needs: 'Paste the meeting link in the Meeting window. No calendar meeting is starting now.' }; } }
     const chosen = { link, brief, meetingId: link ? '' : meetingId, title: link ? '' : meetingTitle }, setup = await openAttend(chosen);
     if (!setup.agreed || !setup.user) return { joined: false, needs: 'Check your name and the notice in the Meeting window, then press Join for me.' };
+    // Notes may be left from another meeting or worded by the model, so the user sees them first.
+    if (box('brief').value.trim()) return { joined: false, needs: 'Check what Scold may tell people in the Meeting window, then press Join for me.' };
     await join();
     return { joined: false, started: true, message: 'Scold is joining. The Meeting window shows when it is in.' };
   };

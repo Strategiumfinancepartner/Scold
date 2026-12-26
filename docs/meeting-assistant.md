@@ -11,6 +11,8 @@ Scold can attend a Google Meet, Microsoft Teams or Zoom meeting for you. It join
 3. Tick the notice about how the meeting is processed, then press **Join for me**.
 4. Follow the conversation in the same window. **Only listen** stops it answering, **Say it** speaks a message from you, and **Leave meeting** ends it. Closing Scold also leaves.
 
+When you ask by chat or voice, Scold joins at once only if you agreed to the notice before and there is nothing under **What Scold may tell people**. Otherwise it opens the window so that you can check the text first.
+
 If only signed-in people can join, open **Sign in and other names** and sign in to Google, Microsoft or Zoom once. You type your password yourself on that company's own page. Scold does not see it. The sign-in stays in a browser profile used only for meetings, on this PC.
 
 When the meeting ends, the notes appear under **Meeting notes** with a summary, decisions, tasks and the questions waiting for you.

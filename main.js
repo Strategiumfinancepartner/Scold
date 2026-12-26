@@ -154,7 +154,9 @@ function createAgentWindow() {
     alwaysOnTop: true, skipTaskbar: false, title: 'Scold', show: !packagedSmokePhase && !mcpSmokeProfileArgument,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
-      contextIsolation: true, nodeIntegration: false, sandbox: true
+      contextIsolation: true, nodeIntegration: false, sandbox: true,
+      // Voice and running tasks continue while another window covers Scold.
+      backgroundThrottling: false
     }
   });
   agentWindow.setAlwaysOnTop(true, 'floating');

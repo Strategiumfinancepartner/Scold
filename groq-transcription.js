@@ -17,7 +17,8 @@ function transcriptionRequest(audio, language = 'auto', local = false) {
     throw new Error('Voice recording is empty or too large.');
   if (!LANGUAGES.has(language)) throw new Error('Unsupported speech language setting.');
   const form = new FormData();
-  form.append('file', local ? new Blob([audio], { type: 'audio/wav' }) : new Blob([audio], { type: 'audio/webm' }), local ? 'speech.wav' : 'speech.webm');
+  const wav = local || Buffer.from(audio.slice(0, 4)).toString('latin1') === 'RIFF';
+  form.append('file', wav ? new Blob([audio], { type: 'audio/wav' }) : new Blob([audio], { type: 'audio/webm' }), wav ? 'speech.wav' : 'speech.webm');
   form.append('model', 'whisper-large-v3');
   form.append('response_format', 'verbose_json');
   if (language !== 'auto') form.append('language', language);

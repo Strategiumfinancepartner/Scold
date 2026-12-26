@@ -14,6 +14,7 @@ function isVoiceStopCommand(text) {
 }
 function voiceConversationActive() { return !!conversationVoice; }
 function trackSpokenText(utterance) {
+  if (typeof expectSpeech === 'function') expectSpeech(utterance.text);
   const generation = ++spokenVoiceGeneration;
   spokenVoiceText = voiceTextKey(utterance.text);
   const entry = { text: utterance.text, endedAt: null };
@@ -171,6 +172,10 @@ function receiveConversationVoice(event) {
   const stoppingActiveTask = isVoiceStopCommand(text) && (activeAgentRun || activeScreenTask || isSubmittingTask);
   if (stoppingActiveTask && session.pendingReview && typeof voiceReviewFinish === 'function') voiceReviewFinish(null);
   if (!key || (!stoppingActiveTask && spokenVoiceText && (spokenVoiceText.includes(key) || key.includes(spokenVoiceText)))) return;
+  // Windows recognition listens to the speakers too. Once talking over Scold can be
+  // measured, anything else heard while it speaks is its own voice.
+  if (!stoppingActiveTask && session.stopBargeIn && !Number.isFinite(event.quietMs) && !session.heldSpeech &&
+    Date.now() - (session.bargedAt || 0) > 5000 && (nativeSpeaking || window.speechSynthesis?.speaking)) return;
   if (!stoppingActiveTask && ownVoice(event, text)) return;
   if (session.pendingReview && !stoppingActiveTask) return;
   if (!stoppingActiveTask && document.querySelector('#voice-wake')?.checked) {

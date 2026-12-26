@@ -116,11 +116,13 @@ The Groq Qwen adapter uses fast inference for routine planning and verification,
 
 The optional fast decision and vision verifier model names must be available through the selected provider. The vision verifier must accept images. A distinct faster model can reduce latency, but complex requests may need both the quick pass and the full planner. The quick pass has a 3.5 second deadline. Actual speed depends on the provider, workload and Windows response time. See [performance measurements](docs/performance.md).
 
-Open **Settings** and expand **Corner companion appearance** to choose an image or restore the built-in cloud. Drag the handle beneath the cloud to move it. The app remembers its position and appearance on this PC.
+Open **Settings** and choose **Companion** to choose an image or restore the built-in cloud. Drag the handle beneath the cloud to move it. The app remembers its position and appearance on this PC.
 
 Press the cloud, the microphone or **Ctrl+Shift+D** and say what you want. Scold starts by itself when you stop talking, without Enter or a button. Say “stop” or press **Esc twice** (or **Ctrl+Shift+Backspace**) to stop the current task, or say something new to change it. **Ctrl+Shift+Space** opens the chat and **Ctrl+K** starts a new one. If Scold could not hear you clearly and the request might send, delete or pay for something, it asks aloud and you answer yes or no.
 
 For work in other apps, Scold uses the window of the app you name and opens the app if it is closed. If it cannot tell which window you mean, it asks. Allow **Let Scold use my whole screen** under **More options** to skip that on a PC with one display; pictures of the screen then go to your AI provider while a task runs. Sending, deleting and paying are still confirmed. During a spoken task in another app the window shrinks to a small bar.
+
+The rail on the left holds the menu, new chat, history, connectors, memory and settings. Its four view buttons switch between **Mini**, **Standard**, **Side** (full height at the screen edge) and **Wide** (companion beside the chat). Scold opens in the view you used last. The animated companion in the window uses the same image and motion setting as the corner companion; change both in **Settings → Companion**.
 
 To type by voice instead, choose **More options → More voice options → Type what I say instead**. The same menu can start listening when Scold opens.
 

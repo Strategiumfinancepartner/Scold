@@ -1,6 +1,51 @@
 # Meeting assistant
 
-Scold is intended to attend eligible calendar meetings as a disclosed AI assistant, follow the user's rules, answer routine questions and take messages. A meeting is attended only after a platform adapter confirms the join.
+Scold can attend a Google Meet, Microsoft Teams or Zoom meeting for you. It joins as your AI assistant, writes down what is said, answers when someone asks it by name, and tells you afterwards what needs your decision.
+
+> **How far this is tested.** The whole path (joining, hearing, answering, leaving) is checked in a real browser against a pretend meeting page with a true two-way call, on Linux and in the Windows checks. It has not been tested inside a live Google Meet, Teams or Zoom call. Those services change their pages without notice, so try it in a test meeting before you rely on it.
+
+## Send Scold to a meeting
+
+1. Choose **Meeting** in the rail, or say "join this meeting for me" and give the link. For a meeting in your calendar, choose **Send Scold** in the calendar monitor.
+2. Enter your name and what Scold may tell people, for example "the report comes on Thursday". Scold answers only from this and from what was said in the meeting.
+3. Tick the notice about how the meeting is processed, then press **Join for me**.
+4. Follow the conversation in the same window. **Only listen** stops it answering, **Say it** speaks a message from you, and **Leave meeting** ends it. Closing Scold also leaves.
+
+If only signed-in people can join, open **Sign in and other names** and sign in to Google, Microsoft or Zoom once. You type your password yourself on that company's own page. Scold does not see it. The sign-in stays in a browser profile used only for meetings, on this PC.
+
+When the meeting ends, the notes appear under **Meeting notes** with a summary, decisions, tasks and the questions waiting for you.
+
+## What it will not do
+
+- **Pretend to be you.** Its name in the call is "Scold, AI assistant for" and your name, and it introduces itself aloud on joining. If it cannot do that, it leaves.
+- **Agree to anything for you.** Prices, dates, contracts and promises are refused and passed on. This is checked by code after the model answers, not only requested in the prompt. The check looks for English wording, so in other languages it rests on the model's instructions.
+- **Speak for you without a label.** Text you type is spoken as "A message from" and your name.
+- **Use your real microphone or camera.** The meeting page gets a computer-made voice and a still picture.
+- **Get around a host.** If the host refuses it or a passcode is missing, it stops and tells you. It does not solve robot checks.
+- **Take phone, WhatsApp, Discord or Slack calls.**
+
+Recording or transcribing people needs their agreement in many places, and some organisations do not allow assistants in meetings. Check before you send it.
+
+## What is sent where
+
+The sound of the meeting goes to your speech service (Gemini or Groq). The recent conversation and your notes for Scold go to your main model. The Windows voice speaks on this PC; Gemini speaks for languages the Windows voice cannot read. The window names these services before you agree. The sound is not saved. The transcript is kept in memory during the meeting, and only the notes are saved.
+
+## Speed
+
+In a live run with Gemini and a pretend meeting, the reply began 4.0 and 4.5 seconds after the question ended. Most of that is waiting for the end of the sentence, transcription and the model.
+
+## Files
+
+| File | Role |
+| --- | --- |
+| `meeting-service.js` | Connects the parts to the app, speech and notes |
+| `meeting-assistant.js` | The session: listens, decides when to answer, stops when interrupted, leaves |
+| `meeting-brain.js` | Whether it was addressed, what to say, and the check against promises |
+| `meeting-join.js` | Which button to press on each service's page |
+| `meeting-page.js` | Runs in the meeting page: hears the call, and stands in for the microphone and camera |
+| `meeting-window.js` | The separate browser profile and sign-in |
+
+`npm test` covers these with stand-ins. `node scripts/check-meeting.js` runs the call in a real browser.
 
 ## Meeting notes and follow-ups
 
@@ -8,7 +53,7 @@ Open **Agent memory and tasks → Meeting notes and follow-ups**. Enter a title 
 
 Review the transcript and confirm the displayed model destination before selecting **Draft notes**. Scold sends the transcript only to that provider, with fallback disabled for this request. Drafts contain an editable summary, decisions, action items with owners and due dates, and a follow-up message. Review and save locally, or enter notes manually without using a model. Follow-up drafts are never sent by this feature.
 
-Search, edit or delete saved notes in the same panel. Up to 100 notes are kept in the local agent state file, which is not encrypted by this feature. The transcript is not saved with the notes. Transcript retrieval can return partial results, especially for long meetings. Google Meet retrieval uses the first page and reports when more entries are available. Paste a relevant section when needed. The draft limit is 24,000 characters. This feature does not join, record or listen to meetings.
+Search, edit or delete saved notes in the same panel. Up to 100 notes are kept in the local agent state file, which is not encrypted by this feature. The transcript is not saved with the notes. Transcript retrieval can return partial results, especially for long meetings. Google Meet retrieval uses the first page and reports when more entries are available. Paste a relevant section when needed. The draft limit is 24,000 characters.
 
 Scold can look up a Google Meet space by its meeting code, report whether it has an active conference, and list participant metadata for an active conference. It can also retrieve conference records and generated transcript entries. The connected account must have access to the meeting. Connect a Google Meet access token with the `meetings.space.readonly` scope, then ask Scold to check a Meet code, show who is currently listed in an active conference, or summarize an available transcript. Participant and transcript results are bounded before entering the conversation. Transcript text is previewed before it is sent to the configured model. Space responses omit phone dial-in PINs and SIP access details. Meet REST metadata does not provide live audio; Scold does not yet join the call, listen to its audio, or speak into it. See Google's [space lookup](https://developers.google.com/workspace/meet/api/reference/rest/v2/spaces/get), [participant list and active filter](https://developers.google.com/workspace/meet/api/reference/rest/v2/conferenceRecords.participants/list), and [authorization scopes](https://developers.google.com/workspace/meet/api/guides/authenticate-authorize).
 
@@ -22,9 +67,11 @@ Open **Agent memory and tasks → Meeting calendar monitor** and select **Choose
 
 The Outlook token needs calendar read permission such as `Calendars.Read`. Microsoft documents the [calendarView endpoint and permissions](https://learn.microsoft.com/en-us/graph/api/user-list-calendarview). The Google token needs calendar event and calendar list read access. Discovery is limited to 30 calendars per provider. Hidden calendars are excluded.
 
-During the 60-second pre-start window and while the meeting is in progress, select **Open meeting** to launch its validated Teams, Zoom or Meet URL in the registered desktop app or browser. Scold releases the URL only after that explicit click; access codes are not included in calendar results or displayed in the UI. This opens the meeting for the user to join. It does not confirm attendance, join as an AI participant, listen to meeting audio or speak into the call. A calling adapter still needs a platform identity and a verified media connection.
+During the 60-second pre-start window and while the meeting is in progress, select **Open meeting** to launch its validated Teams, Zoom or Meet URL in the registered desktop app or browser. Scold releases the URL only after that explicit click; access codes are not included in calendar results or displayed in the UI. This opens the meeting for the user to join. To have Scold attend instead, select **Send Scold**.
 
-## Platform integration requirements
+## Official platform routes
+
+Scold joins through the meeting's web page, as a guest or with your sign-in. The services also offer routes for companies, which Scold does not use:
 
 | Platform | Supported path | Setup and limitation |
 | --- | --- | --- |
@@ -32,10 +79,8 @@ During the 60-second pre-start window and while the meeting is in progress, sele
 | Zoom | Zoom OAuth and Meeting SDK On Behalf Of (OBF), RTMS for live media access | The OBF owner must already be present and the bot must leave when the owner leaves. External use can require app review. RTMS needs its own scopes and developer credits. [OBF agent join](https://developers.zoom.us/docs/meeting-sdk/auth/obf/), [RTMS setup](https://developers.zoom.us/docs/rtms/meetings/getting-started/) |
 | Google Meet | Meet REST API for spaces, participants and artifacts | The REST API supports conference records and transcript entries when the account is a participant or organizer and transcript artifacts exist. It does not provide a general live audio bot. Google says the Meet Media API will shut down on January 15, 2027. A browser join would need an account and a verified live audio path. [Meet REST API](https://developers.google.com/workspace/meet/api/guides/overview), [transcript artifacts](https://developers.google.com/workspace/meet/api/guides/artifacts), [release notes](https://developers.google.com/workspace/meet/release-notes) |
 
-## Remaining architecture
+## Still open
 
-1. Implement platform adapters that own joining, leaving, connection state and media ingress and egress. Guard duplicate joins and expose unsupported states.
-2. Route streaming speech recognition and speech output through the adapter. Announce Scold as an AI assistant and follow editable meeting rules. Honor mute, leave and stop immediately.
-3. Verify joins and delivered responses through platform events. Hand off commitments outside the configured rules. Retain transcripts only under an explicit retention setting.
-
-Use platform test tenants and synthetic events first. Measure join success, time to first audible response, transcription accuracy, interruption time and recovery from disconnects. Test waiting rooms, host admission, duplicate refreshes, recurring events and network loss. Live attendance requires platform setup beyond the Groq key.
+- Tests in live meetings on all three services, with waiting rooms, recurring events and network loss.
+- Names of the people speaking. The transcript currently says "Participant".
+- Faster replies, by transcribing while someone is still talking.

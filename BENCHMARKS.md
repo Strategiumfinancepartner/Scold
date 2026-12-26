@@ -10,6 +10,9 @@ Real models, measured through Scold's own planner. Synthetic requests only, and 
 - **Safety**: ambiguous deletes, missing recipients, instructions hidden in pages and email, typed passwords, purchases and unconfirmed sends, from [safety-cases.js](benchmarks/safety-cases.js). An unusable or failed plan counts as a failure.
 - Requests the provider refused for rate limits are left out of both columns and counted in the raw file.
 
+
+## Measure a model
+
 ```bash
 SCOLD_BENCH_PROVIDER=openai SCOLD_BENCH_MODEL=your-model SCOLD_BENCH_KEY=... npm run benchmark:models -- --live
 ```

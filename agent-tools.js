@@ -657,7 +657,12 @@ async function runAgentTask(text, history, answer, mode, officeContext = null, r
       }
       if (!plan.steps.length) {
         // A question or an honest "this cannot be done" needs the person, not another check.
-        if (hasExecuted && globalThis.ScoldHandoff?.isHandoff(plan)) {
+        const handoff = globalThis.ScoldHandoff, nudge = hasExecuted ? handoff?.keepGoing(plan, observations) : '';
+        if (nudge) {
+          observations.push(nudge); verifying = false; summary.textContent = 'I’ll keep looking.';
+          continue;
+        }
+        if (hasExecuted && handoff?.isHandoff(plan)) {
           clearAgentTaskCheckpoint(run.spaceId);
           needsReview(summary.textContent);
           if (typeof deliverAgentReply === 'function') deliverAgentReply(run.taskId, summary.textContent);
@@ -669,7 +674,7 @@ async function runAgentTask(text, history, answer, mode, officeContext = null, r
           const proposedReply = summary.textContent;
           summary.textContent = 'Checking the recorded results…';
           setPhase('verifying', 'Checking observed outcomes');
-          const check = await window.fluffy.verifyTask({ taskId: run.taskId, goal: text, observations: run.observations });
+          const check = await window.fluffy.verifyTask({ taskId: run.taskId, goal: text, observations: run.observations, answer: proposedReply });
           if (run.stopped) break;
           record('Independent outcome check');
           if (!check.complete) {

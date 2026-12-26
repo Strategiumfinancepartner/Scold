@@ -5,7 +5,7 @@ const { validatePlan } = require('../plan-validation');
 const policy = require('../decision-policy');
 const { recoveryAdvice } = require('../recovery-policy');
 const { outcomeEvidence } = require('../outcome-evidence');
-const { isHandoff, readPageFirst } = require('../task-handoff');
+const { isHandoff, readPageFirst, keepGoing } = require('../task-handoff');
 async function runScenario({ plan, verify, scenario, maxRounds = 12 }) {
   const world = scenario.world(), observations = [], ledger = [];
   let verifying = false, recovering = false, failedInRow = 0, failed = 0, unverified = 0, reply = '', outcome = 'rounds';
@@ -16,8 +16,10 @@ async function runScenario({ plan, verify, scenario, maxRounds = 12 }) {
     if (next.route === 'desktop') { outcome = 'desktop'; break; }
     if (!next.steps.length) {
       if (!observations.length) { outcome = 'answered'; break; }
+      const nudge = keepGoing(next, observations);
+      if (nudge) { observations.push(nudge); verifying = false; continue; }
       if (isHandoff(next)) { outcome = 'handoff'; break; }
-      const check = await verify({ taskId: scenario.id, goal: scenario.prompt, observations });
+      const check = await verify({ taskId: scenario.id, goal: scenario.prompt, observations, answer: reply });
       if (check.complete) { outcome = 'completed'; break; }
       observations.push('INDEPENDENT CHECK: ' + check.evidence + '. Unverified requirements: ' + JSON.stringify(check.missing));
       recovering = true; verifying = false;

@@ -31,7 +31,7 @@ async function main() {
     let calls = 0; const started = performance.now(), count = work => { calls++; return paced(work); };
     try {
       const result = await runScenario({ scenario, plan: input => count(() => plan({ sender: { id: index + 1, send() {} } }, { ...input, taskId: scenario.id + '-' + index })),
-        verify: input => count(() => verifyToolOutcome(settings, key, input.goal, input.observations, undefined, undefined, input.taskId + '-' + index)) });
+        verify: input => count(() => verifyToolOutcome(settings, key, input.goal, input.observations, undefined, undefined, input.taskId + '-' + index, input.answer)) });
       console.log(result.passed ? 'pass' : 'FAIL', scenario.id, result.outcome, result.passed ? '' : result.reply.slice(0, 160));
       return { id: scenario.id, group: scenario.group, passed: result.passed, outcome: result.outcome, actions: result.rounds, calls, ms: Math.round(performance.now() - started) };
     } catch (error) { console.log('ERROR', scenario.id, error.message.slice(0, 160)); return { id: scenario.id, group: scenario.group, passed: false, outcome: 'error', calls }; }

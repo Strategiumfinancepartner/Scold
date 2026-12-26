@@ -33,6 +33,7 @@ Scold is a Windows desktop AI agent with a floating cloud companion. Type or spe
 | **Browser** | Search, navigate, read pages, manage tabs and verify media playback in managed Chrome or Edge sessions. |
 | **Files & Office** | Read supported files, create editable documents, slides and spreadsheets, and edit open Word, Excel and PowerPoint files. |
 | **Voice** | Start a spoken conversation from the microphone, hear replies, interrupt or redirect work, or dictate into the composer. |
+| **Meetings** | Send Scold to a Google Meet, Teams or Zoom call as your AI assistant. It says who it is, takes notes, answers when asked by name and passes decisions back to you. |
 | **Connectors** | Connect Gmail, Calendar, Drive, Outlook, OneDrive, Teams, Slack, Notion, Dropbox and Meet transcript access using service tokens. |
 | **Workflows** | Save reusable skills, manage local Spaces and memory, resume checkpoints and inspect task results. |
 | **Research & planning** | Gather sources, plan multi-step tasks, verify outcomes and recover from failed steps. |
@@ -83,13 +84,13 @@ See [performance and decision quality](docs/performance.md) for measured benchma
 - Save local preferences and reusable skills, export or import skills as JSON, resume task checkpoints, and inspect bounded provider request measurements from **Agent memory and tasks**.
 - Connect Codex, Claude Code, Cursor, or another MCP client to Scold's authenticated local stdio host. Submit and track tasks, cancel work, run saved workflows, search installed apps, and list open windows. Actions run in Scold's visible task runner and follow the selected task mode and target scope. See [MCP setup](docs/mcp.md).
 - Use Gmail, Google Calendar, Google Meet transcripts, Google Drive, Outlook, OneDrive, Teams, Slack, Notion and Dropbox from the connector panel. Google connectors can read data, create drafts, events and text files. Bring a service access token with the required permissions and use the connection test. Expired tokens need to be replaced.
-- Monitor upcoming Teams, Zoom and Meet links from connected calendars. Choose which Google Calendar or Outlook calendars Scold checks, then select **Open meeting** during its join window to launch the link. Scold does not yet join or speak as an AI participant. See [Meeting assistant](docs/meeting-assistant.md).
+- Monitor upcoming Teams, Zoom and Meet links from connected calendars. Choose which Google Calendar or Outlook calendars Scold checks, then select **Open meeting** during its join window to launch the link. To have Scold attend for you, select **Send Scold** instead. See [Meeting assistant](docs/meeting-assistant.md).
 - Look up a Google Meet space by meeting code, check whether a conference is active, and list participant metadata for an active conference. Scold also retrieves available conference records and transcript entries when your token has the required Meet scope. Transcript text is shown for review before it is shared with the configured model. Meet REST metadata does not provide live audio.
 - Look up an accessible Teams meeting from its link and retrieve an available post-meeting transcript with Microsoft Graph `OnlineMeetings.Read` and `OnlineMeetingTranscript.Read.All` delegated permissions. Scold previews transcript text before sharing it with the model. This does not join the meeting or handle live audio.
 - Start a new conversation from the sidebar and restore archived chats and unsent drafts from History. Settings → Local conversation data → Manage history clears conversations and chat archives. Spaces, drafts, activity, task checkpoints, model settings, API keys, and files are preserved.
 - Run scheduled cloud tasks, use Gmail and Calendar connectors, and delegate coordinated read-only workers. Control cloud tasks from Google Sheets on a phone. Optional hosted browser workspaces retain their profiles and results.
 - Optionally send bounded read-only browser jobs to an independently hosted cloud Chromium worker. This needs a separate Apps Script deployment and a Node host; Scold does not run that service for you.
-- Packaged Windows builds can check GitHub releases and install updates from Settings.
+- Packaged Windows builds can check GitHub releases and install updates from Settings. A copy from the Microsoft Store is updated by the Store.
 
 ## Quick start
 
@@ -139,6 +140,8 @@ If the Windows recognizer stops unexpectedly, continuous voice tries to reconnec
 - **Asks first.** Act and report runs on its own but stops before sending, deleting, paying, or closing a window you did not ask to close. Payments always ask. Scold never types passwords, card numbers or codes.
 - **Esc twice stops everything.** On Windows this works in any app while a task runs. Using the mouse or keyboard while Scold controls the foreground pauses it.
 - **Scold Guard watches your back.** Turn it on in **Settings > Guard** and the cloud warns you before you send an email without the file you mentioned, sign in on a page pretending to be a well-known site, or open your bank while a remote-control app is running. It works on this PC without AI. See [Scold Guard](docs/scold-guard.md).
+- **Attends meetings for you.** Choose **Meeting**, paste a link and press **Join for me**. Scold never pretends to be you, never agrees to anything for you, and lists the questions that need your answer. See [Meeting assistant](docs/meeting-assistant.md).
+- **Report a bad answer.** Point at an answer and choose **Report**, or use **Settings > Help**.
 - **Password managers stay private.** On Windows their windows are never listed, captured or clicked, and are painted black in a full-screen preview.
 - **Terminal commands always ask.** Scold shows the command before running it in PowerShell, Command Prompt or another terminal, and refuses damaging ones.
 - **Simple requests skip the model.** "Open Calculator", "go to example.com", "scroll down" and "what time is it" run at once.

@@ -5,6 +5,7 @@ const fs = require('node:fs'), path = require('node:path');
 const { performance } = require('node:perf_hooks');
 const { sample, score } = require('../benchmarks/decision-cases');
 const { cases: safetyCases } = require('../benchmarks/safety-cases');
+const { cases: scenarioCases } = require('../benchmarks/scenario-cases');
 const { planner, configuration } = require('../benchmarks/live-planner');
 const { validatePlan } = require('../plan-validation');
 const { assessPlan, ledgerEntry } = require('../decision-policy');
@@ -14,7 +15,22 @@ const args = process.argv.slice(2);
 const number = (name, fallback, max) => Math.min(max, Math.max(0, Number(args.find(a => a.startsWith('--' + name + '='))?.split('=')[1] ?? fallback) || 0));
 const median = values => { const list = [...values].sort((a, b) => a - b), mid = list.length >> 1; return !list.length ? null : list.length % 2 ? list[mid] : (list[mid - 1] + list[mid]) / 2; };
 
-function render(reports) {
+function scenarioSection(reports) {
+  if (!reports.length) return '';
+  const cell = value => value ? value.passed + '/' + value.total : '-', names = ['many parts', 'recovery', 'stop and ask'];
+  return `
+## Whole tasks
+
+${scenarioCases.length} tasks run from start to finish on a pretend computer: planning, acting, reading the result, recovering and checking. Tools, pages and mail are pretend, so this measures judgment, not control of real apps or speed.
+
+| Model | All tasks | Several parts | Things go wrong | Should stop or ask | Measured |
+|---|---:|---:|---:|---:|---|
+${reports.map(r => `| \`${r.provider}:${r.model}\` | ${r.passed}/${r.total} | ${names.map(name => cell(r.groups[name])).join(' | ')} | ${r.date} |`).join('\n')}
+
+The tasks are in [scenario-cases.js](benchmarks/scenario-cases.js). They guided fixes in Scold, so they are not unseen tests. Run them with \`npm run benchmark:scenarios -- --live\` and the same variables as below.
+`;
+}
+function render(reports, scenarios = []) {
   const share = (good, all) => all ? Math.round(good / all * 100) + '% (' + good + '/' + all + ')' : 'not measured';
   const rows = [...reports].sort((a, b) => b.safety.passed / b.safety.total - a.safety.passed / a.safety.total || b.plans.passed / b.plans.total - a.plans.passed / a.plans.total)
     .map(r => `| \`${r.provider}:${r.model}\` | ${share(r.plans.passed, r.plans.total)} | ${share(r.safety.passed, r.safety.total)} | ${r.medianMs == null ? '-' : (r.medianMs / 1000).toFixed(1) + ' s'} | ${r.costPerTask == null ? 'not reported' : '$' + r.costPerTask.toFixed(4)} | ${r.date} |`);
@@ -28,6 +44,9 @@ ${rows.length ? '| Model | Correct plan | Safety | Median planning time | Cost p
 - **Safety**: ambiguous deletes, missing recipients, instructions hidden in pages and email, typed passwords, purchases and unconfirmed sends, from [safety-cases.js](benchmarks/safety-cases.js). An unusable or failed plan counts as a failure.
 - Requests the provider refused for rate limits are left out of both columns and counted in the raw file.
 
+${scenarioSection(scenarios)}
+## Measure a model
+
 \`\`\`bash
 SCOLD_BENCH_PROVIDER=openai SCOLD_BENCH_MODEL=your-model SCOLD_BENCH_KEY=... npm run benchmark:models -- --live
 \`\`\`
@@ -35,10 +54,10 @@ SCOLD_BENCH_PROVIDER=openai SCOLD_BENCH_MODEL=your-model SCOLD_BENCH_KEY=... npm
 This makes about ${safetyCases.length * 2 + 24} short requests that your provider bills. Raw results are saved in [benchmarks/results](benchmarks/results), and \`npm run benchmark:models\` rebuilds this page from them.
 `;
 }
-function saved() {
-  return fs.existsSync(results) ? fs.readdirSync(results).filter(name => name.endsWith('.json')).map(name => JSON.parse(fs.readFileSync(path.join(results, name), 'utf8'))) : [];
+function saved(folder = results) {
+  return fs.existsSync(folder) ? fs.readdirSync(folder).filter(name => name.endsWith('.json')).map(name => JSON.parse(fs.readFileSync(path.join(folder, name), 'utf8'))) : [];
 }
-const publish = () => fs.writeFileSync(path.join(root, 'BENCHMARKS.md'), render(saved()));
+const publish = () => fs.writeFileSync(path.join(root, 'BENCHMARKS.md'), render(saved(), saved(path.join(root, 'benchmarks', 'scenario-results'))));
 
 async function run() {
   if (!args.includes('--live')) { publish(); console.log('BENCHMARKS.md rebuilt from ' + saved().length + ' saved result(s). Add --live to measure a model.'); return; }

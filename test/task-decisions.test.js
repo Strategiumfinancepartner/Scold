@@ -1,6 +1,6 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert/strict');
-const policy = require('../decision-policy'), { isHandoff, readPageFirst } = require('../task-handoff'), { validatePlan } = require('../plan-validation');
+const policy = require('../decision-policy'), { isHandoff, readPageFirst, keepGoing } = require('../task-handoff'), { validatePlan } = require('../plan-validation');
 const { cases } = require('../benchmarks/scenario-cases'), { runScenario } = require('../benchmarks/scenario-runner');
 const { reportAddress } = require('../report-answer'), { storeConfig, storeVersion } = require('../scripts/build-store');
 const event = title => ({ tool: 'connector_write', args: { name: 'gcalendar', title, start: '2027-01-01T07:00:00Z', end: '2027-01-01T08:00:00Z' } });
@@ -29,6 +29,14 @@ test('looks at the open page before saying that there is none', () => {
   const answer = { route: 'chat', reply: 'A page is a sheet of text.', steps: [] }; assert.equal(readPageFirst(answer, 'What does this page mean?'), answer);
 });
 
+test('goes on looking without asking, but still asks before it changes something', () => {
+  const says = (reply, seen = ['1', '2', '3']) => !!keepGoing({ route: 'chat', reply, steps: [] }, seen);
+  assert.equal(says('Not on page one. Would you like me to check the next page?'), true); assert.equal(says('Shall I open the second result?'), true);
+  assert.equal(says('I couldn’t find the load.', ['one weak search']), true); assert.equal(says('I couldn’t find the load.'), false);
+  const first = keepGoing({ route: 'chat', reply: 'I couldn’t find it.', steps: [] }, ['a']); assert.equal(says('I couldn’t find it.', ['a', first]), false);
+  assert.equal(says('Shall I send it?'), false); assert.equal(says('Should I open the form and submit it?'), false); assert.equal(says('Which Sara do you mean?'), false);
+});
+
 test('scenario scoring follows what really happened', async () => {
   const scenario = cases.find(item => item.id === 'renamed-button'), step = (tool, args) => ({ route: 'tools', reply: 'Working.', steps: [{ tool, args }], continue: true });
   const run = plans => runScenario({ scenario, plan: async () => ({ output: JSON.stringify(plans.shift() || { route: 'chat', reply: 'Saved.', steps: [] }) }), verify: async () => ({ complete: true, evidence: '', missing: [] }) });
@@ -49,4 +57,13 @@ test('the Store package has a Store identity and version', () => {
   assert.throws(() => storeConfig(pkg, { SCOLD_STORE_IDENTITY: 'a.b' }), /all three/); assert.throws(() => storeConfig(pkg, { SCOLD_STORE_IDENTITY: 'a.b', SCOLD_STORE_PUBLISHER: 'Me', SCOLD_STORE_PUBLISHER_NAME: 'Me' }), /CN=/);
   const real = storeConfig(pkg, { SCOLD_STORE_IDENTITY: '123.Scold', SCOLD_STORE_PUBLISHER: 'CN=ABC', SCOLD_STORE_PUBLISHER_NAME: 'Me' });
   assert.deepEqual(real.appx.capabilities, ['runFullTrust']); assert.equal(real.publish, null); assert.equal(real.win.extraResources.length, 5);
+});
+
+test('the outcome check tests the answer but never uses it as proof', async () => {
+  const { verifyToolOutcome } = require('../outcome-verification'), seen = [], goal = 'Which is cheaper?', results = ['A costs 42.99', 'B costs 39.50'];
+  const reply = quote => async (_s, _k, instructions, messages) => { seen.push(instructions + messages[0].content); return JSON.stringify({ complete: true, checks: [{ criterion: 'Cheaper one', goalQuote: 'Which is cheaper', satisfied: true, evidence: 'B costs 39.50 only', observationIndex: 1, quote }] }); };
+  assert.equal((await verifyToolOutcome({}, '', goal, results, undefined, reply('B costs 39.50'), 't', 'B is cheaper')).complete, true);
+  assert.match(seen[0], /unproven claim/); assert.match(seen[0], /"proposedAnswer":"B is cheaper"/);
+  assert.equal((await verifyToolOutcome({}, '', goal, results, undefined, reply('B is cheaper'), 't', 'B is cheaper')).complete, false);
+  await verifyToolOutcome({}, '', goal, results, undefined, reply('B costs 39.50')); assert.doesNotMatch(seen[2], /proposedAnswer/);
 });

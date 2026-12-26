@@ -18,7 +18,7 @@ The MCP host communicates with Scold over a local Windows named pipe and authent
 
 Before native desktop input, Scold checks proposed actions against the captured Windows accessibility controls. A mapped high-impact control such as Send, Submit, Delete, Purchase, or Share gets a Windows confirmation for that single action. Scold rereads the control and checks its name, role, and bounds after confirmation; it stops if the target changed. Detected password, access-code, payment-credential, and secret-key fields, and text that matches common secret formats, are blocked. If Scold cannot ground a sensitive action to a current control, it pauses for the user to handle the action. Unlabeled controls may not be classified reliably, so review the visible target before continuing.
 
-The Google Meet connector retrieves transcript entries from conference records accessible to the connected account. Scold limits the amount kept in a connector result and shows transcript text for review before sending it to the configured model. The Teams connector can resolve an accessible meeting link and retrieve its generated transcript as capped VTT text. Both transcript connectors are read-only; they do not join a meeting or transmit audio. Microsoft Graph access requires the relevant delegated permissions and tenant consent.
+The Google Meet connector retrieves transcript entries from conference records accessible to the connected account. Scold limits the amount kept in a connector result and shows transcript text for review before sending it to the configured model. The Teams connector can resolve an accessible meeting link and retrieve its generated transcript as capped VTT text. Both transcript connectors are read-only. Microsoft Graph access requires the relevant delegated permissions and tenant consent.
 
 Use **Settings → Local conversation data → Manage history** to clear chats and archives. Other task records, memories, settings, connector credentials and files remain. Review and remove those records separately in the relevant controls. To remove the entire local profile, quit Scold and remove its application data folder after backing up anything you need. Removing the profile also removes locally saved keys. External services retain their own copies under their own policies.
 
@@ -37,6 +37,18 @@ On Windows, password manager windows are left out of the window list, cannot be 
 ## Scold Guard
 
 [Scold Guard](scold-guard.md) is off until you turn it on. While on, a helper (`FluffyWatch.exe`) reads the address of the browser window in front and checks whether a known remote-control app is open. It looks for a password box only when the address imitates a known name, and never reads what is typed in one. In a supported mail site or app it reads the message you are writing, compares it with fixed phrases in memory and drops it. Nothing is saved or sent, and no AI service is used.
+
+## Meetings that Scold attends
+
+When you send Scold to a meeting, the sound of everyone in it goes to your speech service (Gemini or Groq), and recent text goes to your main model. Scold shows both names and asks you to agree first. It announces itself to the people in the call. Sound is not saved; notes are, on this PC. Your real microphone and camera are not used. Sign-ins you make for meetings stay in a separate browser profile on this PC, and Scold does not read passwords. See [Meeting assistant](meeting-assistant.md).
+
+## Reporting an AI answer
+
+**Report** opens a public GitHub page in your browser with your description. The answer is included only if you tick that box, and nothing is sent until you submit the page there.
+
+## Updates
+
+The installer version asks GitHub for new versions. The Microsoft Store version does not; the Store updates it.
 
 ## Terminals and administrator apps
 

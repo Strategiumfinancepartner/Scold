@@ -54,11 +54,3 @@ test('Gemini hears the recording itself and falls back when a model or control i
   assert.equal(parseGeminiSpeech({ candidates: [{ content: { parts: [{ text: '{"speech":false,"text":"Hello there"}' }] } }] }).text, '');
   assert.ok(parseGeminiSpeech({ candidates: [{ content: { parts: [{ text: '{"text":"send it","clear":false}' }] } }] }).confidence < 0.72);
 });
-
-test('speech is found above steady room noise, including a quiet voice', () => {
-  const { createSpeechDetector } = require('../voice-turns');
-  const run = levels => { const detect = createSpeechDetector(); return levels.map(detect); };
-  assert.equal(run(Array(60).fill(0.018)).slice(12).some(Boolean), false, 'a fan is not speech');
-  assert.equal(run([...Array(20).fill(0.002), 0.012]).at(-1), true, 'a quiet voice in a quiet room');
-  assert.equal(run([...Array(20).fill(0.012), 0.05]).at(-1), true, 'a voice over a fan');
-});

@@ -1,9 +1,23 @@
 // Lets the user talk over Scold's own voice. Audio is measured, never recorded or sent.
-function speechPlaying() { return nativeSpeaking || !!window.speechSynthesis?.speaking; }
+// Chromium can keep reporting speech after a voice has stopped, which would leave the
+// microphone ignored. Past the longest time the queued text could take, clear it.
+let speechDeadline = 0;
+function expectSpeech(text) {
+  const now = Date.now();
+  speechDeadline = Math.max(now, speechDeadline) + 3000 + String(text || '').length * 130;
+}
+function speechPlaying() {
+  if (nativeSpeaking) return true;
+  const synthesis = window.speechSynthesis;
+  if (!synthesis?.speaking) { speechDeadline = 0; return false; }
+  if (synthesis.paused) { speechDeadline += 50; return true; }
+  if (speechDeadline && Date.now() > speechDeadline) { speechDeadline = 0; synthesis.cancel(); return false; }
+  return true;
+}
 async function startBargeIn(session, interrupt) {
   if (!navigator.mediaDevices?.getUserMedia || typeof AudioContext !== 'function') return;
   let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false }, video: false }); }
+  try { stream = await openMicrophone({ autoGainControl: false }); }
   catch { return; } // Speech recognition can still interrupt once it hears words.
   if (session.ended) { stream.getTracks().forEach(track => track.stop()); return; }
   const context = new AudioContext(), analyser = context.createAnalyser();

@@ -144,6 +144,11 @@
                   <label>Speech recognition
                     <select id="voice-engine"><option value="windows">Windows · on device</option><option value="whisper-local">Whisper · on device server</option><option value="gemini">Gemini · multilingual online</option><option value="groq">Groq · multilingual online</option><option value="openai-live">OpenAI Live · natural conversation</option></select>
                   </label>
+                  <label>Microphone
+                    <select id="voice-microphone"><option value="">Windows default</option></select>
+                  </label>
+                  <button type="button" id="voice-test">Test microphone</button>
+                  <ul id="voice-test-results" class="setup-check-results" aria-live="polite"></ul>
                   <label>Speech language
                     <select id="voice-language"><option value="">Windows / browser default</option></select>
                   </label>
@@ -178,6 +183,8 @@
         </div>
         <div class="settings-fields">
           <label class="settings-label">Provider<select id="provider" aria-describedby="provider-help"></select></label>
+          <label class="settings-check"><input id="auto-switch" type="checkbox"> Switch models and providers automatically</label>
+          <p id="auto-switch-note" class="muted"></p>
           <label class="settings-label">Fallback provider<select id="fallback-provider"><option value="">No fallback</option></select></label>
           <label class="settings-label">Model name<input id="model" required spellcheck="false"></label>
           <label class="settings-label">Fast decision model (optional)<input id="fast-model" spellcheck="false" placeholder="Automatic"></label>
@@ -372,7 +379,9 @@
   <script src="voice-turns.js"></script>
   <script src="decision-guard.js"></script>
   <script src="desktop-direct.js"></script>
+  <script src="voice-segments.js"></script>
   <script src="multilingual-voice.js"></script>
+  <script src="voice-test.js"></script>
   <script src="barge-in.js"></script>
   <script src="realtime-voice.js"></script>
   <script src="agent-voice.js"></script>

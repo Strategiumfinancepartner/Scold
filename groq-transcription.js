@@ -17,7 +17,8 @@ function transcriptionRequest(audio, language = 'auto', local = false) {
     throw new Error('Voice recording is empty or too large.');
   if (!LANGUAGES.has(language)) throw new Error('Unsupported speech language setting.');
   const form = new FormData();
-  form.append('file', local ? new Blob([audio], { type: 'audio/wav' }) : new Blob([audio], { type: 'audio/webm' }), local ? 'speech.wav' : 'speech.webm');
+  const wav = local || Buffer.from(audio.slice(0, 4)).toString('latin1') === 'RIFF';
+  form.append('file', wav ? new Blob([audio], { type: 'audio/wav' }) : new Blob([audio], { type: 'audio/webm' }), wav ? 'speech.wav' : 'speech.webm');
   form.append('model', 'whisper-large-v3');
   form.append('response_format', 'verbose_json');
   if (language !== 'auto') form.append('language', language);
@@ -108,8 +109,16 @@ async function transcribeWithGemini({ audio, language, key, signal, request = mo
   throw failure || new Error('Gemini speech recognition timed out.');
 }
 
-function registerGroqTranscription(keys) {
+function registerGroqTranscription(keys, getSettings = () => ({})) {
   const active = new Map();
+  async function transcribeWithGroq(body, signal) {
+    let response;
+    try {
+      response = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST',
+        headers: { Authorization: 'Bearer ' + await keys.read('groq') }, body, redirect: 'error', signal });
+    } catch { return null; }
+    return response.ok ? parseTranscription(await response.json()) : null;
+  }
   const sessionKey = (event, id) => {
     if (typeof id !== 'string' || !/^[a-zA-Z0-9-]{1,120}$/.test(id)) throw new Error('Invalid voice session.');
     return event.sender.id + ':' + id;
@@ -128,8 +137,15 @@ function registerGroqTranscription(keys) {
     active.set(session, controller);
     try {
     if (engine === 'gemini') {
-      return await transcribeWithGemini({ audio, language, key: await keys.read('gemini'),
-        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20000)]) });
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(20000)]);
+      try { return await transcribeWithGemini({ audio, language, key: await keys.read('gemini'), signal }); }
+      catch (error) {
+        // With automatic switching on, a saved Groq key can hear this phrase instead.
+        if (controller.signal.aborted || !getSettings().autoSwitch || !keys.configured?.('groq')) throw error;
+        const result = await transcribeWithGroq(transcriptionRequest(audio, language, true), AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]));
+        if (!result) throw error;
+        return result;
+      }
     }
     const key = local ? '' : await keys.read('groq');
     const name = local ? 'Local Whisper' : 'Groq';

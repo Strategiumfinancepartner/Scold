@@ -48,6 +48,7 @@ const { registerMcpTaskUpdates } = require('./mcp-task-ipc');
 const { createMcpBridgeServer, resolveMcpEndpoint } = require('./mcp-bridge');
 const { preparePreview, PREVIEW_MAX_WIDTH, PREVIEW_MAX_HEIGHT } = require('./window-preview');
 const { captureApprovedMcpWindow } = require('./mcp-screenshot');
+const { isPasswordManager } = require('./window-inspection');
 const { resolveMcpAccessPath, readOrCreateMcpAccess } = require('./mcp-auth');
 const { autoUpdater } = require('electron-updater');
 
@@ -436,13 +437,13 @@ async function dispatchMcpBridge(method, params = {}) {
   if (method === 'apps.search') return (await searchInstalledApps(String(params.query || '').slice(0, 120))).slice(0, 25);
   if (method === 'desktop.windows') {
     const sources = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 1, height: 1 } });
-    return sources.filter(source => source.name && !/Fluffy Scold/i.test(source.name)).slice(0, 80)
+    return sources.filter(source => source.name && !/Fluffy Scold/i.test(source.name) && !isPasswordManager(source.name)).slice(0, 80)
       .map(source => ({ id: String(source.id).slice(0, 200), name: String(source.name).slice(0, 180) }));
   }
   if (method === 'desktop.capture-window') {
     showAgent();
     return captureApprovedMcpWindow({ windowId: params.windowId,
-      getSources: size => desktopCapturer.getSources({ types: ['window'], thumbnailSize: size }),
+      getSources: async size => (await desktopCapturer.getSources({ types: ['window'], thumbnailSize: size })).filter(source => !isPasswordManager(source.name)),
       confirm: async name => {
         const approval = await dialog.showMessageBox(agentWindow, {
           type: 'question', title: 'Share an app screenshot with MCP',

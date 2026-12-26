@@ -53,7 +53,7 @@ test('Electron main confirms an exact sensitive control and rejects a stale targ
     delete require.cache[require.resolve('../desktop')];
     const registerDesktop = require('../desktop');
     registerDesktop({ readSettings: () => ({ provider: 'fixture' }), modelKey: async () => 'unused',
-      getWindows: () => ({ agentWindow: {} }) });
+      getWindows: () => ({ agentWindow: {} }), platform: 'linux' });
 
     async function planSensitiveClick() {
       const capture = await handlers.get('fluffy:desktop:capture-preview')(null, source.id);

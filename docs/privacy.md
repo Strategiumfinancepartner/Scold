@@ -32,4 +32,10 @@ During a voice conversation Scold measures microphone loudness so you can talk o
 
 When a task could send, delete or pay and a button's name is unclear, the request and the button's name go to your configured model to decide whether to ask you.
 
-Password manager windows are left out of the window list. A full-screen preview can still show them.
+On Windows, password manager windows are left out of the window list, cannot be captured or clicked, and are painted black in a full-screen preview before the picture is shown or sent. This covers 1Password, Bitwarden, KeePass, KeePassXC, KeeWeb, Dashlane, LastPass, Proton Pass, NordPass, Enpass, RoboForm, Keeper, the Windows sign-in prompt and Credential Manager. If Windows cannot confirm what is on the screen, nothing is captured. A password manager open inside a browser tab, a browser extension popup or an app not listed here is not recognised, so close it first.
+
+## Terminals and administrator apps
+
+Running a command in a terminal or the Windows Run box always shows you the command first. Scold refuses commands that delete many files, erase disks, edit the registry, weaken security, change accounts, run hidden or downloaded code, or ask for administrator rights. This check is a safety net, not a guarantee, so read each command. Terminals inside another app, such as a code editor, are not recognised.
+
+Windows does not let Scold control apps that run as administrator, and Esc twice may not reach Scold while one is in front. Scold stops and tells you instead of trying.

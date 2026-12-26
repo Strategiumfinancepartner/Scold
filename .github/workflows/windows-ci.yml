@@ -25,3 +25,6 @@ jobs:
         run: npm test
       - name: Compile Windows helpers
         run: npm run prestart
+      - name: Control a real app and check typing, clicks and privacy
+        run: node scripts/check-windows-control.js
+        timeout-minutes: 5

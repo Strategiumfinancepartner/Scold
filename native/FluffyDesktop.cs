@@ -19,6 +19,7 @@ public sealed class DesktopJob
     public bool fullDesktop { get; set; }
     public bool backgroundControl { get; set; }
     public bool strictBackground { get; set; }
+    public bool allowTerminal { get; set; }
     public bool reportProgress { get; set; }
     public bool reportActionProgress { get; set; }
     public int screenLeft { get; set; }
@@ -62,6 +63,12 @@ internal static class FluffyDesktop
 {
     [StructLayout(LayoutKind.Sequential)] private struct Point { public int X, Y; }
     [StructLayout(LayoutKind.Sequential)] private struct Rect { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)] private struct GuiThreadInfo
+    {
+        public int size, flags;
+        public IntPtr active, focus, capture, menuOwner, moveSize, caret;
+        public Rect caretRect;
+    }
     [StructLayout(LayoutKind.Sequential)] private struct MouseInput
     {
         public int dx, dy;
@@ -96,6 +103,22 @@ internal static class FluffyDesktop
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr window);
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, IntPtr processId);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+    [DllImport("user32.dll")] private static extern bool GetGUIThreadInfo(uint thread, ref GuiThreadInfo info);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr window, StringBuilder text, int size);
+    [DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr window, int index);
+    [DllImport("user32.dll")] private static extern bool GetWindowDisplayAffinity(IntPtr window, out uint affinity);
+    private delegate bool WindowVisitor(IntPtr window, IntPtr state);
+    [DllImport("user32.dll")] private static extern bool EnumWindows(WindowVisitor visitor, IntPtr state);
+    [DllImport("kernel32.dll")] private static extern IntPtr OpenProcess(uint access, bool inherit, uint process);
+    [DllImport("kernel32.dll")] private static extern IntPtr GetCurrentProcess();
+    [DllImport("kernel32.dll")] private static extern bool CloseHandle(IntPtr handle);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern bool QueryFullProcessImageName(IntPtr process, uint flags, StringBuilder path, ref int size);
+    [DllImport("advapi32.dll")] private static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
+    [DllImport("advapi32.dll")] private static extern bool GetTokenInformation(IntPtr token, int kind, IntPtr buffer, int size, out int needed);
+    [DllImport("advapi32.dll")] private static extern IntPtr GetSidSubAuthority(IntPtr sid, uint index);
+    [DllImport("advapi32.dll")] private static extern IntPtr GetSidSubAuthorityCount(IntPtr sid);
+    [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out int value, int size);
     [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
     [DllImport("user32.dll")] private static extern bool AttachThreadInput(uint from, uint to, bool attach);
     [DllImport("user32.dll")] private static extern bool BringWindowToTop(IntPtr window);
@@ -115,6 +138,7 @@ internal static class FluffyDesktop
     private static bool fullDesktop;
     private static bool backgroundControl;
     private static bool strictBackground;
+    private static bool allowTerminal;
     private static volatile bool cancelled;
     private static Rect desktopBounds;
     private static readonly object WorkflowRecordLock = new object();
@@ -232,6 +256,7 @@ internal static class FluffyDesktop
             Rect rect = Bounds();
             if (point.X < rect.Left || point.X >= rect.Right || point.Y < rect.Top || point.Y >= rect.Bottom)
                 throw new InvalidOperationException("The pointer position is outside the selected display.");
+            RequireAllowed(WindowFromPoint(point), false);
         }
         else if (!BelongsToTarget(WindowFromPoint(point)))
             throw new InvalidOperationException("Another window covers that position. Move it aside and retry.");
@@ -324,28 +349,200 @@ internal static class FluffyDesktop
     private static void TypeText(string text)
     {
         if (String.IsNullOrEmpty(text) || text.Length > 8000) throw new InvalidOperationException("Unsupported text length.");
-        List<Input> inputs = new List<Input>();
+        Focus();
+        string kind;
+        int style;
+        IntPtr box = FocusedBox(out kind, out style);
+        bool standard = Regex.IsMatch(kind, @"^(?:WindowsForms10\.)?(?:Edit|RichEdit\w*)(?:\.|$)", RegexOptions.IgnoreCase);
+        if (standard && (style & 0x20) != 0) throw new InvalidOperationException("Scold will not type into a password field.");
+        if (standard && text.Length > 60 && InsertText(box, style, text)) return;
+        // Some apps lose or repeat letters when many arrive at once, so send one at a time.
+        IntPtr window = GetForegroundWindow();
         for (int i = 0; i < text.Length; i++)
         {
             CheckCancelled();
             char ch = text[i];
             if (ch == '\r' && i + 1 < text.Length && text[i + 1] == '\n') continue;
+            // Typing must never continue in a window that came to the front meanwhile.
+            IntPtr front = GetForegroundWindow();
+            if (fullDesktop ? front != window : !BelongsToTarget(front))
+                throw new InvalidOperationException("Another window came to the front while typing. Part of the text may have been entered.");
             if (ch == '\r' || ch == '\n' || ch == '\t')
             {
                 ushort vk = (ushort)(ch == '\t' ? 9 : 13);
-                inputs.Add(KeyEvent(vk, 0, 0)); inputs.Add(KeyEvent(vk, 0, 2));
+                Send(new Input[] { KeyEvent(vk, 0, 0), KeyEvent(vk, 0, 2) });
             }
-            else
+            else if (Char.IsHighSurrogate(ch) && i + 1 < text.Length && Char.IsLowSurrogate(text[i + 1]))
             {
-                inputs.Add(KeyEvent(0, ch, 4)); inputs.Add(KeyEvent(0, ch, 6));
+                char low = text[++i];
+                Send(new Input[] { KeyEvent(0, ch, 4), KeyEvent(0, ch, 6), KeyEvent(0, low, 4), KeyEvent(0, low, 6) });
             }
-            if (inputs.Count >= 200 || i == text.Length - 1)
+            else Send(new Input[] { KeyEvent(0, ch, 4), KeyEvent(0, ch, 6) });
+            Thread.Sleep(15);
+        }
+    }
+    private static IntPtr FocusedBox(out string kind, out int style)
+    {
+        kind = ""; style = 0;
+        GuiThreadInfo info = new GuiThreadInfo();
+        info.size = Marshal.SizeOf(typeof(GuiThreadInfo));
+        if (!GetGUIThreadInfo(GetWindowThreadProcessId(GetForegroundWindow(), IntPtr.Zero), ref info) || info.focus == IntPtr.Zero) return IntPtr.Zero;
+        StringBuilder name = new StringBuilder(128);
+        GetClassName(info.focus, name, name.Capacity);
+        kind = name.ToString(); style = GetWindowLong(info.focus, -16);
+        return info.focus;
+    }
+    // Standard Windows text boxes accept a whole passage at the cursor in one message.
+    // Returns false when the box did not take it, and keys are used instead.
+    private static bool InsertText(IntPtr box, int style, string text)
+    {
+        bool multiline = (style & 0x4) != 0, readOnly = (style & 0x800) != 0;
+        if (readOnly || text.IndexOf('\t') >= 0 || !multiline && text.IndexOfAny(new char[] { '\r', '\n' }) >= 0) return false;
+        CheckCancelled();
+        IntPtr before, after, selection, result;
+        if (SendMessageTimeout(box, 0xE, IntPtr.Zero, IntPtr.Zero, 2, 2000, out before) == IntPtr.Zero ||
+            SendMessageTimeout(box, 0xB0, IntPtr.Zero, IntPtr.Zero, 2, 2000, out selection) == IntPtr.Zero) return false;
+        string lines = text.Replace("\r\n", "\n").Replace('\r', '\n').Replace("\n", "\r\n");
+        if (SendMessageTimeout(box, 0xC2, new IntPtr(1), lines, 2, 5000, out result) == IntPtr.Zero ||
+            SendMessageTimeout(box, 0xE, IntPtr.Zero, IntPtr.Zero, 2, 2000, out after) == IntPtr.Zero)
+            throw new InvalidOperationException("The app did not confirm the text. Check it before trying again.");
+        long range = selection.ToInt64();
+        bool replaced = (range & 0xFFFF) != ((range >> 16) & 0xFFFF);
+        return replaced || after != before;
+    }
+
+    // What kind of window this is, by its program rather than its title.
+    private static readonly Regex PrivatePrograms = new Regex(@"^(?:1Password|Bitwarden|KeePass|KeePassXC|KeeWeb|Dashlane|LastPass|Proton ?Pass|NordPass|Enpass|RoboForm|Keeper ?Password ?Manager|CredentialUIBroker)$", RegexOptions.IgnoreCase);
+    private static readonly Regex TerminalPrograms = new Regex(@"^(?:WindowsTerminal|OpenConsole|conhost|cmd|powershell|powershell_ise|pwsh|wsl|bash|mintty|alacritty|wezterm-gui|putty|kitty|hyper|tabby|warp|ConEmu(?:64)?)$", RegexOptions.IgnoreCase);
+    private static readonly Dictionary<uint, string> Programs = new Dictionary<uint, string>();
+    private static uint ProcessOf(IntPtr window)
+    {
+        uint process = 0;
+        if (window != IntPtr.Zero) GetWindowThreadProcessId(window, out process);
+        return process;
+    }
+    private static string ProgramOf(IntPtr window)
+    {
+        uint process = ProcessOf(window);
+        string name;
+        if (Programs.TryGetValue(process, out name)) return name;
+        name = "";
+        IntPtr handle = process == 0 ? IntPtr.Zero : OpenProcess(0x1000, false, process);
+        if (handle != IntPtr.Zero)
+        {
+            StringBuilder path = new StringBuilder(1024);
+            int size = path.Capacity;
+            if (QueryFullProcessImageName(handle, 0, path, ref size)) name = Path.GetFileNameWithoutExtension(path.ToString());
+            CloseHandle(handle);
+        }
+        Programs[process] = name;
+        return name;
+    }
+    private static IntPtr RootOf(IntPtr window)
+    {
+        IntPtr root = window == IntPtr.Zero ? IntPtr.Zero : GetAncestor(window, 2);
+        return root == IntPtr.Zero ? window : root;
+    }
+    private static bool IsPrivate(IntPtr window)
+    {
+        string program = ProgramOf(window);
+        if (PrivatePrograms.IsMatch(program)) return true;
+        bool explorer = program.Equals("explorer", StringComparison.OrdinalIgnoreCase);
+        // Store apps all run inside one Windows program, so their title says which app it is.
+        if (!explorer && !program.Equals("ApplicationFrameHost", StringComparison.OrdinalIgnoreCase)) return false;
+        StringBuilder title = new StringBuilder(128);
+        GetWindowText(RootOf(window), title, title.Capacity);
+        return explorer ? title.ToString() == "Credential Manager" :
+            Regex.IsMatch(title.ToString(), @"\b(?:1Password|Bitwarden|KeePass(?:XC)?|LastPass|Dashlane|Proton Pass|NordPass|Keeper|Enpass)\b", RegexOptions.IgnoreCase);
+    }
+    private static bool IsTerminal(IntPtr window)
+    {
+        StringBuilder name = new StringBuilder(64);
+        GetClassName(RootOf(window), name, name.Capacity);
+        // The Run box (Windows+R) starts programs and commands too.
+        if (name.ToString() == "#32770" && ProgramOf(window).Equals("explorer", StringComparison.OrdinalIgnoreCase)) return true;
+        return name.ToString() == "ConsoleWindowClass" || TerminalPrograms.IsMatch(ProgramOf(window));
+    }
+    // Windows integrity level: 0x2000 for normal apps, 0x3000 for administrator. -1 when it may not be read.
+    private static int LevelOf(IntPtr process)
+    {
+        IntPtr token;
+        if (!OpenProcessToken(process, 8, out token)) return -1;
+        int size;
+        GetTokenInformation(token, 25, IntPtr.Zero, 0, out size);
+        IntPtr buffer = Marshal.AllocHGlobal(Math.Max(size, 16));
+        try
+        {
+            if (!GetTokenInformation(token, 25, buffer, size, out size)) return -1;
+            IntPtr sid = Marshal.ReadIntPtr(buffer);
+            return Marshal.ReadInt32(GetSidSubAuthority(sid, (uint)(Marshal.ReadByte(GetSidSubAuthorityCount(sid)) - 1)));
+        }
+        finally { Marshal.FreeHGlobal(buffer); CloseHandle(token); }
+    }
+    private static bool IsProtected(IntPtr window)
+    {
+        uint process = ProcessOf(window);
+        if (process == 0) return false;
+        int own = LevelOf(GetCurrentProcess());
+        if (own >= 0x3000) return false;
+        IntPtr handle = OpenProcess(0x1000, false, process);
+        if (handle == IntPtr.Zero) return true;
+        try { int level = LevelOf(handle); return level < 0 || level > own; }
+        finally { CloseHandle(handle); }
+    }
+    private static void RequireAllowed(IntPtr window, bool typing)
+    {
+        if (window == IntPtr.Zero) return;
+        if (IsPrivate(window)) throw new InvalidOperationException("Scold does not work in password managers. Use it yourself, then continue.");
+        if (IsProtected(window)) throw new InvalidOperationException("This app runs as administrator, so Windows blocks Scold there. Open it normally or do this step yourself.");
+        if (typing && !allowTerminal && IsTerminal(window))
+            throw new InvalidOperationException("A terminal is in front, so this needs a fresh preview and your review before anything is typed.");
+    }
+    private static string Json(bool value) { return value ? "true" : "false"; }
+    // Reports the chosen window (or the one in front) and where password managers show on a display.
+    private static void InspectWindows(IntPtr window, Rect display)
+    {
+        if (window == IntPtr.Zero) window = GetForegroundWindow();
+        List<string> areas = new List<string>();
+        Rectangle screen = Rectangle.FromLTRB(display.Left, display.Top, display.Right, display.Bottom);
+        if (screen.Width > 0 && screen.Height > 0)
+        {
+            List<IntPtr> windows = new List<IntPtr>();
+            if (!EnumWindows(delegate(IntPtr item, IntPtr state) { windows.Add(item); return true; }, IntPtr.Zero))
+                throw new InvalidOperationException("Windows could not list the open windows.");
+            using (Region covered = new Region())
+            using (System.Drawing.Drawing2D.Matrix identity = new System.Drawing.Drawing2D.Matrix())
             {
-                Focus(); Send(inputs.ToArray()); inputs.Clear();
-                Thread.Sleep(10);
+                covered.MakeEmpty();
+                // Front to back, so only the parts that really show are reported.
+                foreach (IntPtr item in windows)
+                {
+                    int cloaked = 0;
+                    if (!IsWindowVisible(item) || IsIconic(item)) continue;
+                    if (DwmGetWindowAttribute(item, 14, out cloaked, 4) == 0 && cloaked != 0) continue;
+                    Rect rect;
+                    if (DwmGetWindowAttribute(item, 9, out rect, Marshal.SizeOf(typeof(Rect))) != 0 && !GetWindowRect(item, out rect)) continue;
+                    Rectangle bounds = Rectangle.FromLTRB(rect.Left, rect.Top, Math.Max(rect.Left, rect.Right), Math.Max(rect.Top, rect.Bottom));
+                    if (IsPrivate(item))
+                    {
+                        using (Region visible = new Region(bounds))
+                        {
+                            visible.Intersect(screen); visible.Exclude(covered);
+                            foreach (RectangleF part in visible.GetRegionScans(identity))
+                                areas.Add("{\"x\":" + (int)part.X + ",\"y\":" + (int)part.Y + ",\"width\":" + (int)Math.Ceiling(part.Width) + ",\"height\":" + (int)Math.Ceiling(part.Height) + "}");
+                        }
+                        continue;
+                    }
+                    uint affinity;
+                    bool seeThrough = (GetWindowLong(item, -20) & 0x80020) != 0 || GetWindowDisplayAffinity(item, out affinity) && affinity != 0;
+                    // Rounded corners and shadows show what is behind, so count only the inside.
+                    bounds.Inflate(-10, -10);
+                    if (!seeThrough && bounds.Width > 0 && bounds.Height > 0) covered.Union(bounds);
+                }
             }
         }
-        if (inputs.Count > 0) { Focus(); Send(inputs.ToArray()); }
+        Console.WriteLine("{\"private\":" + Json(IsPrivate(window)) + ",\"admin\":" + Json(IsProtected(window)) +
+            ",\"terminal\":" + Json(IsTerminal(window)) + ",\"areas\":[" + String.Join(",", areas.ToArray()) + "]}");
     }
     private static void Run(DesktopAction action)
     {
@@ -353,11 +550,13 @@ internal static class FluffyDesktop
         if (strictBackground && (action.type == "uia_click" || action.type == "uia_type")) { RunBackgroundAccessible(action); return; }
         if (strictBackground && action.type != "uia_click" && action.type != "uia_type")
             throw new InvalidOperationException("This action needs foreground input. Turn off strict background control to continue.");
-        if (action.type == "uia_select_text") { Focus(); SelectAccessibleText(action); return; }
-        if (action.type == "uia_scroll") { Focus(); ScrollAccessible(action); return; }
+        if (action.type == "uia_select_text") { Focus(); RequireAllowed(GetForegroundWindow(), false); SelectAccessibleText(action); return; }
+        if (action.type == "uia_scroll") { Focus(); RequireAllowed(GetForegroundWindow(), false); ScrollAccessible(action); return; }
         if (backgroundControl && action.type == "uia_click") { InvokeAccessible(action); return; }
         if (backgroundControl && action.type == "uia_type") { SetAccessibleValue(action); return; }
         Focus();
+        if (action.type == "key" || action.type == "type" || action.type.StartsWith("uia_"))
+            RequireAllowed(GetForegroundWindow(), action.type == "key" || action.type == "type" || action.type == "uia_type");
         if (action.type == "uia_click") { InvokeAccessible(action); return; }
         if (action.type == "uia_type") { SetAccessibleValue(action); return; }
         if (action.type == "click" || action.type == "double_click" || action.type == "right_click")
@@ -651,6 +850,7 @@ internal static class FluffyDesktop
     {
         if (window == IntPtr.Zero || frame.Right <= frame.Left || frame.Bottom <= frame.Top || imageWidth < 1 || imageHeight < 1)
             throw new InvalidOperationException("No usable window for accessibility labels.");
+        if (IsPrivate(window)) return;
         AutomationElement root = AutomationElement.FromHandle(window);
         if (root == null) throw new InvalidOperationException("No accessibility tree available.");
         List<ElementHint> hints = new List<ElementHint>();
@@ -713,6 +913,7 @@ internal static class FluffyDesktop
         target = new IntPtr(handle);
         if (!IsWindow(target) || !IsWindowVisible(target) || IsIconic(target))
             throw new InvalidOperationException("Restore the selected window before capturing it.");
+        if (IsPrivate(target)) throw new InvalidOperationException("Scold does not capture password managers.");
         Rect outer;
         if (!GetWindowRect(target, out outer)) throw new InvalidOperationException("The window has no bounds.");
         int w = outer.Right - outer.Left, h = outer.Bottom - outer.Top;
@@ -867,6 +1068,13 @@ internal static class FluffyDesktop
                 Console.WriteLine("{\"left\":" + rect.Left + ",\"top\":" + rect.Top + ",\"width\":" + (rect.Right - rect.Left) + ",\"height\":" + (rect.Bottom - rect.Top) + "}");
                 return 0;
             }
+            if (args.Length == 6 && args[0] == "--inspect")
+            {
+                int left = Int32.Parse(args[2]), top = Int32.Parse(args[3]);
+                InspectWindows(new IntPtr(Int64.Parse(args[1])), new Rect { Left = left, Top = top,
+                    Right = checked(left + Int32.Parse(args[4])), Bottom = checked(top + Int32.Parse(args[5])) });
+                return 0;
+            }
             if (args.Length == 2 && args[0] == "--capture") { CaptureWindow(args[1]); return 0; }
             if (args.Length == 2 && args[0] == "--record-window")
             {
@@ -913,6 +1121,7 @@ internal static class FluffyDesktop
             fullDesktop = job.fullDesktop;
             backgroundControl = job.backgroundControl && !job.fullDesktop;
             strictBackground = job.strictBackground && backgroundControl;
+            allowTerminal = job.allowTerminal;
             width = job.width; height = job.height;
             if (fullDesktop)
             {
@@ -930,6 +1139,7 @@ internal static class FluffyDesktop
                 if (!Int64.TryParse(job.windowHandle, out handle) || handle <= 0)
                     throw new InvalidOperationException("Invalid window action request.");
                 target = new IntPtr(handle);
+                RequireAllowed(target, false);
             }
             IntPtr foregroundBefore = strictBackground ? GetForegroundWindow() : IntPtr.Zero;
             bool firstAction = true;

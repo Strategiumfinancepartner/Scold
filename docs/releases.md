@@ -21,3 +21,13 @@ The workflow skips publishing if the version already has a release. Increment th
 The 0.3.0 publishing run removes the superseded 0.2.0 build release entries after verifying the new desktop assets. Their Git tags remain available. Later releases are not automatically pruned.
 
 Local builds are unsigned unless the distributor supplies signing credentials. Windows may show a publisher warning for unsigned installers.
+
+## Check where a download was built
+
+Releases made after version 0.4.3 carry a signed record of the source commit and workflow that built them. With the [GitHub CLI](https://cli.github.com/) installed, check a downloaded installer:
+
+```powershell
+gh attestation verify Scold-Setup.exe --repo realahmad07/scold
+```
+
+This proves where the file was built. It is not a Windows code signature, so SmartScreen can still show a warning.

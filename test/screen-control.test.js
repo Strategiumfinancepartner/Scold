@@ -195,7 +195,7 @@ test('full-screen target discovery, capture and action dispatch use the selected
     Module._load = originalLoad;
   }
 
-  registerDesktop({ readSettings: () => ({ provider: 'openai' }), modelKey: async () => '', getWindows: () => ({}) });
+  registerDesktop({ readSettings: () => ({ provider: 'openai' }), modelKey: async () => '', getWindows: () => ({}), platform: 'linux' });
 
   const targets = await handlers.get('fluffy:desktop:targets')();
   assert.equal(targets.displays.length, 1, 'screen source id fallback should resolve the display');

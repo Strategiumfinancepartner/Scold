@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('fluffy', {
   connectRealtimeVoice: (sdp, language) => invoke('voice:realtime-connect', sdp, language),
   checkSetup: () => invoke('setup:check'),
   assessRisk: payload => invoke('agent:risk', payload),
+  scoldGuard: (action, values) => invoke('scold-guard:' + action, values),
   setTaskActive: active => send('guard:active', active === true),
   cancelVoiceTranscription: id => invoke('voice:cancel-transcription', id),
   stopSpeech: () => invoke('voice:stop-speech'),

@@ -52,6 +52,14 @@ Where to find things. The app has no bundler: files in the root folder are loade
 | `local-commands.js`, `desktop-direct.js`, `office-fast-plan.js`, `office-pivot-command.js` | Plain commands that need no model |
 | `parallel-analysis.js` | Independent read-only workers |
 
+## Scold Guard
+
+| Files | Role |
+| --- | --- |
+| `guard-rules.js` | Fake sign-in names, money sites and promised attachments |
+| `scold-guard.js`, `native/FluffyWatch.cs` | When to look, and the Windows helper that answers |
+| `guard-alert-window.js`, `guard-alert*`, `guard-settings.js` | The warning beside the cloud, and its settings |
+
 ## AI services
 
 | Files | Role |

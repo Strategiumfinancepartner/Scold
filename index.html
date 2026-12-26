@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="agent.css">
   <link rel="stylesheet" href="workspace-refresh.css">
   <link rel="stylesheet" href="workspace-layout.css">
+  <link rel="stylesheet" href="scold-ui.css">
 </head>
 <body class="app-body">
   <main class="agent sidebar-collapsed" aria-label="Fluffy Scold chat">
@@ -60,25 +61,18 @@
 
         <div class="thread-stage">
           <div class="welcome-panel" id="welcome-panel">
-            <div class="welcome-orb"><img src="assets/fluffy-icon.png" alt=""></div>
-            <h1>What can I help you with?</h1>
-            <p class="welcome-copy">Ask a question, work with a file, or let Scold help on your screen.</p>
-            <div id="setup-hint" hidden><button type="button" id="setup-open">Set up your AI provider</button>
+            <button type="button" id="talk" class="welcome-orb" aria-pressed="false" aria-label="Talk to Scold"><img src="assets/fluffy-icon-512.png" alt=""></button>
+            <h1 id="talk-title">Talk to Scold</h1>
+            <p class="welcome-copy" id="talk-copy">Press the cloud and say what you want done.</p>
+            <div id="setup-hint" hidden><button type="button" id="setup-open">Connect your AI</button>
               <button type="button" id="demo-run">Try a demo without a key</button>
-              <small>Choose a provider, paste its API key, save settings, then test the provider.</small></div>
+              <small>Paste a free Groq or Gemini key once. That is the only setup.</small></div>
+            <p class="suggestion-title">Try saying</p>
             <div class="suggestion-grid">
-              <button type="button" class="suggestion-card" data-prompt="Research the latest developments in AI agents and create a concise briefing.">
-                <span class="suggestion-icon"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.2"/><path d="m12.5 12.5 4 4"/></svg></span><span><strong>Research something</strong><small>Find information and make a briefing</small></span>
-              </button>
-              <button type="button" class="suggestion-card" data-prompt="Help me organize and summarize a document I choose.">
-                <span class="suggestion-icon"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 2.5h7l4 4v11h-11z"/><path d="M11.5 2.5v4h4M7 10h6M7 13h6"/></svg></span><span><strong>Work with files</strong><small>Read, organize and create documents</small></span>
-              </button>
-              <button type="button" class="suggestion-card" data-prompt="Open Chrome and search for the official documentation for my current task.">
-                <span class="suggestion-icon"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M3 10h14M10 3a11 11 0 0 1 0 14M10 3a11 11 0 0 0 0 14"/></svg></span><span><strong>Use my browser</strong><small>Search, navigate and control media</small></span>
-              </button>
-              <button type="button" class="suggestion-card" data-prompt="Look at the app window I select and guide me through the task.">
-                <span class="suggestion-icon"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="10.5" rx="1.4"/><path d="M7 17h6m-3-3v3"/></svg></span><span><strong>Help on my screen</strong><small>See an app and guide the next steps</small></span>
-              </button>
+              <button type="button" class="suggestion-card" data-prompt="Open Notepad and write a shopping list">“Open Notepad and write a shopping list”</button>
+              <button type="button" class="suggestion-card" data-prompt="Search the web for the weather this weekend">“Search the web for the weather this weekend”</button>
+              <button type="button" class="suggestion-card" data-prompt="Play relaxing music on YouTube">“Play relaxing music on YouTube”</button>
+              <button type="button" class="suggestion-card" data-prompt="Make a weekly budget spreadsheet">“Make a weekly budget spreadsheet”</button>
             </div>
           </div>
 
@@ -100,19 +94,24 @@
             <small id="screen-target-status" aria-live="polite">Refresh to find available displays and open app windows.</small>
           </div>
 
+          <div class="voice-live">
+            <img src="assets/fluffy-icon.png" alt="">
+            <div id="voice-conversation-status" class="voice-transcript" role="status" hidden></div>
+            <button type="button" id="voice-expand">Show chat</button>
+            <button type="button" id="voice-stop">End voice</button>
+          </div>
           <div class="composer-input-row">
             <button type="button" class="composer-tool" id="mic" title="Start or stop voice conversation" aria-label="Voice conversation">
               <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2" width="6" height="11" rx="3"/><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v3M7 18h6"/></svg>
             </button>
             <label class="sr-only" for="agent-input">Message Scold</label>
-            <textarea id="agent-input" rows="1" placeholder="Ask Scold…" autocomplete="off"></textarea>
-            <button class="send-button" id="send-button" type="submit" aria-label="Send message" title="Send message">
-              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16V4M5 9l5-5 5 5"/></svg>
-            </button>
-          </div>
-          <div id="voice-conversation-status" class="voice-transcript" role="status" hidden></div>
-          <div id="voice-review" class="voice-review" hidden></div>
-          <div class="composer-bottom">
+            <textarea id="agent-input" rows="1" placeholder="Or type here…" autocomplete="off"></textarea>
+              <details class="task-settings">
+                <summary title="More options" aria-label="More options">
+                  <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/><circle cx="7" cy="5" r="2"/><circle cx="13" cy="10" r="2"/><circle cx="8" cy="15" r="2"/></svg>
+                </summary>
+                <div class="task-settings-popover">
+                  <p class="menu-title">Work with</p>
             <div class="scope-buttons" role="group" aria-label="Desktop control scope">
               <button type="button" class="scope-button" id="scope-window" aria-pressed="false" aria-controls="screen-panel">
                 <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="M3 7h14"/></svg> Window
@@ -121,31 +120,19 @@
                 <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3" width="15" height="11" rx="1.5"/><path d="M10 14v3M7 17h6"/></svg> Screen
               </button>
             </div>
-            <div class="composer-tools">
-              <button type="button" class="composer-tool" id="office-open" title="Choose an open Office file" aria-label="Choose Office file">
-                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2.5h7l3.5 3.5v11.5H5zM12 2.5V6h3.5M7.5 10h5M7.5 13h5"/></svg>
+              <button type="button" class="scope-button" id="office-open" title="Choose an open Office file" aria-label="Choose Office file">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2.5h7l3.5 3.5v11.5H5zM12 2.5V6h3.5M7.5 10h5M7.5 13h5"/></svg> Office file
               </button>
-              <details class="task-settings">
-                <summary title="Task settings and voice options" aria-label="Task settings and voice options">
-                  <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/><circle cx="7" cy="5" r="2"/><circle cx="13" cy="10" r="2"/><circle cx="8" cy="15" r="2"/></svg>
-                </summary>
-                <div class="task-settings-popover">
-                  <label>Work method
-                    <select id="task-method"><option value="tools">Connected tools and browser</option><option value="screen">Full desktop & app control</option></select>
+                  <label><input type="checkbox" id="whole-screen"> Let Scold use my whole screen</label>
+                  <label>Before it acts
+                    <select id="task-mode"><option value="act">Just do it, ask only for risky steps</option><option value="ask">Ask me before each step</option><option value="plan">Only make a plan</option></select>
                   </label>
-                  <label><input type="checkbox" id="background-browser" checked> Run managed browser in background</label>
-                  <label>Approval mode
-                    <select id="task-mode"><option value="act">Act and report</option><option value="ask">Ask before actions</option><option value="plan">Plan only</option></select>
-                  </label>
-                  <p>Act and report runs requested steps automatically and asks before sending, deleting or paying. Choose a window or display when desktop access is needed. Ask before actions shows reviews.</p>
-                  <button type="button" id="voice-conversation" aria-pressed="false">Start voice conversation</button>
-                  <button type="button" id="voice-dictation">Dictate into message</button>
                   <button type="button" id="voice-test">Test microphone</button>
                   <ul id="voice-test-results" class="setup-check-results" aria-live="polite"></ul>
                   <p id="voice-summary"></p>
-                  <button type="button" id="read-reply">Read last reply aloud</button>
                   <details class="voice-advanced">
                     <summary>More voice options</summary>
+                    <label><input type="checkbox" id="voice-autostart"> Start listening when Scold opens</label>
                   <label><input type="checkbox" id="voice-wake"> Only respond after “Hey Scold”</label>
                   <label>Microphone
                     <select id="voice-microphone"><option value="">Windows default</option></select>
@@ -156,12 +143,26 @@
                   <label>Speech language
                     <select id="voice-language"><option value="">Windows / browser default</option></select>
                   </label>
+                  <button type="button" id="voice-conversation" aria-pressed="false">Start voice conversation</button>
+                  <button type="button" id="voice-dictation">Type what I say instead</button>
+                  <button type="button" id="read-reply">Read last reply aloud</button>
+                  </details>
+                  <details class="voice-advanced">
+                    <summary>How Scold works</summary>
+                  <label>Work method
+                    <select id="task-method"><option value="tools">Connected tools and browser</option><option value="screen">Full desktop & app control</option></select>
+                  </label>
+                  <label><input type="checkbox" id="background-browser" checked> Run managed browser in background</label>
                   </details>
                 </div>
               </details>
-            </div>
+            <button class="send-button" id="send-button" type="submit" aria-label="Send message" title="Send message">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16V4M5 9l5-5 5 5"/></svg>
+            </button>
           </div>
-          <footer class="composer-footer"><span>Scold can make mistakes. Review important actions.</span><span>Ctrl + Shift + Space · Open &nbsp; Esc twice · Stop</span></footer>
+          <div id="voice-review" class="voice-review" hidden></div>
+          </div>
+          <footer class="composer-footer"><span>Ctrl + Shift + D talk · Esc twice stop · Scold can make mistakes</span></footer>
         </form>
       </section>
     </div>
@@ -422,6 +423,7 @@
   <script src="meeting-notes-ui.js"></script>
   <script src="desktop-workflow-ui.js"></script>
   <script src="app.js"></script>
+  <script src="voice-ui.js"></script>
   <script src="onboarding.js"></script>
 </body>
 </html>

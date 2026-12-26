@@ -114,6 +114,7 @@ async function startGroqVoice({ id, language, engine = 'groq' }) {
       // A working microphone always carries a little noise. Exact silence means muted or the wrong device.
       if (!sound && result.level > 0.00003) { sound = true; if (frames > 95) emit({ type: 'notice', message: 'speak or type at any time' }); }
       if (!sound && ++frames === 95) emit({ type: 'notice', message: 'no sound from “' + capture.label + '”. Unmute it, or choose another in More voice options.' });
+      session.level = ignore ? 0 : result.level;
       if (result.started) { window.fluffy.warmModel?.(); emit({ type: 'notice', message: 'hearing you…' }); }
       if (result.phrase) transcribe(result.phrase);
       else if (result.phrase === null) emit({ type: 'notice', message: 'speak or type at any time' });

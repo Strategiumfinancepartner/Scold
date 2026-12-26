@@ -1,0 +1,114 @@
+/* Voice-first screen. Loaded last, so it owns the look of the main window. */
+:root {
+  --accent: #6b4ef0; --accent-strong: #5236d6; --accent-soft: #efebff;
+  --ink: #1c1930; --muted: #6a667c; --line: #e8e4f3; --surface: #fff;
+  --hear: #0f9f8f; --ask: #c9720a;
+}
+body.app-body, .app-shell, .chat-shell, .chat-header { background: transparent; }
+body.app-body { background: linear-gradient(180deg, #fbfaff 0%, #f3efff 100%); }
+.chat-header { border-bottom: 0; }
+.chat-brand img { display: none; }
+.connection-pill { border: 0; background: rgba(107, 78, 240, .08); border-radius: 99px; }
+.sidebar { background: #fff; }
+
+/* The cloud: the one thing to press. */
+.welcome-panel { padding: 12px 22px; }
+.welcome-orb, .voice-live img { --ring: rgba(107, 78, 240, .16); }
+[data-voice="hearing"], [data-voice="listening"] { --state: var(--hear); }
+.welcome-orb {
+  position: relative; display: grid; place-items: center;
+  width: 176px; height: 176px; margin: 0 0 22px; padding: 0;
+  border: 0; border-radius: 50%; cursor: pointer;
+  background: radial-gradient(circle at 50% 35%, #fff 0%, #ece6ff 100%);
+  box-shadow: 0 18px 44px rgba(82, 54, 214, .2), 0 0 0 calc(10px + var(--voice-level, 0) * 34px) var(--ring);
+  transition: box-shadow .09s linear, transform .15s;
+}
+.welcome-orb:hover { transform: scale(1.025); }
+.welcome-orb:active { transform: scale(.97); }
+.welcome-orb img { width: 124px; height: 124px; pointer-events: none; }
+[data-voice="listening"] :is(.welcome-orb, .voice-live img), [data-voice="hearing"] :is(.welcome-orb, .voice-live img) { --ring: rgba(15, 159, 143, .22); }
+[data-voice="asking"] :is(.welcome-orb, .voice-live img) { --ring: rgba(201, 114, 10, .26); }
+[data-voice="listening"] .welcome-orb, [data-voice="speaking"] .welcome-orb, [data-voice="working"] .welcome-orb { animation: scold-breathe 2.4s ease-in-out infinite; }
+[data-voice="speaking"] .welcome-orb { animation-duration: 1s; }
+@keyframes scold-breathe { 50% { box-shadow: 0 18px 44px rgba(82, 54, 214, .2), 0 0 0 20px var(--ring); } }
+.welcome-panel h1 { font-size: 30px; font-weight: 680; letter-spacing: -.03em; }
+.welcome-copy { margin: 8px 0 24px; font-size: 15px; }
+.suggestion-title { margin: 0 0 9px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.suggestion-grid { gap: 8px; width: min(100%, 460px); }
+.suggestion-card {
+  min-height: 38px; padding: 8px 15px; border: 1px solid var(--line); border-radius: 99px;
+  background: #fff; color: #3d3757; font-size: 13px; line-height: 1.35; cursor: pointer;
+}
+.suggestion-card:hover { border-color: var(--accent); color: var(--accent-strong); background: #fff; }
+#setup-hint:not([hidden]) { margin-bottom: 20px; }
+#setup-open { padding: 10px 18px; border: 0; border-radius: 99px; background: var(--accent); color: #fff; font-size: 14px; }
+#setup-open:hover { background: var(--accent-strong); }
+#demo-run { padding: 10px 16px; border-radius: 99px; background: #fff; font-size: 13px; }
+#setup-hint small { width: 100%; text-align: center; font-size: 12px; }
+
+/* Leave room for the voice strip. */
+body:not([data-voice="off"]) .suggestion-card:nth-child(n+3) { display: none; }
+.welcome-panel { padding-top: 34px; }
+#setup-hint:not([hidden]) ~ .suggestion-grid .suggestion-card:nth-child(n+4) { display: none; }
+
+/* Conversation */
+.user-message { border: 0; border-radius: 18px 18px 5px 18px; background: var(--accent); color: #fff; font-size: 15px; }
+.assistant-message { font-size: 15px; line-height: 1.55; }
+
+/* Composer */
+.composer { width: min(calc(100% - 28px), 760px); margin-bottom: 12px; padding: 8px; border: 1px solid var(--line); border-radius: 24px; box-shadow: 0 10px 30px rgba(52, 36, 120, .1); }
+.composer:focus-within { border-color: #b8a8f8; box-shadow: 0 10px 30px rgba(52, 36, 120, .13); }
+.composer-input-row { align-items: center; gap: 6px; }
+.composer-input-row #agent-input { padding: 8px 4px; font-size: 15px; }
+.composer-tool, .task-settings > summary { flex: 0 0 40px; width: 40px; height: 40px; border-radius: 50%; }
+#mic { background: var(--accent-soft); color: var(--accent-strong); }
+.composer #mic.listening { background: var(--hear) !important; color: #fff !important; }
+.send-button { flex: 0 0 40px; width: 40px; height: 40px; border-radius: 50%; background: var(--accent); }
+.composer:has(#agent-input:placeholder-shown) .send-button { display: none; }
+.composer-footer { justify-content: center; margin-top: 5px; font-size: 11px; }
+
+/* What Scold hears and does, always in the same place. */
+.voice-live { display: none; align-items: center; gap: 12px; margin-bottom: 8px; padding: 10px 12px; border-radius: 17px; background: #f6f3ff; }
+.voice-live:has(#voice-conversation-status:not([hidden])) { display: flex; }
+.voice-live img { width: 30px; height: 30px; border-radius: 50%; box-shadow: 0 0 0 calc(3px + var(--voice-level, 0) * 9px) var(--ring); transition: box-shadow .09s linear; }
+.voice-live .voice-transcript { flex: 1; min-width: 0; margin: 0; padding: 0; border: 0; background: none; color: var(--ink); font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.voice-live button { flex: none; padding: 7px 13px; border: 1px solid var(--line); border-radius: 99px; background: #fff; color: var(--ink); font-size: 12px; font-weight: 600; cursor: pointer; }
+[data-voice="off"] #voice-stop, #voice-expand { display: none; }
+[data-voice="asking"] .voice-live { background: #fff4e4; }
+
+/* The bar shown over other apps while a spoken task runs. */
+[data-compact] { overflow: hidden; }
+[data-compact] :is(.chat-header, .thread-stage, .sidebar, .composer-input-row, .composer-footer, .voice-review, .screen-panel, .office-context) { display: none !important; }
+[data-compact] .chat-shell { justify-content: center; -webkit-app-region: drag; }
+[data-compact] .composer { width: calc(100% - 16px); margin: auto; border: 0; background: none; box-shadow: none; }
+[data-compact] .voice-live { margin: 26px 0 0; background: none; padding: 6px; }
+[data-compact] .voice-live button { -webkit-app-region: no-drag; }
+[data-compact] #voice-expand { display: block; }
+
+/* Options */
+.task-settings-popover { bottom: 48px; width: min(300px, calc(100vw - 40px)); padding: 15px; border-radius: 18px; }
+.task-settings-popover .menu-title { margin: 0 0 7px; color: var(--ink); font-size: 12px; font-weight: 650; }
+.task-settings-popover label { color: #433d5b; font-size: 13px; }
+.task-settings-popover select, .task-settings-popover button { min-height: 36px; border-radius: 10px; font-size: 13px; }
+.task-settings-popover .scope-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.task-settings-popover .scope-button { display: flex; }
+.voice-advanced summary { color: var(--ink); font-weight: 600; font-size: 13px; }
+.voice-review { border: 0; border-radius: 17px; background: #f6f3ff; font-size: 14px; }
+.voice-review p { margin: 0; }
+.voice-review-options button { border-radius: 99px; padding: 7px 14px; font-size: 12px; }
+
+/* Dialogs share the same shapes. */
+.app-dialog { border-radius: 20px; }
+.settings-section, .app-dialog .companion-settings { border-radius: 14px; }
+.app-dialog :is(input:not([type="checkbox"]), select, textarea) { border-radius: 10px; font-size: 13px; }
+.app-dialog .primary { border-radius: 99px; background: var(--accent); }
+@media (max-width: 560px) {
+  .welcome-orb { width: 156px; height: 156px; margin-bottom: 26px; }
+  .welcome-orb img { width: 110px; height: 110px; }
+  .welcome-panel h1 { font-size: 27px; }
+  .welcome-copy { font-size: 14px; }
+  .suggestion-card { font-size: 13px; padding: 8px 14px; min-height: 36px; }
+  .composer { padding: 7px; }
+}
+@media (max-height: 620px) { .welcome-orb { width: 110px; height: 110px; margin-bottom: 18px; } .welcome-orb img { width: 78px; height: 78px; } }
+@media (prefers-reduced-motion: reduce) { .welcome-orb { animation: none !important; transition: none; } }

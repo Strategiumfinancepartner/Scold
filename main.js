@@ -182,7 +182,9 @@ function showAgent(voice = false) {
   const show = () => {
     if (!agentWindow) return;
     if (agentWindow.isMinimized()) agentWindow.restore();
-    agentWindow.show(); agentWindow.focus();
+    // Starting voice must not take the keyboard away from the app being used.
+    if (voice) agentWindow.showInactive();
+    else { agentWindow.show(); agentWindow.focus(); }
     agentWindow.webContents.send(voice ? 'fluffy:voice:shortcut' : 'fluffy:agent:focus');
   };
   if (!agentWindow) { createAgentWindow(); agentWindow.webContents.once('did-finish-load', show); }
@@ -231,7 +233,7 @@ function createTray() {
   tray.setToolTip('Fluffy Scold desktop agent');
   tray.setContextMenu(require('electron').Menu.buildFromTemplate([
     { label: 'Open agent', click: () => showAgent() },
-    { label: 'Voice typing', click: () => showAgent(true) },
+    { label: 'Talk to Scold', click: () => showAgent(true) },
     { label: 'Stop current task', click: () => agentWindow?.webContents.send('fluffy:agent:stop') },
     { label: 'Show cloud', click: createCompanion },
     { type: 'separator' },
@@ -239,6 +241,20 @@ function createTray() {
   ]));
   tray.on('click', () => showAgent());
 }
+// During a spoken desktop task the window shrinks to a bar so the screen stays visible.
+let fullBounds = null;
+ipcMain.on('fluffy:agent:compact', (event, compact) => {
+  if (!agentWindow || event.sender !== agentWindow.webContents || !!fullBounds === (compact === true)) return;
+  if (compact) {
+    if (agentWindow.isMaximized()) agentWindow.unmaximize();
+    fullBounds = agentWindow.getBounds();
+    const area = screen.getDisplayMatching(fullBounds).workArea, width = Math.min(460, area.width - 32), height = 116;
+    agentWindow.setMinimumSize(320, height);
+    agentWindow.setBounds({ width, height, x: Math.round(area.x + (area.width - width) / 2), y: area.y + area.height - height - 14 });
+  } else {
+    agentWindow.setBounds(fullBounds); agentWindow.setMinimumSize(420, 500); fullBounds = null;
+  }
+});
 ipcMain.on('fluffy:agent:show', () => showAgent());
 ipcMain.on('fluffy:agent:hide-for-takeover', event => {
   if (event.sender === agentWindow?.webContents) {
@@ -522,7 +538,7 @@ else {
     if (process.platform === 'win32') void warmAppCatalog().catch(() => {});
     if (app.isPackaged) setTimeout(() => autoUpdater.checkForUpdates().catch(error =>
       agentWindow?.webContents.send('fluffy:updates:status', { text: 'Update check failed: ' + String(error.message || 'network error').slice(0, 180) })), 8000);
-    const shortcuts = { 'Control+Shift+Space': ['open Scold', () => showAgent()], 'Control+Shift+D': ['start voice typing', () => showAgent(true)],
+    const shortcuts = { 'Control+Shift+Space': ['open Scold', () => showAgent()], 'Control+Shift+D': ['start or stop voice', () => showAgent(true)],
       'Control+Shift+Backspace': ['stop a task', () => agentWindow?.webContents.send('fluffy:agent:stop')] };
     for (const [keys, [purpose, run]] of Object.entries(shortcuts)) {
       if (!globalShortcut.register(keys, run)) startupNotices.push('Another app uses ' + keys.replaceAll('Control', 'Ctrl') + ', so it will not ' + purpose + '. Use the tray menu instead.');

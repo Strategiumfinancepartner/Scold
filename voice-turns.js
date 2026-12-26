@@ -20,7 +20,7 @@ function turnDelay(text) {
 }
 // Time already spent silent while online speech was transcribed counts toward the wait.
 function remainingDelay(text, quietMs = 0) {
-  return Math.max(120, turnDelay(text) - (Number.isFinite(quietMs) ? Math.max(0, quietMs) : 0));
+  return Math.max(30, turnDelay(text) - (Number.isFinite(quietMs) ? Math.max(0, quietMs) : 0));
 }
 // Returns what follows "Hey Scold", an empty string for the name alone, or null
 // when the speech was not addressed to Scold. Recognizers often mishear the name.
@@ -34,6 +34,13 @@ function pickVoice(voices, text, fallback = 'en') {
   const language = /[\u0600-\u06ff]/.test(value) ? 'ur' : /[\u0900-\u097f]/.test(value) ? 'hi' : String(fallback).slice(0, 2).toLowerCase();
   const matching = (Array.isArray(voices) ? voices : []).filter(item => item.localService && item.lang.toLowerCase().startsWith(language));
   return matching.find(item => /natural|neural|premium|enhanced/i.test(item.name || '')) || matching.find(item => item.default) || matching[0] || null;
+}
+// Recognition scores are rough: ordinary, correct speech often scores 0.6. So a middling
+// score only matters when acting on a wrong word could not be undone.
+function speechDoubt(text, confidence, risk) {
+  if (!Number.isFinite(confidence) || confidence >= 0.72) return null;
+  if (confidence < 0.35) return 'unclear';
+  return risk ? 'confirm' : null;
 }
 function approvalAnswer(text) {
   const value = key(text);
@@ -80,5 +87,5 @@ function soundsLike(heard, spoken) {
   }
   return false;
 }
-return { soundsLike, isFiller, turnDelay, remainingDelay, wakeCommand, pickVoice, approvalAnswer, createBargeInDetector };
+return { speechDoubt, soundsLike, isFiller, turnDelay, remainingDelay, wakeCommand, pickVoice, approvalAnswer, createBargeInDetector };
 });

@@ -75,6 +75,7 @@ contextBridge.exposeInMainWorld('fluffy', {
   stopVoice: id => invoke('voice:stop', id),
   onVoiceEvent: callback => listen('voice:event', callback),
   onVoiceShutdown: callback => listen('voice:shutdown', callback),
+  setCompact: compact => send('agent:compact', compact === true),
   showAgentWindow: () => send('agent:show'),
   hideAgentForTakeover: () => send('agent:hide-for-takeover'),
   onAssistantFocus: callback => listen('agent:focus', callback),

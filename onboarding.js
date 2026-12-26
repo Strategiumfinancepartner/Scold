@@ -4,14 +4,15 @@
   async function updateHint() {
     try {
       const settings = await window.fluffy.getSettings();
-      el('setup-hint').hidden = settings.provider === 'local' || (settings.configuredProviders || []).includes(settings.provider);
+      el('setup-hint').hidden = settings.provider === 'local' || (settings.configuredProviders || []).includes(settings.provider) ||
+        settings.autoSwitch === true && (settings.configuredProviders || []).length > 0;
     } catch { el('setup-hint').hidden = false; }
   }
   el('settings-dialog').addEventListener('close', () => void updateHint());
   el('setup-open').onclick = () => el('settings-open').click();
   el('test-provider').onclick = async () => {
     const button = el('test-provider'), status = el('test-provider-status');
-    button.disabled = true; status.textContent = 'Testing the saved provider…';
+    button.disabled = true; status.textContent = 'Testing…';
     try {
       await flushProviderKey();
       const saved = await window.fluffy.getSettings();
@@ -19,7 +20,9 @@
           String(saved.apiBase || '').replace(/\/+$/,'') !== el('api-base').value.trim().replace(/\/+$/,''))
         throw Error('Save settings first to test this provider and model.');
       const result = await window.fluffy.testSavedProvider();
-      status.textContent = result.provider + ' responded in ' + result.ms + ' ms.';
+      const bad = (result.keys || []).filter(item => item.error), total = result.keys?.length || 1;
+      status.textContent = (total > 1 ? total - bad.length + ' of ' + total + ' keys work. ' : '') + result.provider + ' responded in ' + result.ms + ' ms.' +
+        bad.map(item => ' ' + item.hint + ': ' + (/HTTP 429/.test(item.error) ? 'limit reached for now.' : item.error)).join('');
     } catch (error) { status.textContent = error.message || 'The provider test failed.'; }
     finally { button.disabled = false; void updateHint(); }
   };

@@ -58,7 +58,7 @@ See [performance and decision quality](docs/performance.md) for measured benchma
 - Customize the floating companion with a local PNG, GIF, or WebP image, choose its size, and control motion and status labels in Settings.
 - Dictate locally with an installed Windows speech recognizer and hear replies through a local voice or Windows speech output.
 - Click the microphone or start **Voice conversation** from task settings for continuous listening, spoken progress, and sentence-by-sentence replies when the provider streams text. Type in the same conversation at any time. Stable interim transcripts may be sent to the configured model for planning. Actions wait for the final utterance.
-- Choose Groq, OpenAI, Anthropic, Gemini, an OpenAI-compatible endpoint, or a local model. New installations default to Groq Qwen 3.8 27B. API keys are stored separately using Windows secure storage. Transient provider errors use bounded backoff.
+- Choose Groq, OpenAI, Anthropic, Gemini, an OpenAI-compatible endpoint, or a local model. New installations default to Groq Qwen 3.8 27B. Save several keys and Scold moves between them automatically. They are stored using Windows secure storage.
 - Scold plans with the main model by default. In Settings, optionally choose fast, complex-task and vision models. Desktop completion is checked in a separate request against the current observation. Tool workflows check recorded results before accepting a final reply. See [Agent decisions and verification](docs/agent-execution.md).
 - Run longer adaptive workflows in resumable planning sessions. The model selects the next tool or desktop interaction based on the goal and observed results. Long tasks continue through saved checkpoints; desktop tasks save the goal, target display/window, progress, and pending directions locally. They can resume after an app restart. Voice redirects keep the original goal and task mode, carry forward saved observations and the action ledger, and inspect interrupted work before continuing.
 - When an app is processing, Scold watches the selected screen locally and can capture a fresh preview as soon as a meaningful change is confirmed. Stop and redirect cancel the wait immediately.
@@ -141,7 +141,7 @@ If the Windows recognizer stops unexpectedly, continuous voice tries to reconnec
 - **Simple requests skip the model.** "Open Calculator", "go to example.com", "scroll down" and "what time is it" run at once.
 - **Instant window commands.** With an app window selected, “click Save” or “type Ali into Name” runs without a model when exactly one visible control has that name. Follow-up commands within two minutes reuse the same window. Sending, deleting and paying still ask first.
 - **Hands-free start.** Turn on **Only respond after “Hey Scold”** in task settings while voice conversation is running. Follow-ups within 20 seconds need no wake phrase, and “stop” always works. The microphone stays on, so with Gemini or Groq selected your speech is still sent there for transcription.
-- **Automatic model switching.** Save keys for two or more providers, then turn on **Switch models and providers automatically** in Settings. When a model is busy, slow or out of quota, Scold moves to its sibling model and then to your other providers, and returns when the limit resets. It also covers Gemini voice when a Groq key is saved. While it is on, requests, screenshots and voice can go to any provider you saved a key for, and paid ones may bill you. Meeting notes stay with the provider you confirmed.
+- **Several keys at once.** Paste as many keys as you like in **Settings > AI**. Scold sorts them by service and uses the next one when a key is used up or refused. With **Switch models and providers automatically** on, it can also move to another model or service. See [Several keys, automatic switching](#several-keys-automatic-switching).
 - **Voice you can interrupt.** Talk over a reply to stop it, and answer yes or no when Scold asks. Choose Windows, a Whisper server on this PC, Gemini, Groq, or OpenAI Live.
 - **No key yet?** Choose **Try a demo without a key**. **Settings > Check my setup** lists what needs fixing.
 
@@ -279,6 +279,27 @@ For setup, limitations and more examples, see [Workflows](docs/workflows.md), [W
 For desktop work, select **Full desktop & app control** and choose the target. Review each preview before sharing it with the model. **Take control** pauses work so you can use the app; **Return control to Fluffy** resumes from a fresh preview. Office edits and file replacements require review. Cloud tasks require the separate setup described in [Cloud tasks](docs/cloud-agents.md).
 
 The [workflow guide](docs/workflows.md) covers task modes, file selection, exports, voice, and recovery.
+## Several keys, automatic switching
+
+Open **Settings > AI** and paste one key or several at once. Scold recognises Groq, Gemini, Anthropic, OpenRouter and OpenAI project keys and files each under its service.
+
+- **One service, several keys:** when a key reaches its limit or is refused, the same model continues with the next key.
+- **Several services:** with **Switch models and providers automatically** on, Scold also moves to another model or service, and returns when the limit resets.
+- **Voice too:** Groq and Gemini speech recognition use the next key in the same way.
+- **Test my keys** says which keys work and which are used up.
+
+Keys from the same account usually share one limit, so a second key helps only when it has its own. While switching is on, requests, screenshots and voice can go to any service you saved a key for, and paid ones may bill you. Meeting notes stay with the service you confirmed. [More about keys](docs/providers-and-keys.md).
+
+## How Scold decides
+
+1. **Plain commands run at once.** "What time is it?" or "open Notepad" needs no planning.
+2. **The planner picks the way:** answer directly, use tools, or control a Windows app. It knows the local date and time and which services you connected.
+3. **Local checks correct the plan.** A write waits for the read it depends on, placeholders never run, and a service that is not connected is explained.
+4. **You are asked first** before anything is sent, deleted or paid for in Act and report.
+5. **The result is checked.** Opening one app or page ends when Scold sees it. Other tasks get a separate check against the evidence, and Scold tries another way when something is missing.
+
+[How Scold decides what to do](docs/decisions.md) has the rules and a diagram.
+
 ## Providers and data
 
 The included adapters support OpenAI, Anthropic, Google Gemini, Groq, OpenRouter and other OpenAI-compatible endpoints, plus local OpenAI-compatible servers such as Ollama. Choose **Groq** in Settings to save a Groq API key (stored separately and encrypted by Windows secure storage). Its default model is `qwen/qwen3.8-27b`, which supports text, images and tool use; model access and limits depend on your Groq account. Leave the key field blank to keep the saved key.
@@ -375,6 +396,9 @@ Contributions are welcome through [pull requests](https://github.com/realahmad07
 
 ## Documentation
 
+- [Repository map](docs/repository-map.md) shows what every part of the code does and where to start.
+- [AI providers and multiple keys](docs/providers-and-keys.md) covers adding keys, switching and limits.
+- [How Scold decides what to do](docs/decisions.md) covers the planner's rules and checks.
 - [Architecture](docs/architecture.md) explains the processes, modules, and data flow.
 - [Workflows](docs/workflows.md) includes the expanded **Try a task** guide, task modes, file selection, exports, voice, browser automation, and full-desktop control.
 - [Browser automation](docs/browser-automation.md) explains the managed browser profile, supported actions, privacy and safety limits.

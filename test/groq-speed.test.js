@@ -14,7 +14,7 @@ function planner(provider = 'groq') {
   const original = mod.require.bind(mod);
   mod.require = name => name === 'electron' ? { ipcMain: { on: (k, v) => handlers.set(k, v), handle: (k, v) => handlers.set(k, v) } } : original(name);
   mod._compile(fs.readFileSync(file, 'utf8'), file);
-  mod.exports.registerPlanner({ readSettings: () => ({ provider }), modelKey: async () => 'test-key' });
+  mod.exports.registerPlanner({ readSettings: () => ({ provider }), modelKey: async () => 'test-key', getConnectorNames: () => ['gcalendar'] });
   return handlers;
 }
 const reply = content => ({ ok: true, json: async () => ({ choices: [{ message: { content } }] }) });
@@ -340,7 +340,7 @@ test('planner guidance keeps URL opening from expanding into an unrequested page
     assert.match(instructions, /For requests to create an editable document, spreadsheet, or presentation, use create_artifact/);
     assert.match(instructions, /create_artifact creates and saves the requested new file; do not add save_office_document/);
     assert.match(instructions, /Use research_sources only when the user asks for research or source gathering/);
-    assert.match(instructions, /gcalendar \{title,start,end\}/);
+    assert.match(instructions, /connector_write\(\{name:"gcalendar",title,start,end,text\?\}\)/);
     assert.match(instructions, /Clipboard access is independent of desktop targeting/);
     assert.match(instructions, /use read_clipboard without asking the user to select a window or display/);
     assert.match(instructions, /Use browser_search when the user asks to search or look up information without providing a URL/);
@@ -444,4 +444,14 @@ test('song selection checks the requested artist and preserves original result i
     [null, { title: 'Kya Baat Aa', channel: 'Karan Aujla' }, { title: 'Kia Baat Hai', channel: 'Another artist' }],
     async () => { calls++; return '{"index":0,"confidence":"high","searchQuery":""}'; });
   assert.equal(calls, 1); assert.equal(result.index, 1);
+});
+
+test('a streamed reading step is announced once even when nobody listens', { timeout: 5000 }, async () => {
+  const handlers = planner('openai'), original = global.fetch, text = JSON.stringify({ route: 'tools', reply: 'Searching.', steps: [{ tool: 'browser_search', args: { query: 'urban gardens' } }], continue: true });
+  global.fetch = async () => new Response('data: ' + JSON.stringify({ type: 'response.output_text.delta', delta: text }) + '\n\ndata: ' + JSON.stringify({ type: 'response.completed', response: { output_text: text } }) + '\n\n',
+    { status: 200, headers: { 'content-type': 'text/event-stream' } });
+  try {
+    const result = await handlers.get('fluffy:agent:plan')({ sender: { id: 1 } }, { taskId: 'quiet', taskMode: 'act', prompt: 'Look up urban gardens on the web and then tell me about the best ones.' });
+    assert.match(result.output, /urban gardens/);
+  } finally { global.fetch = original; }
 });

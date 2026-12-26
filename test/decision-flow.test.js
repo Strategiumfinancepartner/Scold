@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
-const planner = fs.readFileSync(path.join(__dirname, '..', 'planner.js'), 'utf8');
+const planner = ['planner.js', 'planner-instructions.js'].map(name => fs.readFileSync(path.join(__dirname, '..', name), 'utf8')).join('\n');
 const agentTools = fs.readFileSync(path.join(__dirname, '..', 'agent-tools.js'), 'utf8');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 

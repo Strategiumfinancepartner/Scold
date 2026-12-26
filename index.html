@@ -192,12 +192,13 @@
         </div>
         <div class="settings-fields">
           <label class="settings-label">Provider<select id="provider" aria-describedby="provider-help"></select></label>
-          <label class="settings-label settings-key-label">API key
+          <label class="settings-label settings-key-label">Add an API key
             <span class="settings-input-with-action">
-              <input id="api-key" type="password" autocomplete="new-password" spellcheck="false" placeholder="Paste your provider API key">
+              <input id="api-key" type="password" autocomplete="new-password" spellcheck="false" placeholder="Paste one key, or several at once">
               <button type="button" id="api-key-toggle" aria-label="Show API key" aria-pressed="false">Show</button>
             </span>
           </label>
+          <ul id="saved-keys" class="saved-keys" aria-label="Saved API keys"></ul>
           <label class="settings-check"><input id="auto-switch" type="checkbox"> Switch models and providers automatically</label>
           <p id="auto-switch-note" class="muted"></p>
         </div>
@@ -216,7 +217,7 @@
           <p id="key-status" class="muted" aria-live="polite">API keys are saved automatically on this PC.</p>
           <span class="secure-key-note">Encrypted on this PC</span>
         </div>
-        <button type="button" id="test-provider">Test saved provider</button>
+        <button type="button" id="test-provider">Test my keys</button>
         <p id="test-provider-status" role="status" class="muted"></p>
         <p id="provider-help" class="provider-help">Your selected provider handles model requests. API keys are stored locally using Windows secure storage.</p>
         <a id="groq-keys-link" class="provider-key-link" href="https://console.groq.com/keys" hidden>Get a Groq API key</a>

@@ -10,14 +10,18 @@ const { readModelStream } = require('./model-stream');
 const { tuningFor, outputLimit, mentionsTuning, refuseTuning } = require('./model-tuning');
 const { usageFromResponse } = require('./quality-metrics');
 const { ProviderHealth, isTemporaryFailure } = require('./provider-health');
-const { ModelSwitcher, retryAfterMs, label } = require('./model-switching');
+const { ModelSwitcher, retryAfterMs, label, modelName, keyName } = require('./model-switching');
+const { keyId } = require('./provider-keys');
 const providerHealth = new ProviderHealth();
 let switcher = new ModelSwitcher();
 let modelObserver = null;
 let fallbackKeyProvider = null;
 let configuredProviders = () => [];
 function setModelObserver(observer) { modelObserver = observer; }
-function setFallbackKeyProvider(provider, configured = () => []) { fallbackKeyProvider = provider; configuredProviders = configured; switcher = new ModelSwitcher(); }
+let savedKeys = async () => [];
+function setFallbackKeyProvider(provider, configured = () => [], keys = async () => []) {
+  fallbackKeyProvider = provider; configuredProviders = configured; savedKeys = keys; switcher = new ModelSwitcher();
+}
 
 const MAX_RETRIES = 2;
 const REQUEST_TIMEOUT_MS = 90000;
@@ -157,6 +161,11 @@ async function fetchWithRetry(endpoint, options, signal, interactiveGroq = false
       let delay = retryDelay(response, attempt);
       // Retry one short, explicitly reported wait. Longer or unknown waits are
       // surfaced immediately and cancellation also interrupts the wait.
+      if (!interactiveGroq && response.status === 429) {
+        const wait = retryAfterMs(response, await response.clone?.().json().catch(() => ({})));
+        if (wait > 15000) return response;
+        delay = Math.max(delay, wait);
+      }
       if (interactiveGroq && response.status === 429) {
         delay = await shortGroqRateLimitDelay(response);
         if (delay == null) return response;
@@ -333,15 +342,18 @@ async function requestModel(settings, key, instructions, messages, image = null,
   const healthKey = JSON.stringify(providerConfig(settings));
   let success = false;
   try {
-    if (settings.autoSwitch && fallbackKeyProvider) {
-      const result = await requestWithSwitching(settings, key, instructions, messages, image, signal, options, trace);
+    const own = options.onlyThisKey || !fallbackKeyProvider ? [key] : await keysFor(settings.provider, key);
+    if (settings.autoSwitch && fallbackKeyProvider && !options.onlyThisKey) {
+      const result = await requestWithSwitching(settings, own, instructions, messages, image, signal, options, trace);
       success = true;
       return result;
     }
     let primaryError;
     if (!canFallback || providerHealth.available(healthKey)) {
       try {
-        const result = await requestModelWithDeadline(settings, key, instructions, messages, image, signal, options);
+        const result = own.length > 1
+          ? await requestWithSwitching({ ...settings, autoSwitch: false }, own, instructions, messages, image, signal, options, trace)
+          : await requestModelWithDeadline(settings, key, instructions, messages, image, signal, options);
         providerHealth.success(healthKey);
         success = true;
         return result;
@@ -371,12 +383,27 @@ async function requestModel(settings, key, instructions, messages, image = null,
       inputTokens: trace.inputTokens, outputTokens: trace.outputTokens }); } catch {}
   }
 }
-async function requestWithSwitching(settings, key, instructions, messages, image, signal, options, trace) {
-  const config = providerConfig(settings), routes = switcher.routes(settings, config, presets, configuredProviders()), failures = [];
+// The key the caller read comes first, then the others saved for that provider.
+async function keysFor(provider, first) {
+  let saved = [];
+  try { saved = await savedKeys(provider); } catch {}
+  return [...new Set([first, ...saved])].filter(value => value || provider === 'local');
+}
+async function requestWithSwitching(settings, own, instructions, messages, image, signal, options, trace) {
+  const config = providerConfig(settings), configured = settings.autoSwitch ? configuredProviders() : [], keys = {};
+  for (const provider of new Set([config.provider, ...configured])) {
+    let list = own;
+    if (provider !== config.provider) {
+      try { list = await keysFor(provider, await fallbackKeyProvider(provider)); } catch { list = []; }
+    }
+    keys[provider] = list.map(value => ({ id: value && keyId(value), value }));
+  }
+  const routes = switcher.routes(settings, config, presets, configured, keys), failures = [], skip = new Set();
+  if (!routes.length) throw new Error('Add an API key for the selected provider in Settings.');
   let shown = false;
   for (const [index, route] of routes.entries()) {
     if (signal?.aborted) throw new Error('Request cancelled.');
-    if (failures.some(item => item.route.provider === route.provider && item.wholeProvider)) continue;
+    if (skip.has(modelName(route)) || skip.has(keyName(route))) continue;
     const last = index === routes.length - 1, short = options.maxOutputTokens <= 1024 || options.onDelta;
     const attempt = { ...options, _attemptCount: 0,
       // A silent model should not hold everything up while another is ready.
@@ -386,22 +413,23 @@ async function requestWithSwitching(settings, key, instructions, messages, image
       // Never mix the text of two models in one visible reply.
       onDelta: options.onDelta && !shown ? (...parts) => { shown = true; return options.onDelta(...parts); } : undefined };
     try {
-      const routeKey = route.provider === config.provider ? key : await fallbackKeyProvider(route.provider);
       const result = await requestModelWithDeadline({ ...settings, autoSwitch: false, fallbackProvider: '', provider: route.provider, model: route.model,
-        apiBase: route.base, apiMode: route.mode }, routeKey, instructions, messages, image, signal, attempt);
+        apiBase: route.base, apiMode: route.mode }, route.key, instructions, messages, image, signal, attempt);
       trace.provider = route.provider;
-      if (failures.length || route.provider !== config.provider || route.model !== config.model) options.onProviderFallback?.(label(route));
+      if (route.provider !== config.provider || route.model !== config.model) options.onProviderFallback?.(label(route));
       return result;
     } catch (error) {
-      if (signal?.aborted || !switcher.failed(route, error, { image: !!image })) throw error;
-      failures.push({ route, error, wholeProvider: [401, 402, 403].includes(error.status) || /api key/i.test(error.message) });
+      const reason = signal?.aborted ? '' : switcher.failed(route, error, { image: !!image });
+      if (!reason) throw error;
+      if (reason === 'key') skip.add(keyName(route)); else if (reason === 'model') skip.add(modelName(route));
+      failures.push({ route, error, reason });
     }
   }
   if (failures.length === 1) throw failures[0].error;
-  const error = new Error('None of your connected AI models could answer. ' + failures.map(item => label(item.route) + ': ' +
-    (item.error.status === 429 ? 'limit reached' : item.wholeProvider ? 'the key was not accepted' : item.error.status ? 'HTTP ' + item.error.status : 'no answer')).join('; ') +
-    '. Wait a minute, or add another provider key in Settings.' + (failures.some(item => item.error.status === 429) ? ' (HTTP 429)' : ''));
-  throw error;
+  const lines = failures.map(item => label(item.route) + ': ' + (item.reason === 'limit' ? 'limit reached' : item.reason === 'key' ? 'the key was not accepted'
+    : item.error.status ? 'HTTP ' + item.error.status : 'no answer'));
+  throw new Error('None of your connected AI models could answer. ' + [...new Set(lines)].join('; ') +
+    '. Wait a minute, or add another key in Settings.' + (failures.some(item => item.reason === 'limit') ? ' (HTTP 429)' : ''));
 }
 async function requestModelWithDeadline(settings, key, instructions, messages, image = null, signal = null, options = {}) {
   const deadline = Number(options.deadlineMs);

@@ -14,10 +14,22 @@
 <body class="app-body">
   <main class="agent sidebar-collapsed" aria-label="Fluffy Scold chat">
     <div class="app-shell">
+      <nav class="rail" aria-label="Scold">
+        <button type="button" id="sidebar-toggle" class="rail-button sidebar-toggle" title="Open workspace menu" aria-label="Open workspace menu" aria-controls="sidebar" aria-expanded="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5.5h14M3 10h14M3 14.5h9"/></svg><span>Menu</span></button>
+        <button type="button" id="new-chat" class="rail-button" title="New chat (Ctrl K)" aria-label="New chat (Ctrl K)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg><span>New</span></button>
+        <button type="button" id="history-open" class="rail-button" title="Conversation history" aria-label="Conversation history"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 10a6.5 6.5 0 1 0 2-4.7L3.5 7.2M3.5 3.5v3.7h3.7M10 6.5V10l2.5 1.6"/></svg><span>History</span></button>
+        <button type="button" id="connectors-open" class="rail-button" title="Connectors" aria-label="Connectors"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8.5 11.5l3-3M7.5 8l-2 2a3.2 3.2 0 0 0 4.5 4.5l2-2M12.5 12l2-2A3.2 3.2 0 0 0 10 5.5l-2 2"/></svg><span>Connect</span></button>
+        <button type="button" id="agent-tools-open" class="rail-button" title="Memory and tasks" aria-label="Memory and tasks"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4.5h12v11H4zM7 8h6M7 11.5h4"/></svg><span>Memory</span></button>
+        <span class="rail-space"></span>
+        <div class="view-switch" role="group" aria-label="Window size">
+          <button type="button" class="rail-button" data-view="mini" title="Mini view" aria-label="Mini view" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="6" y="5.5" width="8" height="9" rx="2"/></svg></button>
+          <button type="button" class="rail-button" data-view="standard" title="Standard view" aria-label="Standard view" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="2.8" width="10" height="14.4" rx="2"/></svg></button>
+          <button type="button" class="rail-button" data-view="side" title="Side view: full height at the edge of the screen" aria-label="Side view: full height at the edge of the screen" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="M12 3.5v13"/></svg></button>
+          <button type="button" class="rail-button" data-view="wide" title="Wide view" aria-label="Wide view" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="4.5" width="16" height="11" rx="2"/><path d="M8 4.5v11"/></svg></button>
+        </div>
+        <button type="button" id="settings-open" class="rail-button" title="Settings" aria-label="Settings"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="2.6"/><path d="M10 2.8v2M10 15.2v2M2.8 10h2M15.2 10h2M4.9 4.9l1.4 1.4M13.7 13.7l1.4 1.4M4.9 15.1l1.4-1.4M13.7 6.3l1.4-1.4"/></svg><span>Settings</span></button>
+      </nav>
       <aside class="sidebar" id="sidebar" aria-label="Workspace sidebar" aria-hidden="true">
-        <button class="new-chat-button" id="new-chat" type="button">
-          <span class="new-chat-icon">＋</span><span>New chat</span><kbd>Ctrl K</kbd>
-        </button>
 
         <section class="sidebar-section space-section">
           <div class="sidebar-section-heading"><span>Spaces</span><span class="space-actions"><button id="space-new" type="button" title="Create a Space" aria-label="Create a Space">＋</button><button id="space-manage" type="button" title="Edit this Space" aria-label="Edit this Space">✎</button></span></div>
@@ -32,25 +44,11 @@
           </div>
         </section>
 
-        <div class="sidebar-footer">
-          <button id="history-open" type="button"><span>◷</span> Conversation history</button>
-          <button id="connectors-open" type="button"><span>↗</span> Connectors</button>
-          <button id="settings-open" type="button"><span>⚙</span> Settings</button>
-          <button id="agent-tools-open" type="button"><span>◷</span> Agent memory and tasks</button>
-          <div class="sidebar-identity">
-            <img src="assets/fluffy-icon.png" alt="">
-            <div><strong>Scold</strong><small>Desktop assistant</small></div>
-            <span class="identity-status" title="Ready"></span>
-          </div>
-        </div>
       </aside>
 
       <section class="chat-shell">
         <header class="chat-header" id="chat-header">
           <div class="chat-header-left">
-            <button class="icon-button sidebar-toggle" id="sidebar-toggle" type="button" aria-label="Open workspace menu" title="Open workspace menu" aria-controls="sidebar" aria-expanded="false">
-              <svg class="control-icon menu-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5.5h14M3 10h14M3 14.5h14"/></svg>
-            </button>
             <div class="chat-brand">
               <img src="assets/fluffy-icon.png" alt="">
               <div><strong>Scold</strong><small id="header-space-label">Personal space</small></div>
@@ -60,10 +58,15 @@
         </header>
 
         <div class="thread-stage">
-          <div class="welcome-panel" id="welcome-panel">
-            <button type="button" id="talk" class="welcome-orb" aria-pressed="false" aria-label="Talk to Scold"><img src="assets/fluffy-icon-512.png" alt=""></button>
+          <section class="companion-stage" aria-label="Voice">
+            <button type="button" id="talk" class="welcome-orb" aria-pressed="false" aria-label="Talk to Scold">
+              <span class="orbit orbit-one" aria-hidden="true"></span><span class="orbit orbit-two" aria-hidden="true"></span>
+              <img src="assets/fluffy-cloud.gif" alt="" data-companion><span class="emotion" aria-hidden="true"></span>
+            </button>
             <h1 id="talk-title">Talk to Scold</h1>
             <p class="welcome-copy" id="talk-copy">Press the cloud and say what you want done.</p>
+          </section>
+          <div class="welcome-panel" id="welcome-panel">
             <div id="setup-hint" hidden><button type="button" id="setup-open">Connect your AI</button>
               <button type="button" id="demo-run">Try a demo without a key</button>
               <small>Paste a free Groq or Gemini key once. That is the only setup.</small></div>
@@ -95,17 +98,12 @@
           </div>
 
           <div class="voice-live">
-            <img src="assets/fluffy-icon.png" alt="">
+            <img src="assets/fluffy-cloud.gif" alt="" data-companion>
             <div id="voice-conversation-status" class="voice-transcript" role="status" hidden></div>
             <button type="button" id="voice-expand">Show chat</button>
             <button type="button" id="voice-stop">End voice</button>
           </div>
           <div class="composer-input-row">
-            <button type="button" class="composer-tool" id="mic" title="Start or stop voice conversation" aria-label="Voice conversation">
-              <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2" width="6" height="11" rx="3"/><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v3M7 18h6"/></svg>
-            </button>
-            <label class="sr-only" for="agent-input">Message Scold</label>
-            <textarea id="agent-input" rows="1" placeholder="Or type here…" autocomplete="off"></textarea>
               <details class="task-settings">
                 <summary title="More options" aria-label="More options">
                   <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/><circle cx="7" cy="5" r="2"/><circle cx="13" cy="10" r="2"/><circle cx="8" cy="15" r="2"/></svg>
@@ -156,8 +154,13 @@
                   </details>
                 </div>
               </details>
+            <label class="sr-only" for="agent-input">Message Scold</label>
+            <textarea id="agent-input" rows="1" placeholder="Or type here…" autocomplete="off"></textarea>
             <button class="send-button" id="send-button" type="submit" aria-label="Send message" title="Send message">
               <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16V4M5 9l5-5 5 5"/></svg>
+            </button>
+            <button type="button" class="composer-tool" id="mic" title="Start or stop voice conversation" aria-label="Voice conversation">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2" width="6" height="11" rx="3"/><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v3M7 18h6"/></svg>
             </button>
           </div>
           <div id="voice-review" class="voice-review" hidden></div>
@@ -172,14 +175,17 @@
     <form id="settings-form">
       <div class="settings-heading">
         <div>
-          <p class="eyebrow">WORKSPACE PREFERENCES</p>
-          <h2>Settings</h2>
-          <p>Choose your AI provider, manage credentials, and personalize Scold.</p>
+                    <h2>Settings</h2>
         </div>
         <button type="button" id="settings-close" class="dialog-close" aria-label="Close settings">×</button>
       </div>
 
-      <section class="settings-section" aria-labelledby="provider-settings-title">
+      <div class="settings-tabs" role="tablist" aria-label="Settings sections">
+        <button type="button" role="tab" data-settings-tab="ai">AI</button>
+        <button type="button" role="tab" data-settings-tab="look">Companion</button>
+        <button type="button" role="tab" data-settings-tab="help">Help and updates</button>
+      </div>
+      <section data-tab="ai" class="settings-section" aria-labelledby="provider-settings-title">
         <div class="settings-section-heading">
           <span class="settings-section-icon" aria-hidden="true">AI</span>
           <span><strong id="provider-settings-title">AI provider</strong><small>Model endpoint and access credentials</small></span>
@@ -215,24 +221,24 @@
         <p id="provider-help" class="provider-help">Your selected provider handles model requests. API keys are stored locally using Windows secure storage.</p>
         <a id="groq-keys-link" class="provider-key-link" href="https://console.groq.com/keys" hidden>Get a Groq API key</a>
       </section>
-      <section class="settings-section"><strong>Setup check</strong>
+      <section data-tab="help" class="settings-section"><strong>Setup check</strong>
         <p>Tests your model, voice, browser and Windows helpers. The model test sends one short request.</p>
         <button type="button" id="setup-check">Check my setup</button>
         <ul id="setup-check-results" class="setup-check-results" aria-live="polite"></ul>
       </section>
-      <section class="settings-section"><strong>Help and privacy</strong>
+      <section data-tab="help" class="settings-section"><strong>Help and privacy</strong>
         <p>Review what Scold sends and stores before sharing content.</p>
         <button type="button" id="privacy-open">Privacy guide</button>
         <button type="button" id="support-open">Report an issue</button>
       </section>
-      <section class="settings-section"><strong>Application updates</strong>
+      <section data-tab="help" class="settings-section"><strong>Application updates</strong>
         <p id="update-status">Updates are checked only when requested.</p>
         <button type="button" id="update-check">Check for updates</button>
         <button type="button" id="update-download" hidden>Download update</button>
         <button type="button" id="update-install" hidden>Restart and install</button>
       </section>
 
-      <section class="settings-section" aria-labelledby="personalization-title">
+      <section data-tab="look" class="settings-section" aria-labelledby="personalization-title">
         <div class="settings-section-heading">
           <span class="settings-section-icon" aria-hidden="true">UI</span>
           <span><strong id="personalization-title">Personalization</strong><small>Adjust the way Scold responds</small></span>
@@ -248,8 +254,8 @@
         <label class="settings-check"><input type="checkbox" id="speak-replies"> Read replies aloud</label>
       </section>
 
-      <details class="companion-settings settings-section">
-        <summary>Corner companion appearance</summary>
+      <details data-tab="look" open class="companion-settings settings-section">
+        <summary>Your companion</summary>
         <div class="companion-preview-row">
           <img id="companion-preview" src="assets/fluffy-cloud.gif" alt="Animated companion preview">
           <div><button type="button" id="companion-image-pick">Choose image</button><button type="button" id="companion-image-default">Use Fluffy default</button></div>
@@ -260,7 +266,7 @@
         <label class="settings-check"><input type="checkbox" id="companion-label"> Show live status label</label>
       </details>
 
-      <section class="settings-section settings-local-data">
+      <section data-tab="help" class="settings-section settings-local-data">
         <div><strong>Local conversation data</strong><p>Review or permanently clear chat history on this PC.</p></div>
         <button type="button" id="settings-history-open">Manage history</button>
       </section>
@@ -301,13 +307,16 @@
   </dialog>
 
   <dialog id="agent-tools-dialog" class="app-dialog">
-    <div class="dialog-heading"><h2>Agent memory and tasks</h2><button id="agent-tools-close" type="button">Close</button></div>
+    <div class="dialog-heading"><h2>Memory and tasks</h2><button id="agent-tools-close" type="button">Close</button></div>
     <p>Saved memory and writing preferences are included in model requests. Edit or remove them here.</p>
+    <details class="tool-group" open><summary>How Scold behaves</summary>
     <label><input type="checkbox" id="cursor-overlay-enabled"> Show desktop action cursor overlay</label>
-    <label><input type="checkbox" id="ask-irreversible"> Ask before sending or deleting in Act and report mode (payments always ask)</label>
+    <label><input type="checkbox" id="ask-irreversible"> Ask before sending or deleting (payments always ask)</label>
     <label><input type="checkbox" id="pause-on-input"> Pause desktop control when I use the mouse or keyboard</label>
     <label><input type="checkbox" id="proactive-enabled"> Suggest actions from connected activity while Scold is open</label>
     <button id="suggestions-scan" type="button">Check connected activity</button><div id="suggestions-list"></div>
+    </details>
+    <details class="tool-group"><summary>What Scold remembers</summary>
     <form id="memory-form"><label>Memory type<select id="memory-kind"><option value="note">Note</option><option value="preference">Preference</option><option value="correction">Correction</option><option value="workflow">Workflow</option><option value="project">Project knowledge</option><option value="folder">Folder</option><option value="format">Output format</option><option value="application">Application</option><option value="fact">Approved fact</option></select></label>
       <label>Use for<select id="memory-scope"><option value="topic">Related requests</option><option value="global">All requests</option><option value="project">Project</option><option value="application">Application</option><option value="folder">Folder</option></select></label>
       <label>Project, application or folder name<input id="memory-label" maxlength="160" disabled></label>
@@ -315,6 +324,8 @@
     <div id="memory-list"></div>
     <form id="memory-retention-form"><label>Delete memories after this many days since editing (0 keeps them indefinitely)<input id="memory-retention" type="number" min="0" max="3650" step="1" required value="0"></label><button type="submit">Save retention</button></form>
     <form id="writing-form"><label>Writing preferences<textarea id="writing-text" maxlength="2000"></textarea></label><button type="submit">Save preferences</button></form>
+    </details>
+    <details class="tool-group"><summary>Skills and recorded workflows</summary>
     <form id="skill-form"><label>Skill name<input id="skill-name" maxlength="80" required></label><label>Workflow instructions<textarea id="skill-text" maxlength="4000" required></textarea></label><label>Recorded steps (optional JSON)<textarea id="skill-workflow" maxlength="18000"></textarea></label><label>Input types (optional JSON)<textarea id="skill-inputs" maxlength="8000" placeholder='{"field_1":{"type":"number","required":false}}'></textarea></label><button type="submit">Save skill</button></form>
     <div class="skill-portability"><button id="skills-export" type="button">Export skills</button><button id="skills-import-button" type="button">Import skills</button><input id="skills-import-file" type="file" accept="application/json,.json" hidden></div>
     <p>Record clicks, page addresses and text-field positions in managed Chrome. Field values are excluded and become parameters. Review the steps before saving.</p>
@@ -334,15 +345,18 @@
       <button id="windows-record-check" type="button">Set final indicator</button>
     </details>
     <div id="skill-list"></div>
+    </details>
+    <details class="tool-group"><summary>Recent tasks and measurements</summary>
     <h3>Recent task checkpoints</h3><div id="job-list"></div>
     <h3>Task benchmarks</h3><div id="task-metric-list"></div>
     <h3>Model measurements</h3><div id="metric-list"></div>
+    </details>
     <p id="agent-tools-status" role="status"></p>
     <h3>Connected services</h3>
     <p>Manage your connected accounts in Connectors.</p>
     <button id="connectors-open-tools" type="button">Open Connectors</button>
-    <h3>Meeting calendar monitor</h3>
-    <p>Check selected Google Calendar and Outlook calendars every minute while Scold is open. By default, all calendars available to the connected accounts are included. Choose specific calendars to limit monitoring. During a meeting's join window, open its validated Teams, Zoom or Meet link from this list. Scold does not yet join as an AI participant or handle meeting audio.</p>
+    <details class="tool-group"><summary>Meetings</summary>
+        <p>Check selected Google Calendar and Outlook calendars every minute while Scold is open. By default, all calendars available to the connected accounts are included. Choose specific calendars to limit monitoring. During a meeting's join window, open its validated Teams, Zoom or Meet link from this list. Scold does not yet join as an AI participant or handle meeting audio.</p>
     <button id="meeting-select-calendars" type="button">Choose calendars</button><div id="meeting-calendar-choices"></div>
     <button id="meeting-start" type="button">Start monitoring</button>
     <button id="meeting-stop" type="button">Stop monitoring</button>
@@ -367,6 +381,7 @@
       <button id="note-save" type="button">Save reviewed notes locally</button><button id="note-new" type="button">New notes</button>
       <p id="note-status" role="status"></p>
       <label>Search saved notes<input id="note-search" type="search" maxlength="200"></label><div id="note-list"></div>
+    </details>
     </details>
   </dialog>
   <dialog id="connectors-dialog" class="app-dialog connectors-dialog" aria-labelledby="connectors-title">
@@ -424,6 +439,7 @@
   <script src="desktop-workflow-ui.js"></script>
   <script src="app.js"></script>
   <script src="voice-ui.js"></script>
+  <script src="layout-ui.js"></script>
   <script src="onboarding.js"></script>
 </body>
 </html>

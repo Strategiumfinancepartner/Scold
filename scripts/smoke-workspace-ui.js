@@ -62,7 +62,7 @@ if (!process.versions.electron) {
         sidebarWidth: document.querySelector('#sidebar').getBoundingClientRect().width,
         sidebarOpacity: getComputedStyle(document.querySelector('#sidebar')).opacity,
         sidebarPosition: getComputedStyle(document.querySelector('#sidebar')).position,
-        heading: document.querySelector('#welcome-panel h1').textContent,
+        heading: document.querySelector('#talk-title').textContent,
         composer: !!document.querySelector('#agent-input'),
         companion: document.querySelector('.welcome-orb img').getAttribute('src')
       }))()`);
@@ -100,7 +100,7 @@ if (!process.versions.electron) {
         document.querySelector('#connectors-close').click();
         return { opened, closed: !dialog.open };
       })()`);
-      if (wide.sidebar !== 'true' || wide.sidebarWidth < 200 || wide.sidebarOpacity !== '1' || !wide.composer || wide.companion !== 'assets/fluffy-icon.png' ||
+      if (wide.sidebar !== 'true' || wide.sidebarWidth < 200 || wide.sidebarOpacity !== '1' || !wide.composer || wide.companion !== 'assets/fluffy-cloud.gif' ||
         compact.collapsed !== 'false' || compact.opened !== 'true' || compact.closed !== 'false' ||
         windowScope.pressed !== 'true' || !windowScope.visible || windowScope.method !== 'screen' || windowScope.invalid ||
         displayScope.pressed !== 'true' || displayScope.invalid || !closed || !connectors.opened || !connectors.closed)

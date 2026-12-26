@@ -127,15 +127,6 @@ async function modelKey(settings) {
   const { provider } = providerConfig(settings);
   return providerKeys.read(provider);
 }
-function compactBounds() {
-  const area = screen.getPrimaryDisplay().workArea;
-  const width = Math.min(530, area.width - 32), height = Math.min(700, area.height - 32);
-  return {
-    width, height,
-    x: Math.max(area.x + 16, area.x + area.width - width - 164),
-    y: Math.max(area.y + 16, area.y + area.height - height - 18)
-  };
-}
 // These windows hold the preload bridge, so they must never load outside content.
 app.on('web-contents-created', (_event, contents) => {
   contents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -143,11 +134,11 @@ app.on('web-contents-created', (_event, contents) => {
 });
 function createAgentWindow() {
   const titleBarOptions = process.platform === 'win32' || process.platform === 'linux'
-    ? { titleBarStyle: 'hidden', titleBarOverlay: { color: '#ffffff', symbolColor: '#5f5f67', height: 56 } }
+    ? { titleBarStyle: 'hidden', titleBarOverlay: { color: '#fbfaff', symbolColor: '#5f5f67', height: 56 } }
     : {};
   agentWindow = new BrowserWindow({
-    ...compactBounds(),
-    minWidth: 420, minHeight: 500,
+    ...viewBounds(savedView(), screen.getPrimaryDisplay().workArea),
+    minWidth: 340, minHeight: 440,
     ...titleBarOptions,
     backgroundColor: '#ffffff',
     hasShadow: true, roundedCorners: true, resizable: true, movable: true,
@@ -252,9 +243,33 @@ ipcMain.on('fluffy:agent:compact', (event, compact) => {
     agentWindow.setMinimumSize(320, height);
     agentWindow.setBounds({ width, height, x: Math.round(area.x + (area.width - width) / 2), y: area.y + area.height - height - 14 });
   } else {
-    agentWindow.setBounds(fullBounds); agentWindow.setMinimumSize(420, 500); fullBounds = null;
+    agentWindow.setBounds(fullBounds); agentWindow.setMinimumSize(340, 440); fullBounds = null;
   }
 });
+// Four window shapes. The person can still resize any of them freely.
+const agentViews = ['mini', 'standard', 'side', 'wide'];
+function viewBounds(view, area) {
+  const fit = (width, height) => ({ width: Math.min(width, area.width - 24), height: Math.min(height, area.height - 24) });
+  const corner = size => ({ ...size, x: Math.max(area.x + 12, area.x + area.width - size.width - 164), y: area.y + area.height - size.height - 12 });
+  if (view === 'mini') return corner(fit(360, 480));
+  if (view === 'side') { const size = fit(460, area.height); return { ...size, x: area.x + area.width - size.width - 12, y: area.y + 12 }; }
+  if (view === 'wide') {
+    const width = Math.min(1200, area.width - 48), size = fit(width, Math.round(width * 10 / 16));
+    return { ...size, x: Math.round(area.x + (area.width - size.width) / 2), y: Math.round(area.y + (area.height - size.height) / 2) };
+  }
+  return corner(fit(600, 760));
+}
+ipcMain.handle('fluffy:agent:view', (event, view) => {
+  if (!agentWindow || event.sender !== agentWindow.webContents) return 'standard';
+  if (agentViews.includes(view)) {
+    if (agentWindow.isMaximized()) agentWindow.unmaximize();
+    const next = viewBounds(view, screen.getDisplayMatching(agentWindow.getBounds()).workArea);
+    if (fullBounds) fullBounds = next; else agentWindow.setBounds(next);
+    try { writeSettings({ ...readSettings(), agentView: view }); } catch {}
+  }
+  return savedView();
+});
+function savedView() { const { agentView } = readSettings(); return agentViews.includes(agentView) ? agentView : 'standard'; }
 ipcMain.on('fluffy:agent:show', () => showAgent());
 ipcMain.on('fluffy:agent:hide-for-takeover', event => {
   if (event.sender === agentWindow?.webContents) {

@@ -21,6 +21,7 @@ function setAgentMood(mood, label) {
     if (status.querySelector('b').textContent !== name) status.querySelector('b').textContent = name;
     status.title = label || name;
     status.dataset.mood = mood;
+    if (document.body) document.body.dataset.mood = mood;
   }
   window.fluffy.setMascotState(mood, label);
 }
@@ -806,7 +807,7 @@ $('#settings-open').onclick = async () => {
     $('#fallback-provider').value = settings.fallbackProvider || '';
     $('#auto-switch').checked = settings.autoSwitch === true;
     $('#api-key').value = ''; $('#api-key').type = 'password'; $('#api-key-toggle').textContent = 'Show'; $('#api-key-toggle').setAttribute('aria-pressed', 'false'); $('#personality').value = settings.personality; $('#speak-replies').checked = speakReplies;
-    $('#settings-error').textContent = ''; populateProvider(); dialog.showModal();
+    $('#settings-error').textContent = ''; populateProvider(); showSettingsTab('ai'); dialog.showModal();
   } catch (error) { toast(error.message); }
 };
 $('#companion-image-pick').onclick = async () => {

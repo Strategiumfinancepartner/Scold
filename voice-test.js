@@ -12,7 +12,7 @@ let voiceTesting = false;
 async function testMicrophone() {
   if (voiceTesting) return;
   voiceTesting = true;
-  const list = document.querySelector('#voice-test-results'), button = document.querySelector('#voice-test'), engine = document.querySelector('#voice-engine').value;
+  const list = document.querySelector('#voice-test-results'), button = document.querySelector('#voice-test'), engine = await refreshSpeechEngine();
   const add = (state, text) => { const item = document.createElement('li'); item.dataset.state = state; item.textContent = text; list.append(item); return item; };
   if (typeof stopVoiceConversation === 'function') stopVoiceConversation();
   stopActiveDictation(); list.replaceChildren(); button.disabled = true;
@@ -29,12 +29,12 @@ async function testMicrophone() {
     for (const end = Date.now() + 8000; Date.now() < end && !phrase;) await new Promise(resolve => setTimeout(resolve, 100));
     capture.close(); live.remove(); void listMicrophones();
     add(peak > 0.00003 ? 'ok' : 'fix', peak > 0.00003 ? 'Microphone: ' + capture.label + (peak < 0.01 ? ' (quiet, so Scold will boost it)' : '')
-      : 'No sound at all from “' + capture.label + '”. Unmute it, or choose another microphone above.');
+      : 'No sound at all from “' + capture.label + '”. Unmute it, or choose another microphone in More voice options.');
     if (peak <= 0.00003) return;
-    if (!phrase) return void add('fix', 'Sound arrived, but no speech was found in it. Speak closer, or choose another microphone above.');
+    if (!phrase) return void add('fix', 'Sound arrived, but no speech was found in it. Speak closer, or choose another microphone in More voice options.');
     add('ok', 'Your speech was detected (' + (phrase.samples.length / ScoldVoiceSegments.RATE).toFixed(1) + ' s).');
     if (!['gemini', 'groq', 'whisper-local'].includes(engine))
-      return void add('optional', engine === 'windows' ? 'Windows recognition listens separately and often gets words wrong. Choose Gemini or Groq above for better results.' : 'OpenAI Live listens separately. Start voice to try it.');
+      return void add('optional', engine === 'windows' ? 'Windows recognition listens separately and often gets words wrong. Save a Groq or Gemini key and choose Automatic in More voice options for better results.' : 'OpenAI Live listens separately. Start voice to try it.');
     const started = Date.now(), waiting = add('optional', 'Sending it to ' + engine + '…');
     try {
       const result = await window.fluffy.transcribeVoice(encodeWav(phrase.samples, ScoldVoiceSegments.RATE), speechLanguage(), 'test-' + started, engine);

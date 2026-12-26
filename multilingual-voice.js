@@ -58,7 +58,7 @@ function stopSelectedVoice(id) {
   return Promise.resolve(true);
 }
 function startSelectedVoice(options) {
-  const engine = document.querySelector('#voice-engine')?.value;
+  const engine = speechEngine();
   if (['gemini', 'groq', 'whisper-local'].includes(engine)) return startGroqVoice({ ...options, engine });
   if (engine === 'openai-live' && !/Windows/i.test(navigator.userAgent)) return Promise.reject(new Error('Dictation needs Gemini, Groq or local Whisper here. Live voice is for conversation.'));
   return window.fluffy.startVoice(options);
@@ -113,7 +113,7 @@ async function startGroqVoice({ id, language, engine = 'groq' }) {
       const ignore = hearingItself(Date.now()), result = segments.feed(frame, ignore);
       // A working microphone always carries a little noise. Exact silence means muted or the wrong device.
       if (!sound && result.level > 0.00003) { sound = true; if (frames > 95) emit({ type: 'notice', message: 'speak or type at any time' }); }
-      if (!sound && ++frames === 95) emit({ type: 'notice', message: 'no sound from “' + capture.label + '”. Unmute it, or choose another under Microphone in task settings.' });
+      if (!sound && ++frames === 95) emit({ type: 'notice', message: 'no sound from “' + capture.label + '”. Unmute it, or choose another in More voice options.' });
       if (result.started) { window.fluffy.warmModel?.(); emit({ type: 'notice', message: 'hearing you…' }); }
       if (result.phrase) transcribe(result.phrase);
       else if (result.phrase === null) emit({ type: 'notice', message: 'speak or type at any time' });

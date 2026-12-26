@@ -653,6 +653,7 @@ function flushProviderKey() {
   if (existing?.key === key) return existing.promise;
   const promise = window.fluffy.saveProviderKey(provider, key).then(() => {
     if (settings && !settings.configuredProviders.includes(provider)) settings.configuredProviders.push(provider);
+    void refreshSpeechEngine();
     if (keyEditingProvider === provider && input.value.trim() === key) {
       $('#key-status').textContent = 'API key saved on this PC. Save settings to activate provider or model changes.';
     }
@@ -711,6 +712,8 @@ function populateProvider(changed = false) {
   describeSwitching();
   const id = $('#provider').value, preset = settings.providers[id];
   keyEditingProvider = id;
+  // These two need an address and a model name, so show the fields.
+  $('#advanced-models').open = ['local', 'compatible'].includes(id);
   $('#fast-model').value = settings.roleModels?.[id]?.fast || '';
   $('#deep-model').value = settings.roleModels?.[id]?.deep || '';
   $('#vision-model').value = settings.roleModels?.[id]?.vision || '';
@@ -781,6 +784,8 @@ $('#companion-image-default').onclick = () => {
   pendingCompanionImage = null; $('#companion-preview').src = 'assets/fluffy-cloud.gif';
   $('#settings-error').textContent = '';
 };
+// A required field inside a closed section would block saving without saying why.
+$('#advanced-models').addEventListener('invalid', () => { $('#advanced-models').open = true; }, true);
 $('#provider').onchange = () => {
   saveKeyInBackground();
   populateProvider(true);
@@ -858,7 +863,7 @@ $('#update-download').onclick = async () => {
   catch (error) { $('#update-status').textContent = error.message; }
 };
 $('#update-install').onclick = () => window.fluffy.installUpdate();
-window.fluffy.onVoiceShortcut(() => { $('#agent-input').focus(); toggleLocalDictation($('#mic'), $('#agent-input')); });
+window.fluffy.onVoiceShortcut(() => { $('#agent-input').focus(); void withSpeechChoice(() => toggleLocalDictation($('#mic'), $('#agent-input'))); });
 function stopEverything() {
   if (isSubmittingTask && !activeAgentRun && !activeScreenTask) submissionCancelled = true;
   stopAgentRun();

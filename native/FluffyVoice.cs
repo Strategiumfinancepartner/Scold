@@ -67,6 +67,25 @@ internal static class FluffyVoice
                 }
                 return 0;
             }
+            // Speech as a WAV file in base64, for the microphone of a meeting page.
+            if (args.Length > 0 && args[0] == "--wav")
+            {
+                string text = Console.In.ReadToEnd();
+                if (text.Length > 2000) text = text.Substring(0, 2000);
+                using (SpeechSynthesizer speaker = new SpeechSynthesizer())
+                using (System.IO.MemoryStream sound = new System.IO.MemoryStream())
+                {
+                    string wanted = args.Length > 1 ? args[1] : "";
+                    if (wanted.Length > 0)
+                        foreach (InstalledVoice voice in speaker.GetInstalledVoices())
+                            if (voice.Enabled && voice.VoiceInfo.Culture.TwoLetterISOLanguageName == wanted) { speaker.SelectVoice(voice.VoiceInfo.Name); break; }
+                    speaker.SetOutputToWaveStream(sound);
+                    speaker.Speak(text);
+                    speaker.SetOutputToNull();
+                    Console.WriteLine(Convert.ToBase64String(sound.ToArray()));
+                }
+                return 0;
+            }
             if (args.Length > 0 && args[0] == "--languages")
             {
                 foreach (RecognizerInfo item in SpeechRecognitionEngine.InstalledRecognizers())

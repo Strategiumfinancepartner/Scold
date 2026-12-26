@@ -21,7 +21,7 @@ if (process.env.SCOLD_APP_USER_DATA) {
   app.setPath('userData', path.resolve(process.env.SCOLD_APP_USER_DATA));
 }
 const { presets, providerConfig } = require('./model-client');
-const { stopWindowsVoice, stopSpeech, listSpeechLanguages } = require('./voice');
+const { stopWindowsVoice, renderSpeech, stopSpeech, listSpeechLanguages } = require('./voice');
 const { spawn } = require('node:child_process');
 const { createInputGuard } = require('./input-guard');
 const { connectRealtime } = require('./realtime-connect');
@@ -41,6 +41,7 @@ const { renameSyncWithRetry } = require('./rename-retry');
 const { resetLocalData } = require('./reset-local-data');
 const { registerAgentState } = require('./agent-state');
 const { registerMeetingNotes } = require('./meeting-notes');
+const { registerMeetingAssistant } = require('./meeting-service');
 const { registerConnectors } = require('./connectors');
 const { createCursorOverlay } = require('./cursor-overlay');
 const { McpTaskManager } = require('./mcp-task-manager');
@@ -126,6 +127,10 @@ function writeSettings(settings) {
   renameSyncWithRetry(temporary, dataPath('settings.json'));
 }
 registerMeetingNotes(ipcMain, { readSettings, modelKey });
+const meetingAssistant = registerMeetingAssistant(ipcMain, { keys: providerKeys, readSettings, modelKey, agentState, joinTarget: getConnectorNames.joinTarget,
+  findBrowser: () => resolveBrowserExecutable('chrome').then(() => 'chrome', () => resolveBrowserExecutable('edge').then(() => 'edge')),
+  userDataPath: () => app.getPath('userData'), windowsVoice: renderSpeech,
+  send: (channel, value) => { if (agentWindow && !agentWindow.isDestroyed()) agentWindow.webContents.send(channel, value); } });
 async function modelKey(settings) {
   const { provider } = providerConfig(settings);
   // With automatic switching, a key saved for another provider is enough.
@@ -291,6 +296,9 @@ ipcMain.handle('fluffy:settings:get', () => {
   const settings = readSettings();
   return { ...settings, providers: presets, configuredProviders: Object.keys(presets).filter(id => id !== 'local' && fs.existsSync(secretPath(id))) };
 });
+ipcMain.handle('fluffy:app:version', () => app.getVersion() + (process.windowsStore ? ' (Microsoft Store)' : ''));
+// The Store replaces its own copies, and does not allow an app there to update itself.
+const storeCopy = process.windowsStore === true;
 autoUpdater.autoDownload = false;
 autoUpdater.autoInstallOnAppQuit = false;
 autoUpdater.on('checking-for-update', () => agentWindow?.webContents.send('fluffy:updates:status', { text: 'Checking for updates…' }));
@@ -300,16 +308,17 @@ autoUpdater.on('download-progress', progress => agentWindow?.webContents.send('f
 autoUpdater.on('update-downloaded', info => agentWindow?.webContents.send('fluffy:updates:status', { text: 'Update ' + info.version + ' is ready to install.', downloaded: true }));
 autoUpdater.on('error', error => agentWindow?.webContents.send('fluffy:updates:status', { text: 'Update check failed: ' + String(error.message || 'network error').slice(0, 180) }));
 ipcMain.handle('fluffy:updates:check', async () => {
+  if (storeCopy) return { text: 'The Microsoft Store keeps this copy of Scold up to date.' };
   if (!app.isPackaged) return { text: 'Update checks are available in the installed app.' };
   await autoUpdater.checkForUpdates();
   return { text: 'Update check started.' };
 });
 ipcMain.handle('fluffy:updates:download', async () => {
-  if (!app.isPackaged) throw new Error('Install the packaged app to download updates.');
+  if (storeCopy || !app.isPackaged) throw new Error(storeCopy ? 'Get updates from the Microsoft Store.' : 'Install the packaged app to download updates.');
   await autoUpdater.downloadUpdate(); return { started: true };
 });
 ipcMain.handle('fluffy:updates:install', () => {
-  if (!app.isPackaged) throw new Error('Install the packaged app to apply updates.');
+  if (storeCopy || !app.isPackaged) throw new Error(storeCopy ? 'Get updates from the Microsoft Store.' : 'Install the packaged app to apply updates.');
   autoUpdater.quitAndInstall(false, true); return { started: true };
 });
 async function testSavedProvider() {
@@ -585,7 +594,7 @@ else {
     catch (error) { startupNotices.push('MCP tools are unavailable: ' + String(error.message || error).slice(0, 160)); }
     if (agentState.damagedCopy) startupNotices.push('Saved memory and skills could not be read, so Scold started with empty ones. The damaged file was kept as ' + path.basename(agentState.damagedCopy) + '.');
     if (process.platform === 'win32') void warmAppCatalog().catch(() => {});
-    if (app.isPackaged) setTimeout(() => autoUpdater.checkForUpdates().catch(error =>
+    if (app.isPackaged && !storeCopy) setTimeout(() => autoUpdater.checkForUpdates().catch(error =>
       agentWindow?.webContents.send('fluffy:updates:status', { text: 'Update check failed: ' + String(error.message || 'network error').slice(0, 180) })), 8000);
     const shortcuts = { 'Control+Shift+Space': ['open Scold', () => showAgent()], 'Control+Shift+D': ['start or stop voice', () => showAgent(true)],
       'Control+Shift+Backspace': ['stop a task', () => agentWindow?.webContents.send('fluffy:agent:stop')] };
@@ -614,7 +623,7 @@ else {
       Promise.race([closing.catch(() => {}), new Promise(resolve => setTimeout(resolve, 2000))]).then(() => setTimeout(() => app.quit(), 0));
       return;
     }
-    stopWindowsVoice(); stopSpeech(); inputGuard.stop(); scoldGuard.stop(); guardAlert.close(); globalShortcut.unregisterAll(); tray?.destroy(); chatStore?.close(); mcpBridge?.close().catch(() => {});
+    meetingAssistant.stop(); stopWindowsVoice(); stopSpeech(); inputGuard.stop(); scoldGuard.stop(); guardAlert.close(); globalShortcut.unregisterAll(); tray?.destroy(); chatStore?.close(); mcpBridge?.close().catch(() => {});
   });
   app.on('window-all-closed', () => {});
 }

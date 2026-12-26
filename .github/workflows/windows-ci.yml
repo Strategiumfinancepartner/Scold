@@ -31,3 +31,33 @@ jobs:
       - name: Check Scold Guard warnings in a real browser
         run: node scripts/check-scold-guard.js
         timeout-minutes: 5
+      - name: Join a pretend meeting with a real browser and the Windows voice
+        run: node scripts/check-meeting.js
+        timeout-minutes: 5
+
+  store-package:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Build the Microsoft Store package with a test identity
+        run: npm run dist:store
+      - name: Install, start and remove the Store package
+        shell: pwsh
+        run: ./scripts/check-store-package.ps1
+        timeout-minutes: 5
+      - name: Keep the package
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scold-store-test-package
+          path: dist/store/Scold-Store.appx
+          retention-days: 7

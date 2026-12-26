@@ -215,3 +215,38 @@ body.app-body { background: linear-gradient(180deg, #fbfaff 0%, #f1ecff 100%); }
 .activity-item, .activity-item * { font-size: 12px; }
 .history-item { width: 100%; text-align: left; }
 @media (prefers-reduced-motion: reduce) { .welcome-orb, .welcome-orb * { animation: none !important; transition: none !important; } }
+#attend-dialog { width: min(480px, calc(100vw - 28px)); padding: 20px; max-height: 88vh; overflow: auto; }
+#attend-dialog [hidden] { display: none; }
+#attend-form { display: grid; gap: 12px; }
+#attend-form p, #attend-form label { margin: 0; font-size: 13px; }
+#attend-form label { display: grid; gap: 5px; }
+#attend-form details { display: grid; gap: 8px; font-size: 13px; }
+#attend-form details > * + * { margin-top: 8px; }
+#attend-form summary { cursor: pointer; font-weight: 600; }
+#attend-dialog #attend-form .attend-check { display: flex; flex-direction: row; font-weight: 400; align-items: flex-start; gap: 9px; color: var(--muted); }
+#attend-dialog #attend-form .attend-check input { flex: none; width: auto; margin: 3px 0 0; }
+#attend-link-row[hidden] { display: none !important; }
+.attend-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+#attend-state { font-weight: 600; }
+#attend-lines { max-height: 300px; overflow: auto; margin: 12px 0; padding: 0; list-style: none; font-size: 13px; }
+#attend-lines li { padding: 7px 10px; border-radius: 10px; overflow-wrap: anywhere; }
+#attend-lines .said-by-scold { background: var(--accent-soft); }
+#attend-lines .said-by-note { color: var(--muted); }
+#attend-waiting h3 { margin: 12px 0 4px; font-size: 13px; }
+#attend-waiting ul { margin: 0; padding-left: 18px; font-size: 13px; }
+#attend-dialog #attend-say-form { display: flex; flex-direction: row; gap: 8px; }
+#attend-dialog #attend-say-form button { flex: none; width: auto; }
+#attend-dialog #attend-leave { border-radius: 99px; padding: 8px 16px; font-size: 13px; font-weight: 600; }
+#attend-say-form input { flex: 1; min-width: 0; }
+#attend-note { margin: 10px 0 0; color: var(--muted); font-size: 13px; }
+.rail-button.in-meeting { background: var(--accent-soft); color: var(--accent-strong); }
+#report-dialog { width: min(440px, calc(100vw - 28px)); padding: 20px; max-height: 88vh; overflow: auto; }
+#report-form { display: grid; gap: 12px; }
+#report-form p, #report-form label { margin: 0; font-size: 13px; }
+#report-form label { display: grid; gap: 5px; }
+#report-form p { color: var(--muted); }
+#report-dialog #report-form .report-check { display: flex; flex-direction: row; font-weight: 400; align-items: center; gap: 9px; }
+#report-dialog #report-form .report-check input { flex: none; width: auto; margin: 0; }
+#report-answer { max-height: 110px; overflow: auto; margin: 0; padding: 8px 12px; border-left: 3px solid var(--line); font-size: 13px; overflow-wrap: anywhere; }
+#report-floating { position: fixed; z-index: 5; padding: 3px 10px; border: 1px solid var(--line); border-radius: 99px; background: #fff; color: var(--muted); font-size: 11px; cursor: pointer; }
+#report-floating[hidden] { display: none; }

@@ -12,6 +12,7 @@
     "smoke:mcp": "npm run prestart && node scripts/smoke-mcp.js",
     "predist:win": "node build-native.js",
     "dist:win": "electron-builder --win nsis --publish never",
+    "dist:store": "node build-native.js && node scripts/build-store.js",
     "postdist:win": "node scripts/verify-win-package.js",
     "verify:dist:win": "node scripts/verify-win-package.js",
     "pretest": "install-electron",
@@ -32,7 +33,8 @@
     "compare:windows": "node scripts/compare-windows-benchmarks.js",
     "dist:linux": "electron-builder --linux AppImage --publish never",
     "dist:mac": "electron-builder --mac dmg --publish never",
-    "benchmark:models": "node scripts/benchmark-models.js"
+    "benchmark:models": "node scripts/benchmark-models.js",
+    "benchmark:scenarios": "node scripts/benchmark-scenarios.js"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.6.0",
@@ -129,6 +131,16 @@
       "extendInfo": {
         "NSMicrophoneUsageDescription": "Scold listens only while you use voice."
       }
+    }
+  },
+  "overrides": {
+    "unzipper": "0.12.5",
+    "image-size": "2.4.0",
+    "exceljs": {
+      "uuid": "11.1.1"
+    },
+    "electron-updater": {
+      "semver": "7.8.6"
     }
   }
 }

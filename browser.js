@@ -293,6 +293,8 @@ class BrowserController {
     this.port = null;
     this.browserName = 'chrome';
     this.background = options.background === true;
+    this.profileName = options.profileName || 'browser-profile';
+    this.extraArgs = options.extraArgs || [];
     this.executable = options.executable || null;
     this.selectMediaResult = options.selectMediaResult;
     this.lastProbe = 0;
@@ -375,7 +377,7 @@ class BrowserController {
         return;
       } catch { this.connection.close(); this.connection = null; this.sessionId = null; }
     }
-    const profile = path.join(this.userDataPath, 'browser-profile-' + (this.background ? 'background-' : '') + this.browserName);
+    const profile = path.join(this.userDataPath, this.profileName + '-' + (this.background ? 'background-' : '') + this.browserName);
     await fs.mkdir(profile, { recursive: true });
     if (await this.connectExistingProfile(profile)) return;
 
@@ -388,6 +390,7 @@ class BrowserController {
       '--user-data-dir=' + profile,
       '--no-first-run',
       '--no-default-browser-check',
+      ...this.extraArgs,
       ...(this.background ? ['--headless=new', '--disable-background-timer-throttling'] : ['--new-window']),
       'about:blank'
     ], { detached: true, windowsHide: this.background, stdio: 'ignore' });

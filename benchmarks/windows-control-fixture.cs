@@ -1,0 +1,51 @@
+using System;
+using System.IO;
+using System.Text;
+using System.Drawing;
+using System.Windows.Forms;
+using System.Web.Script.Serialization;
+
+// Draws its own text, like many modern apps, so it only receives single key presses.
+sealed class KeyBox : Control
+{
+    public readonly StringBuilder Received = new StringBuilder();
+    public KeyBox() { SetStyle(ControlStyles.Selectable | ControlStyles.UserPaint, true); TabStop = true; BackColor = Color.LightYellow; }
+    protected override void OnMouseDown(MouseEventArgs e) { Focus(); base.OnMouseDown(e); }
+    protected override void OnKeyPress(KeyPressEventArgs e) { Received.Append(e.KeyChar); base.OnKeyPress(e); }
+}
+
+// A disposable window for scripts/check-windows-control.js. It holds no real data.
+sealed class ControlFixture : Form
+{
+    readonly TextBox note = new TextBox(), secret = new TextBox();
+    readonly KeyBox keys = new KeyBox();
+    readonly Button save = new Button();
+    int clicks;
+    public ControlFixture(string file, string title, int left)
+    {
+        Text = title; StartPosition = FormStartPosition.Manual; AutoScaleMode = AutoScaleMode.None;
+        FormBorderStyle = FormBorderStyle.FixedSingle; Bounds = new Rectangle(left, 40, 440, 400); BackColor = Color.White;
+        note.AccessibleName = "Note"; note.Multiline = true; note.SetBounds(10, 10, 400, 110);
+        keys.AccessibleName = "Key box"; keys.SetBounds(10, 130, 400, 80);
+        secret.AccessibleName = "Account password"; secret.UseSystemPasswordChar = true; secret.SetBounds(10, 220, 400, 25);
+        save.Text = "Save note"; save.AccessibleName = "Save note"; save.SetBounds(10, 260, 140, 40); save.BackColor = Color.SteelBlue;
+        save.Click += delegate { clicks++; };
+        Controls.AddRange(new Control[] { note, keys, secret, save });
+        Timer timer = new Timer { Interval = 50 };
+        timer.Tick += delegate
+        {
+            string state = new JavaScriptSerializer().Serialize(new {
+                handle = Handle.ToInt64().ToString(), note = note.Text, keys = keys.Received.ToString(), secret = secret.Text.Length, clicks = clicks,
+                noteAt = Center(note), keysAt = Center(keys), secretAt = Center(secret), saveAt = Center(save)
+            });
+            try { File.WriteAllText(file + ".tmp", state); File.Copy(file + ".tmp", file, true); } catch (IOException) { }
+        };
+        Shown += delegate { Activate(); timer.Start(); };
+    }
+    static int[] Center(Control control)
+    {
+        Point point = control.PointToScreen(new Point(control.Width / 2, control.Height / 2));
+        return new int[] { point.X, point.Y };
+    }
+    [STAThread] static void Main(string[] args) { Application.Run(new ControlFixture(args[0], args[1], Int32.Parse(args[2]))); }
+}

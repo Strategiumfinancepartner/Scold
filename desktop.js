@@ -16,22 +16,33 @@ const { frameSignature, frameDifference, meaningfulFrameChange, maskFrameSignatu
 const { captureWindowPreview, preparePreview, PREVIEW_MAX_WIDTH, PREVIEW_MAX_HEIGHT } = require('./window-preview');
 const { requestDesktopDecision } = require('./desktop-decision');
 const { localTime } = require('./planner-instructions');
+const { isPasswordManager, inspectWindow, maskPixels } = require('./window-inspection');
+const { terminalReviews } = require('./terminal-safety');
 const { recordStatusClick, verifyStatusClick } = require('./desktop-status-verification');
 
-function isPasswordManager(name) {
-  const title = String(name || '');
-  return /^(?:1Password|Bitwarden|KeePass(?:XC)?|LastPass|Dashlane|Proton Pass|NordPass|Keeper Password)\b/i.test(title) &&
-    !/(?:Chrome|Edge|Firefox|Brave|Opera)\s*$/i.test(title) || /[-–] KeePass(?:XC)?$/i.test(title);
-}
 // Enter can send a message without naming a button, so review it by goal.
-function withKeyReviews(actions, reviews, act, goal) {
+function withKeyReviews(actions, reviews, act, goal, elements = []) {
   if (!act) return reviews;
   const extra = actions.flatMap((action, index) => {
-    if (action.type !== 'key' || reviews.some(item => item.index === index)) return [];
+    if (reviews.some(item => item.index === index)) return [];
+    if (['click', 'uia_click'].includes(action.type)) {
+      // The Close button in a window's title bar does the same as Alt+F4.
+      const target = findTargetForAction(action, elements);
+      return target?.role === 'Button' && target.automationId === 'Close' && !ActionRisk.asksToClose(goal)
+        ? [{ index, kind: 'confirm', risk: 'close', target, targetName: target.name, actionType: action.type, action }] : [];
+    }
+    if (action.type !== 'key') return [];
     const risk = ActionRisk.classifyKey({ key: action.key, goal, multiline: true });
     return risk ? [{ index, kind: 'confirm', keyOnly: true, risk, target: null, targetName: action.key + ' key', actionType: 'key', action }] : [];
   });
   return [...reviews, ...extra].sort((a, b) => a.index - b.index);
+}
+const ADMIN = 'runs as administrator. Windows blocks Scold there, and pressing Esc twice would not reach it. Open the app normally, or do this step yourself.';
+const PRIVATE = 'Scold does not look at or work in password managers. Use it yourself, then continue.';
+const UNCHECKED = 'Windows could not confirm that this preview is safe to share, so nothing was captured. Try again.';
+// Text is entered one letter at a time in most apps, so long text needs longer.
+function helperTimeout(actions) {
+  return 45000 + (actions || []).reduce((total, action) => total + (action.type === 'type' || action.type === 'uia_type' ? String(action.text || '').length * 40 : 0), 0);
 }
 const TAKEOVER = 'You took control: Scold stopped because the mouse or keyboard was used.';
 function desktopExecutable() {
@@ -46,7 +57,7 @@ function runDesktopHelper(job, signal, onActionComplete) {
     let errorText = '', stdoutPending = '', outputLines = [], timedOut = false;
     const cancel = () => { if (!child.stdin.destroyed) child.stdin.write('cancel\n'); };
     signal?.addEventListener('abort', cancel, { once: true });
-    const timer = setTimeout(() => { timedOut = true; child.kill(); }, 45000);
+    const timer = setTimeout(() => { timedOut = true; child.kill(); }, helperTimeout(job.actions));
     child.stdout.setEncoding('utf8');
     child.stderr.setEncoding('utf8');
     child.stdout.on('data', chunk => {
@@ -153,7 +164,7 @@ function hasActionableLabels(elements) {
 }
 
 module.exports = function registerDesktop({ readSettings, modelKey, getWindows = () => ({}), showCursor = async () => {}, hideCursor = () => {},
-  inputGuard = null, getPreferences = () => ({}) }) {
+  inputGuard = null, getPreferences = () => ({}), platform = process.platform }) {
   const captures = new Map();
   const actionCaptures = new Map();
   const analyses = new Map();
@@ -171,6 +182,31 @@ module.exports = function registerDesktop({ readSettings, modelKey, getWindows =
   ipcMain.on('fluffy:desktop:cancel-wait', (event, id) => {
     waits.get(event.sender.id + ':' + String(id || ''))?.abort();
   });
+  function physicalBounds(display) {
+    const b = display.bounds, scale = Number(display.scaleFactor) || 1;
+    // Windows places displays with different scaling in its own pixel layout.
+    if (platform === 'win32' && typeof screen.dipToScreenRect === 'function') return screen.dipToScreenRect(null, b);
+    return { x: Math.round(b.x * scale), y: Math.round(b.y * scale), width: Math.round(b.width * scale), height: Math.round(b.height * scale) };
+  }
+  // Only Windows can answer. Elsewhere Scold cannot control apps, so titles are enough.
+  async function inspect(handle, display) {
+    if (platform === 'win32') return inspectWindow({ executable: desktopExecutable(), handle, display, spawn });
+    const open = display ? await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 1, height: 1 } }) : [];
+    return { private: open.some(item => isPasswordManager(item.name)), admin: false, terminal: false, areas: [] };
+  }
+  function requireSafe(found, name) {
+    if (!found) throw new Error(UNCHECKED);
+    if (found.private) throw new Error(PRIVATE);
+    if (found.admin) throw new Error(name + ' ' + ADMIN);
+  }
+  function hidePrivateAreas(image, checks, bounds) {
+    const areas = checks.flatMap(item => item.areas);
+    if (!areas.length) return image;
+    const size = image.getSize();
+    const masked = nativeImage.createFromBitmap(maskPixels(Buffer.from(image.toBitmap()), size, areas, bounds), size);
+    if (!hasWindowDetail(masked)) throw new Error(PRIVATE);
+    return masked;
+  }
   async function windows(thumbnailSize) {
     // Password manager windows are never listed, previewed or sent to a model.
     return (await desktopCapturer.getSources({ types: ['window'], thumbnailSize })).filter(item => !isPasswordManager(item.name));
@@ -186,9 +222,8 @@ module.exports = function registerDesktop({ readSettings, modelKey, getWindows =
     if (capture.scope === 'screen') {
       const display = screen.getAllDisplays().find(item => String(item.id) === capture.displayId);
       if (!display) return [];
-      const b = display.bounds, scale = Number(display.scaleFactor) || 1;
-      return scaleElements(await elementsWithHelper(['--elements-screen', Math.round(b.x * scale), Math.round(b.y * scale),
-        Math.round(b.width * scale), Math.round(b.height * scale), 10000, 10000], 2500), capture.width, capture.height);
+      const b = physicalBounds(display);
+      return scaleElements(await elementsWithHelper(['--elements-screen', b.x, b.y, b.width, b.height, 10000, 10000], 2500), capture.width, capture.height);
     }
     const handle = String(capture.sourceId || '').match(/^window:(\d+):/);
     if (!handle) return [];
@@ -393,15 +428,18 @@ module.exports = function registerDesktop({ readSettings, modelKey, getWindows =
       // model vision time on large or high-DPI displays.
       const display = screen.getAllDisplays().find(item => String(item.id) === String(displayId || ''));
       if (!display) throw new Error('That display is no longer available.');
-      const b = display.bounds, scale = Number(display.scaleFactor) || 1;
-      const labels = elementsWithHelper(['--elements-screen', Math.round(b.x * scale), Math.round(b.y * scale),
-        Math.round(b.width * scale), Math.round(b.height * scale), 10000, 10000]);
+      const b = physicalBounds(display);
+      const labels = elementsWithHelper(['--elements-screen', b.x, b.y, b.width, b.height, 10000, 10000]);
+      const before = inspect('0', b);
       const sources = await screens({ width: PREVIEW_MAX_WIDTH, height: PREVIEW_MAX_HEIGHT });
       const source = sources.find(item => String(displayForSource(item)?.id || '') === String(displayId || ''));
       if (!source) throw new Error('That display is not available. Refresh the display list and choose it again.');
       const thumbnail = source.thumbnail;
       if (!hasWindowDetail(thumbnail)) throw new Error('Windows could not provide a usable preview of that display.');
-      const { width, height, dataUrl: image } = preparePreview(thumbnail);
+      // Check on both sides of the capture, in case a window moved meanwhile.
+      const checks = await Promise.all([before, inspect('0', b)]);
+      for (const found of checks) requireSafe(found, 'The app in front');
+      const { width, height, dataUrl: image } = preparePreview(hidePrivateAreas(thumbnail, checks, b));
       const captureId = randomUUID();
       const elements = scaleElements(await labels, width, height);
       const record = {
@@ -423,6 +461,7 @@ module.exports = function registerDesktop({ readSettings, modelKey, getWindows =
     hideCursor();
     const started = performance.now();
     const handle = String(sourceId).match(/^window:(\d+):/);
+    if (handle) requireSafe(await inspect(handle[1]), 'This app');
     const labels = handle ? (async () => {
       const args = ['--elements-window', handle[1], 10000, 10000];
       const first = await elementsWithHelper(args, 4000);
@@ -616,7 +655,15 @@ module.exports = function registerDesktop({ readSettings, modelKey, getWindows =
     if (taskId) statusEvidence.delete(evidenceKey);
     const statusRecord = taskId ? recordStatusClick(payload.goal, actions, findTargetForAction, capture.elements) : null;
     const act = !!taskId && payload?.taskMode === 'act', goal = String(payload?.goal || '');
-    const reviews = withKeyReviews(actions, inspectDesktopActions(actions, capture.elements), act, goal);
+    const windowHandle = String(capture.sourceId || '').match(/^window:(\d+):/);
+    const lookup = () => inspect(capture.scope === 'screen' ? '0' : windowHandle?.[1] || '0');
+    const found = capture.scope === 'screen' ? await withoutScoldWindows(lookup) : await lookup();
+    requireSafe(found, capture.scope === 'screen' ? 'The app in front' : 'This app');
+    const allowTerminal = found.terminal;
+    // Commands are always reviewed as commands, whatever the task mode is.
+    const commands = allowTerminal ? terminalReviews(actions) : [];
+    const checked = inspectDesktopActions(actions, capture.elements).filter(item => item.kind === 'blocked' || !commands.some(command => command.index === item.index));
+    const reviews = withKeyReviews(actions, [...checked, ...commands], act, goal, capture.elements).sort((a, b) => a.index - b.index);
     let tookOver = false;
     try { await showCursor(payload, actions); } catch {}
     const executeSegment = (segment, offset) => {
@@ -625,11 +672,10 @@ module.exports = function registerDesktop({ readSettings, modelKey, getWindows =
         const display = screen.getAllDisplays().find(item => String(item.id) === String(payload?.displayId || '') &&
           String(item.id) === capture.displayId);
         if (!display) throw new Error('The selected display is no longer connected. Refresh targets before continuing.');
-        const bounds = display.bounds, scale = Number(display.scaleFactor) || 1;
+        const bounds = physicalBounds(display);
         return withoutScoldWindows(() => runDesktopHelper({
-          fullDesktop: true, width, height, backgroundControl: false,
-          screenLeft: Math.round(bounds.x * scale), screenTop: Math.round(bounds.y * scale),
-          screenWidth: Math.round(bounds.width * scale), screenHeight: Math.round(bounds.height * scale),
+          fullDesktop: true, width, height, backgroundControl: false, allowTerminal,
+          screenLeft: bounds.x, screenTop: bounds.y, screenWidth: bounds.width, screenHeight: bounds.height,
           reportActionProgress: payload?.reportActionProgress === true, actions: segment
         }, controller.signal, reportSegmentProgress));
       }
@@ -638,7 +684,7 @@ module.exports = function registerDesktop({ readSettings, modelKey, getWindows =
       return windows({ width: 1, height: 1 }).then(available => {
         const source = available.find(item => item.id === sourceId && item.name === capture.name);
         if (!source) throw new Error('The selected window closed or changed. Choose it again before continuing.');
-        return runDesktopHelper({ windowHandle: handle[1], width, height,
+        return runDesktopHelper({ windowHandle: handle[1], width, height, allowTerminal,
           backgroundControl: payload?.backgroundControl === true, strictBackground: payload?.strictBackground === true,
           reportActionProgress: payload?.reportActionProgress === true, actions: segment }, controller.signal, reportSegmentProgress);
       });
@@ -657,13 +703,14 @@ module.exports = function registerDesktop({ readSettings, modelKey, getWindows =
       confirm: async review => {
         if (controller.signal.aborted) return false;
         const risk = review.risk || ActionRisk.classifyControl({ label: review.targetName, goal });
-        const passive = ['uia_type', 'type', 'uia_select_text', 'uia_scroll', 'scroll'].includes(review.actionType);
+        const passive = risk !== 'command' && ['uia_type', 'type', 'uia_select_text', 'uia_scroll', 'scroll'].includes(review.actionType);
         if (act && (passive || !ActionRisk.mustAsk(risk, getPreferences()))) return true;
         const owner = (getWindows() || {}).agentWindow;
         const result = await dialog.showMessageBox(owner, {
-          type: 'warning', title: 'Confirm this desktop action',
+          type: 'warning', title: risk === 'command' ? 'Run this command?' : 'Confirm this desktop action',
           message: risk ? 'This may ' + ActionRisk.describeRisk(risk) + '. Allow it once?' : 'Allow this exact action once?',
-          detail: 'App: ' + capture.name + '\nControl: ' + review.targetName + '\nAction: ' +
+          detail: review.command ? 'App: ' + capture.name + '\nCommand: ' + review.command.slice(0, 1500) + '\nThis approval applies to this one command only.' :
+            'App: ' + capture.name + '\nControl: ' + review.targetName + '\nAction: ' +
             (review.actionType === 'uia_type' || review.actionType === 'type' ? 'enter text in this control' :
               review.actionType === 'uia_select_text' ? 'select text in this control' :
               review.actionType === 'key' ? 'press ' + review.action.key :

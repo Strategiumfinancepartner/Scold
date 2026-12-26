@@ -136,8 +136,10 @@ If the Windows recognizer stops unexpectedly, continuous voice tries to reconnec
 
 ## Staying in control
 
-- **Asks first.** Act and report runs on its own but stops before sending, deleting or paying. Payments always ask. Scold never types passwords, card numbers or codes.
+- **Asks first.** Act and report runs on its own but stops before sending, deleting, paying, or closing a window you did not ask to close. Payments always ask. Scold never types passwords, card numbers or codes.
 - **Esc twice stops everything.** On Windows this works in any app while a task runs. Using the mouse or keyboard while Scold controls the foreground pauses it.
+- **Password managers stay private.** On Windows their windows are never listed, captured or clicked, and are painted black in a full-screen preview.
+- **Terminal commands always ask.** Scold shows the command before running it in PowerShell, Command Prompt or another terminal, and refuses damaging ones.
 - **Simple requests skip the model.** "Open Calculator", "go to example.com", "scroll down" and "what time is it" run at once.
 - **Instant window commands.** With an app window selected, “click Save” or “type Ali into Name” runs without a model when exactly one visible control has that name. Follow-up commands within two minutes reuse the same window. Sending, deleting and paying still ask first.
 - **Hands-free start.** Turn on **Only respond after “Hey Scold”** in task settings while voice conversation is running. Follow-ups within 20 seconds need no wake phrase, and “stop” always works. The microphone stays on, so with Gemini or Groq selected your speech is still sent there for transcription.

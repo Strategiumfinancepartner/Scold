@@ -27,6 +27,11 @@ const goals = {
 };
 const generic = /^(?:ok|okay|yes|confirm|proceed|accept|agree|agree and continue|i agree|si|sí|oui|ja|ہاں|ठीक है)$/i;
 
+// The person asked for something to be closed, and did not say to keep it open.
+function asksToClose(goal) {
+  const text = String(goal || '');
+  return /\b(?:close|quit|exit)\b/i.test(text) && !/\b(?:don['’]?t|do not|never|without)\s+(?:close|closing|quit|quitting|exit|exiting)\b/i.test(text);
+}
 function goalRisk(goal) {
   const text = String(goal || '');
   return order.find(kind => goals[kind].test(text) || inLabel[kind].test(text)) || null;
@@ -52,6 +57,7 @@ function classifyControl({ label = '', goal = '', submit = false, href = '' } = 
 function classifyKey({ key = '', goal = '', submitLabel = '', label = '', inForm = false, multiline = false } = {}) {
   const name = String(key).toUpperCase().replace(/\s+/g, '').replace('CONTROL', 'CTRL');
   if (/(?:^|\+)DEL(?:ETE)?$/.test(name)) return goalRisk(goal) === 'delete' ? 'delete' : null;
+  if (/^(?:ALT\+(?:SHIFT\+)?F4|CTRL\+(?:SHIFT\+)?(?:F4|W))$/.test(name)) return asksToClose(goal) ? null : 'close';
   if (!/(?:^|\+)(?:ENTER|RETURN)$/.test(name)) return null;
   const direct = labelRisk(submitLabel) || labelRisk(label);
   if (direct) return direct;
@@ -61,9 +67,10 @@ function classifyKey({ key = '', goal = '', submitLabel = '', label = '', inForm
 }
 // Drafts, notes and files can be reviewed later. Slack and Teams deliver at once.
 function connectorRisk(name) { return ['slack', 'teams'].includes(String(name || '').toLowerCase()) ? 'send' : null; }
-// Payments always ask. The person can turn the other questions off.
-function mustAsk(kind, preferences = {}) { return !!kind && (kind === 'pay' || preferences?.askIrreversible !== false); }
-const phrases = { pay: 'spend money or place an order', delete: 'delete or remove something', send: 'send, submit or publish something' };
+// Payments and terminal commands always ask. The person can turn the other questions off.
+function mustAsk(kind, preferences = {}) { return !!kind && (['pay', 'command'].includes(kind) || preferences?.askIrreversible !== false); }
+const phrases = { pay: 'spend money or place an order', delete: 'delete or remove something', send: 'send, submit or publish something',
+  close: 'close a window or tab and lose unsaved work', command: 'change this computer by running a command' };
 function describeRisk(kind) { return phrases[kind] || 'do something that may not be undoable'; }
-return { goalRisk, labelRisk, classifyControl, classifyKey, connectorRisk, mustAsk, describeRisk };
+return { asksToClose, goalRisk, labelRisk, classifyControl, classifyKey, connectorRisk, mustAsk, describeRisk };
 });

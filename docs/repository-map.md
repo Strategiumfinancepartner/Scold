@@ -65,7 +65,7 @@ Where to find things. The app has no bundler: files in the root folder are loade
 | Files | Role |
 | --- | --- |
 | `browser.js`, `browser-sessions.js`, `page-observation.js`, `media-selection.js` | Managed Chrome or Edge |
-| `desktop.js`, `desktop-*.js`, `screen-agent.js`, `window-preview.js`, `window-targets.js`, `frame-observer.js`, `input-guard.js` | Seeing and controlling Windows apps |
+| `desktop.js`, `desktop-*.js`, `screen-agent.js`, `window-preview.js`, `window-targets.js`, `frame-observer.js`, `input-guard.js`, `window-inspection.js`, `terminal-safety.js` | Seeing and controlling Windows apps, hiding password managers and reviewing commands |
 | `documents.js`, `workspace.js`, `windows-apps.js` | Files, clipboard and opening apps |
 | `artifacts.js`, `artifact-ui.js`, `spreadsheet-formulas.js` | Creating Word, PDF, Excel and PowerPoint files |
 | `office.js`, `office-ui.js` | Editing files already open in Office |

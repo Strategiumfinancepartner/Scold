@@ -54,9 +54,9 @@ let kind = 'All', every = false;
 function list() {
   const words = $('find').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const found = Object.entries(tasks).flatMap(([group, items]) => items.map(text => [group, text])).filter(([group, text]) => (kind === 'All' || kind === group) && words.every(word => (group + ' ' + text).toLowerCase().includes(word)));
-  // The unfiltered list opens with two examples of each kind.
+  // The unfiltered list opens with one example of each kind, in even rows.
   const short = kind === 'All' && !words.length && !every, seen = {};
-  const shown = short ? found.filter(([group]) => (seen[group] = (seen[group] || 0) + 1) <= 2) : found;
+  const shown = short ? found.filter(([group]) => !seen[group] && (seen[group] = 1)).slice(0, 8) : found;
   $('more').hidden = !short;
   $('tasks').replaceChildren(...shown.map(([group, text]) => { const row = make('li', ''), words = make('p', text), button = make('button', 'Copy', { type: 'button' }); words.append(make('small', group)); button.setAttribute('aria-label', 'Copy: ' + text); button.onclick = () => copy(button, text); row.append(words, button); return row; }));
   $('none').hidden = found.length > 0;

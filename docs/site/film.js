@@ -3,7 +3,7 @@
 {
   const still = matchMedia('(prefers-reduced-motion:reduce)'), ease = 'cubic-bezier(.25,.1,.25,1)';
   const icon = (path, width) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
-  function player({ film, pause, tabs = [], height, scenes }) {
+  function player({ film, pause, tabs = [], shape, scenes }) {
     const stage = film.querySelector('.screen'), layer = film.querySelector('.scene');
     let W = 0, scene = 0, moves = [], clock = null, stopped = still.matches, away = false;
     const add = move => { move.pause(); moves.push(move); };
@@ -26,7 +26,7 @@
       sync();
     }
     const again = () => show(scene, stopped ? scenes[scene].poster : 0);
-    function size() { const next = film.clientWidth < 480 ? 420 : 620, scale = film.clientWidth / next; stage.style.transform = 'scale(' + scale + ')'; stage.style.width = next + 'px'; film.style.height = height * scale + 'px'; if (next !== W) { W = next; if (clock) again(); } }
+    function size() { const [next, height] = shape(film.clientWidth), scale = film.clientWidth / next; film.classList.toggle('wide', next > 900); stage.style.transform = 'scale(' + scale + ')'; stage.style.width = next + 'px'; film.style.height = height * scale + 'px'; if (next !== W) { W = next; if (clock) again(); } }
     const fit = new ResizeObserver(size); fit.observe(film); size();
     tabs.forEach((tab, i) => { tab.onclick = () => show(i, stopped ? scenes[i].poster : 0); });
     pause.onclick = () => { stopped = !stopped; sync(); };
@@ -79,6 +79,6 @@
     talk(grace, 'Scold, can Sam approve the budget?', 12200, 14500); talk(scold, 'I can’t agree to that for Sam. I’ll pass it on.', 14800, 18900); t.come(notes[2], 16300);
   } }];
   const at = id => document.getElementById(id);
-  globalThis.scoldFilm = player({ film: at('film'), pause: at('film-pause'), tabs: [...document.querySelectorAll('#film-tabs button')], height: 560, scenes: tasks });
-  globalThis.scoldMeeting = player({ film: at('call'), pause: at('call-pause'), height: 494, scenes: call });
+  globalThis.scoldFilm = player({ film: at('film'), pause: at('film-pause'), tabs: [...document.querySelectorAll('#film-tabs button')], shape: width => [width < 480 ? 420 : 620, 560], scenes: tasks });
+  globalThis.scoldMeeting = player({ film: at('call'), pause: at('call-pause'), shape: width => width < 480 ? [420, 494] : width < 760 ? [620, 494] : [1040, 400], scenes: call });
 }

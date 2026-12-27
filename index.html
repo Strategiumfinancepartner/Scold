@@ -100,7 +100,7 @@
 
           <div class="voice-live">
             <img src="assets/fluffy-cloud.gif" alt="" data-companion>
-            <div id="voice-conversation-status" class="voice-transcript" role="status" hidden></div>
+            <div class="voice-words"><div id="voice-conversation-status" class="voice-transcript" role="status" hidden></div><div id="voice-now" aria-live="polite" hidden></div></div>
             <button type="button" id="voice-expand">Show chat</button>
             <button type="button" id="voice-stop">End voice</button>
           </div>
@@ -152,7 +152,7 @@
                   <label>Work method
                     <select id="task-method"><option value="tools">Connected tools and browser</option><option value="screen">Full desktop & app control</option></select>
                   </label>
-                  <label><input type="checkbox" id="background-browser" checked> Run managed browser in background</label>
+                  <label><input type="checkbox" id="background-browser"> Keep Scold’s browser hidden while it works</label>
                   </details>
                 </div>
               </details>
@@ -222,6 +222,7 @@
           <label class="settings-label settings-key-label">Add an API key
             <span class="settings-input-with-action">
               <input id="api-key" type="password" autocomplete="new-password" spellcheck="false" placeholder="Paste one key, or several at once">
+              <button type="button" id="api-key-paste">Paste</button>
               <button type="button" id="api-key-toggle" aria-label="Show API key" aria-pressed="false">Show</button>
             </span>
           </label>
@@ -291,9 +292,18 @@
             <option value="adaptive">Adaptive</option>
             <option value="encouraging">Encouraging</option>
             <option value="playful">Playful</option>
+            <option value="funny">Funny · jokes along the way</option>
+            <option value="sarcastic">Sarcastic · teases you</option>
             <option value="focused">Focused</option>
           </select>
         </label>
+        <label class="settings-label">Voice
+          <span class="settings-input-with-action"><select id="voice-choice"><option value="">Automatic</option></select><button type="button" id="voice-choice-test">Listen</button></span>
+        </label>
+        <label class="settings-label">Speaking speed
+          <select id="voice-speed"><option value="0.8">Slow</option><option value="1">Normal</option><option value="1.2">Fast</option><option value="1.4">Very fast</option></select>
+        </label>
+        <p id="voice-choice-note" class="muted"></p>
         <label class="settings-check"><input type="checkbox" id="speak-replies"> Read replies aloud</label>
       </section>
 
@@ -536,6 +546,8 @@
   <script src="meeting-assistant-ui.js"></script>
   <script src="report-answer.js"></script>
   <script src="desktop-workflow-ui.js"></script>
+  <script src="quips.js"></script>
+  <script src="voice-choice.js"></script>
   <script src="app.js"></script>
   <script src="voice-ui.js"></script>
   <script src="layout-ui.js"></script>

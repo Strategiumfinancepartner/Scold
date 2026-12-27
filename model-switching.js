@@ -26,7 +26,7 @@ class ModelSwitcher {
       for (const item of keys[provider] || [{ id: '' }]) list.push({ provider, model, base, mode, keyId: item.id, key: item.value });
     };
     add(config.provider, config.model, config.base, config.mode);
-    const others = settings.autoSwitch === false ? [] : [config.provider, settings.fallbackProvider, 'gemini', 'groq', 'openai', 'anthropic'];
+    const others = settings.siblings ? [config.provider] : settings.autoSwitch === false ? [] : [config.provider, settings.fallbackProvider, 'gemini', 'groq', 'openai', 'anthropic'];
     for (const provider of new Set(others)) {
       const preset = presets[provider];
       if (!preset || !backupModels[provider]) continue;
@@ -62,6 +62,8 @@ function retryAfterMs(response, data) {
   const header = Number(response?.headers?.get?.('retry-after'));
   if (Number.isFinite(header) && header > 0) return header * 1000;
   const detail = Number.parseFloat((Array.isArray(data?.error?.details) ? data.error.details : []).find(item => item?.retryDelay)?.retryDelay);
-  return Number.isFinite(detail) && detail > 0 ? detail * 1000 : 0;
+  if (Number.isFinite(detail) && detail > 0) return detail * 1000;
+  const told = String(data?.error?.message || '').match(/try again in (?:(\d+)h)?(?:(\d+)m(?!s))?(?:([\d.]+)(ms|s))?/i);
+  return told ? ((Number(told[1]) || 0) * 3600 + (Number(told[2]) || 0) * 60) * 1000 + (Number(told[3]) || 0) * (told[4] === 'ms' ? 1 : 1000) : 0;
 }
 module.exports = { ModelSwitcher, retryAfterMs, label, modelName, keyName, backupModels };

@@ -54,4 +54,35 @@ function createEarlyActions({ find, open, settings, windows, control, now = Date
   }
   return { start, takeBack, reuse };
 }
-module.exports = { createEarlyActions };
+// Starting a browser is the slowest part of web work, so it may start while the person still talks.
+// An open Scold browser may hold the person's page, so it is never navigated or closed from here.
+function createEarlyBrowser(sessions) {
+  let mine = null;
+  // The tab is left for the task that follows, instead of belonging to a task of its own.
+  const run = async (browser, payload) => { await browser.run({ ...payload, sessionId: 'early' }); browser.sessions.delete('early'); };
+  async function start({ url = '', name } = {}) {
+    const browser = sessions(), controller = browser.controller;
+    if (controller.connection || mine) return { id: 'web', name };
+    const before = controller.process, step = mine = { used: false };
+    try {
+      await run(browser, { type: 'start' });
+      step.fresh = controller.process !== before;
+      if (step.fresh && url && !step.used && !step.back) await run(browser, { type: 'navigate', url });
+    } finally { if (mine === step && (step.used || !step.fresh)) mine = null; }
+    return { id: 'web', name };
+  }
+  // The task has begun to use it, so it is no longer ours to close.
+  function use() { if (mine) { mine.used = true; mine = null; } }
+  async function takeBack() {
+    const step = mine;
+    if (!step) return { closed: false };
+    step.back = true;
+    await sessions().queue;
+    if (step.used || !step.fresh) return { closed: false };
+    mine = null;
+    await sessions().close();
+    return { closed: true, name: 'the browser' };
+  }
+  return { start, use, takeBack };
+}
+module.exports = { createEarlyActions, createEarlyBrowser };

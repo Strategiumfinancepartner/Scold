@@ -50,7 +50,8 @@ test('a model that is down is not asked again with every key', async t => {
 
 test('when every key is used up the reply says so without naming a key', async t => {
   const { calls, ask } = serve(t, () => json(429, { error: { message: 'limit' } }), { groq: ['secret-one', 'secret-two'] });
-  await assert.rejects(ask(), error => /limit reached.*add another key.*HTTP 429/.test(error.message) && !/secret/.test(error.message)); assert.equal(calls.length, 2);
+  await assert.rejects(ask(), error => /limit reached.*add another key.*HTTP 429/.test(error.message) && !/secret/.test(error.message));
+  assert.deepEqual(calls.map(call => call.key + ':' + call.model), ['secret-one:qwen/qwen3.8-27b', 'secret-two:qwen/qwen3.8-27b', 'secret-one:openai/gpt-oss-120b', 'secret-two:openai/gpt-oss-120b']);
 });
 
 test('voice moves to the next key and remembers the one that ran out', async () => {

@@ -11,7 +11,9 @@ function toast(message) {
   const element = $('#toast'); element.textContent = message; element.classList.add('show');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => element.classList.remove('show'), 3000);
 }
+let agentNow = '';
 function setAgentMood(mood, label) {
+  agentNow = ['idle', 'happy', 'listening', 'sad'].includes(mood) ? '' : label || '';
   const status = $('#workspace-status');
   if (status) {
     const names = { idle: 'Ready', happy: 'Ready', thinking: 'Thinking', planning: 'Planning',
@@ -351,7 +353,10 @@ initializeWindowControls();
 
 // Simple requests run in one step without waiting for a model. If one cannot
 // run here, the planner takes over as usual.
-let lastInstantCommand = null;
+let lastInstantCommand = null, replyStyle = 'adaptive';
+Promise.resolve(window.fluffy.getSettings?.()).then(saved => { replyStyle = saved?.personality || replyStyle; }).catch(() => {});
+// A large Scold window moves out of the way of what it is about to open.
+async function makeRoom() { try { await window.fluffy.stepAside?.(); } catch {} }
 function matchInstantCommand(text) {
   const command = globalThis.ScoldLocalCommands?.parseInstantCommand?.(text, { previous: lastInstantCommand });
   const chosenWindow = !!document.querySelector('#screen-window-select')?.value;
@@ -369,17 +374,23 @@ async function runInstantCommand(text, command) {
     if (command.type === 'reply') result = command.text;
     else if (['pc', 'control', 'timer', 'meeting'].includes(command.type)) result = await runQuickCommand(command);
     else if (command.type === 'open') {
+      await makeRoom();
       const opened = await window.fluffy.openApp(command.name);
       result = opened?.launchRequested || opened?.opened ? 'Opened ' + opened.opened + '.' : '';
     } else {
-      const outcome = await runBrowserAction({ ...command.payload, reuseOnly: command.payload.type !== 'navigate' });
+      if (['navigate', 'search', 'youtube_play'].includes(command.payload.type)) await makeRoom();
+      const outcome = await runBrowserAction({ ...command.payload, ...(command.payload.type === 'youtube_play' ? { request: text } : {}), reuseOnly: !['navigate', 'search', 'youtube_play'].includes(command.payload.type),
+        // Something the person asked to see or hear is never opened out of sight.
+        ...(['navigate', 'search', 'youtube_play'].includes(command.payload.type) ? { background: false } : {}) });
       result = outcome?.changed === false && command.payload.type === 'scroll' ? 'The page cannot scroll further.'
-        : outcome?.blocked || command.payload.type === 'media' && command.payload.action === 'play' && !outcome?.verified ? '' : command.label;
+        : outcome?.blocked || command.payload.type === 'youtube_play' && !outcome?.playback?.verified || command.payload.type === 'media' && command.payload.action === 'play' && !outcome?.verified ? '' : command.label;
     }
   } catch { result = ''; }
   finally { isSubmittingTask = false; }
   lastInstantCommand = result && command.repeatable ? command : null;
   if (!result) return submissionCancelled;
+  const kind = globalThis.ScoldQuips?.kindOf(command), remark = kind && ScoldQuips.quip(replyStyle, kind);
+  if (remark) result += ' ' + remark;
   addMessage('user', text);
   addMessage('assistant', result);
   recordActivity(text); persistAgentThread();
@@ -467,6 +478,7 @@ async function findDesktopTarget(targetApp) {
 }
 function wholeScreenAllowed() { try { return localStorage.getItem('scold-whole-screen') === 'on'; } catch { return false; } }
 async function startDesktopRoute(text, answer, mode, decisionSummary = '', options = {}) {
+  void makeRoom();
   const method = $('#task-method'), panel = $('#screen-panel'), select = $('#screen-window-select');
   let chosenTarget = options.resumeTask ? '' : selectedDesktopTargetByUser;
   selectedDesktopTargetByUser = '';
@@ -713,7 +725,8 @@ function flushProviderKey() {
       // Pasting a Gemini key while Groq is selected is a Gemini key, not a mistake.
       if (settings && !settings.configuredProviders.includes(provider)) { $('#provider').value = providers[0]; populateProvider(true); }
       else if (settings) describeSwitching();
-      $('#key-status').textContent = 'Saved on this PC: ' + providers.map(id => providerLabels[id] || id).join(', ') + '. Press Save settings to finish, or paste another key.';
+      // The field empties after saving, so say plainly that the paste worked.
+      $('#key-status').textContent = '✓ Key saved for ' + providers.map(id => providerLabels[id] || id).join(', ') + ', ending in ' + key.slice(-4) + '. Press Save settings to finish, or paste another key.';
     }
     void showSavedKeys();
   }).catch(error => {
@@ -882,6 +895,13 @@ $('#api-key').addEventListener('paste', event => {
   $('#api-key').value = keys.join(' ');
   saveKeyInBackground();
 });
+$('#api-key-paste').onclick = async () => {
+  try {
+    const copied = (await window.fluffy.readCopiedKey()).split(/[\s,;]+/).filter(Boolean).join(' ');
+    if (!copied) { $('#key-status').textContent = 'Nothing is copied yet. Copy your key first, then press Paste.'; return; }
+    $('#api-key').value = copied; await flushProviderKey();
+  } catch (error) { $('#key-status').textContent = 'That could not be saved: ' + error.message; }
+};
 $('#api-key').addEventListener('blur', saveKeyInBackground);
 $('#api-key-toggle').onclick = () => {
   const input = $('#api-key'), reveal = input.type === 'password';
@@ -922,7 +942,7 @@ $('#settings-form').onsubmit = async event => {
       companionAppearance: { size: $('#companion-size').value, motion: $('#companion-motion').checked, label: $('#companion-label').checked },
       companionImage: pendingCompanionImage
     });
-    speakReplies = $('#speak-replies').checked;
+    speakReplies = $('#speak-replies').checked; replyStyle = $('#personality').value;
     dialog.close();
     toast('Settings saved.');
   } catch (error) {

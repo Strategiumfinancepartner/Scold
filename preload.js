@@ -12,6 +12,9 @@ contextBridge.exposeInMainWorld('fluffy', {
     return result.value;
   },
   getSettings: () => invoke('settings:get'),
+  naturalSpeech: (text, voice) => invoke('voice:natural', text, voice),
+  stepAside: () => invoke('agent:step-aside'),
+  readCopiedKey: () => invoke('clipboard:key'),
   speakText: text => invoke('voice:speak', text),
   voiceLanguages: () => invoke('voice:languages'),
   transcribeVoice: (audio, language, id, engine) => invoke('voice:transcribe', audio, language, id, engine),

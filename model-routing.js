@@ -24,7 +24,20 @@ function isComplexTask(prompt, payload = {}) {
         /\b(?:compare|reconcile|research|multi.step|then|after that|across)\b/i.test(text);
     })();
 }
+// The quick model only settles one-step requests. Asking it about anything longer just delays the plan.
+function isSingleRequest(prompt) {
+  const text = String(prompt || '');
+  return actionCount(text) <= 1 && !/\b(?:and|then|also)\b|[;\n]/i.test(text);
+}
+// Listing several plain steps, such as "open, write, save", needs no long thinking. Comparing, research, long
+// texts and anything that went wrong do.
+function needsThought(prompt, payload = {}) {
+  const text = String(prompt || '');
+  return payload.recovery === true || payload.verifyCompletion === true ||
+    Array.isArray(payload.observations) && payload.observations.some(x => /failed|unverified|independent check/i.test(String(x))) ||
+    text.length > 400 || actionCount(text) >= 6 || Number(text.match(/\b(\d{3,5})\s+words?\b/i)?.[1] || 0) > 500 || /\b(?:compare|reconcile|research|multi.step|across|analy[sz]e)\b/i.test(text);
+}
 function planningSettings(settings, prompt, payload = {}) {
   return isComplexTask(prompt, payload) ? roleSettings(settings, 'deep') : settings;
 }
-module.exports = { planningSettings, isComplexTask, actionCount, distinctTargets };
+module.exports = { planningSettings, isComplexTask, isSingleRequest, needsThought, actionCount, distinctTargets };

@@ -35,6 +35,7 @@ const { registerBrowser, resolveBrowserExecutable } = require('./browser');
 const { createWindowsLink, launchRequest } = require('./windows-link');
 const { registerDocuments, findApp, openInstalledApplication, useEarlyStarts, readDocument, getChosenFolder, warmAppCatalog, searchInstalledApps } = require('./documents');
 const { createEarlyActions } = require('./early-actions');
+const { keepRoom, stepAside } = require('./window-room');
 const { registerArtifacts } = require('./artifacts');
 const { registerPlanner } = require('./planner');
 const { loadBundledPlugins, registerPlugins } = require('./plugin-sdk');
@@ -138,6 +139,7 @@ function writeSettings(settings) {
   renameSyncWithRetry(temporary, dataPath('settings.json'));
 }
 registerMeetingNotes(ipcMain, { readSettings, modelKey });
+ipcMain.handle('fluffy:voice:natural', (_event, text, voice) => require('./meeting-service').naturalSpeech(providerKeys, text, voice));
 const meetingAssistant = registerMeetingAssistant(ipcMain, { keys: providerKeys, readSettings, modelKey, agentState, joinTarget: getConnectorNames.joinTarget,
   findBrowser: () => resolveBrowserExecutable('chrome').then(() => 'chrome', () => resolveBrowserExecutable('edge').then(() => 'edge')),
   userDataPath: () => app.getPath('userData'), windowsVoice: renderSpeech,
@@ -157,8 +159,8 @@ const pcControl = createPcControl({ helperPath: () => nativePath('FluffyDesktop.
   onError: error => { if (Notification.isSupported()) new Notification({ title: 'Scold could not shut down this PC', body: String(error.message).slice(0, 200) }).show(); } });
 const earlyActions = createEarlyActions({ find: findApp, open: openInstalledApplication, settings: target => pcControl.run({ action: 'settings', target }), windows: pcControl.list, control: pcControl.window });
 useEarlyStarts(earlyActions.reuse);
-ipcMain.handle('fluffy:early:start', (_event, step) => process.platform === 'win32' ? earlyActions.start(step || {}) : null);
-ipcMain.handle('fluffy:early:back', (_event, id) => earlyActions.takeBack(id));
+ipcMain.handle('fluffy:early:start', (_event, step) => step?.kind === 'web' ? closeManagedBrowsers.early.start(step) : process.platform === 'win32' ? earlyActions.start(step || {}) : null);
+ipcMain.handle('fluffy:early:back', (_event, id) => id === 'web' ? closeManagedBrowsers.early.takeBack() : earlyActions.takeBack(id));
 ipcMain.handle('fluffy:pc:control', (_event, request) => pcControl.run(request || {}));
 ipcMain.handle('fluffy:machines:list', () => virtualMachines.list());
 ipcMain.handle('fluffy:machines:start', (_event, name) => virtualMachines.start(name));
@@ -197,7 +199,8 @@ function createAgentWindow() {
       backgroundThrottling: false
     }
   });
-  agentWindow.setAlwaysOnTop(true, 'floating');
+  keepRoom(agentWindow, window => screen.getDisplayMatching(window.getBounds()).workArea);
+  addEditMenu(agentWindow);
   agentWindow.loadFile(path.join(__dirname, 'index.html'));
   agentWindow.once('ready-to-show', () => { if (!packagedSmokePhase && !mcpSmokeProfileArgument) agentWindow?.show(); });
   agentWindow.on('close', event => {
@@ -217,6 +220,14 @@ function createAgentWindow() {
     else agentWindow.reload();
   });
   agentWindow.on('closed', () => { agentWindow = null; });
+}
+// Right-click in a text field: cut, copy and paste, also for keys.
+function addEditMenu(window) {
+  window.webContents.on('context-menu', (_event, info) => {
+    if (!info.isEditable && !info.selectionText) return;
+    const items = info.isEditable ? [{ role: 'cut', enabled: info.editFlags.canCut }, { role: 'copy', enabled: info.editFlags.canCopy }, { role: 'paste' }, { type: 'separator' }, { role: 'selectAll' }] : [{ role: 'copy' }];
+    require('electron').Menu.buildFromTemplate(items).popup({ window });
+  });
 }
 function showAgent(voice = false) {
   const show = () => {
@@ -312,6 +323,15 @@ ipcMain.on('fluffy:agent:compact', (event, compact) => {
     agentWindow.setBounds(fullBounds); agentWindow.setMinimumSize(340, 440); fullBounds = null;
   }
 });
+// Scold is about to show something else on the screen.
+ipcMain.handle('fluffy:agent:step-aside', event => {
+  if (!agentWindow || event.sender !== agentWindow.webContents) return false;
+  const area = screen.getDisplayMatching(agentWindow.getBounds()).workArea;
+  if (fullBounds) { if (fullBounds.width * fullBounds.height >= area.width * area.height * 0.4) fullBounds = viewBounds('mini', area); return false; }
+  return stepAside(agentWindow, area, viewBounds('mini', area));
+});
+// For the Paste button, which has no Ctrl+V of its own. Only Scold's own window may ask.
+ipcMain.handle('fluffy:clipboard:key', async event => event.sender === agentWindow?.webContents ? String(await require('electron').clipboard.readText()).slice(0, 4000) : '');
 // Four window shapes. The person can still resize any of them freely.
 const agentViews = ['mini', 'standard', 'side', 'wide'];
 function viewBounds(view, area) {
@@ -448,7 +468,7 @@ ipcMain.handle('fluffy:settings:save', async (_event, values) => {
     fallbackProvider: Object.hasOwn(presets, values.fallbackProvider) && values.fallbackProvider !== provider ? values.fallbackProvider : '',
     apiBase: String(values.apiBase || preset.base).trim().replace(/\/+$/, ''),
     apiMode: values.apiMode === 'chat-completions' ? 'chat-completions' : preset.mode, model: String(values.model || preset.model).trim(),
-    personality: ['adaptive', 'encouraging', 'playful', 'focused'].includes(values.personality) ? values.personality : 'adaptive', speakReplies: values.speakReplies === true };
+    personality: ['adaptive', 'encouraging', 'playful', 'sarcastic', 'funny', 'focused'].includes(values.personality) ? values.personality : 'adaptive', speakReplies: values.speakReplies === true };
   // Switching uses the model last chosen for each provider at its own address.
   if (next.apiBase === preset.base) next.providerModels = { ...current.providerModels, [provider]: next.model.slice(0, 160) };
   next.roleModels = { ...current.roleModels, [provider]: {

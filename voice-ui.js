@@ -29,6 +29,9 @@ function updateVoiceUi() {
   // Shows at once what has already started, so a wrong word can be corrected mid-sentence.
   const ahead = conversationVoice?.early?.name || '', copy = ahead ? 'Opening ' + ahead + '. Go on, or say “no, …” to change it.' : voiceUiText[state][1];
   if ($('#talk-copy').textContent !== copy) $('#talk-copy').textContent = copy;
+  // What Scold is doing, under the words it hears.
+  const now = ahead ? 'Opening ' + ahead : state === 'working' && typeof agentNow === 'string' ? agentNow : '', line = $('#voice-now');
+  if (line.textContent !== now) { line.textContent = now; line.hidden = !now; }
   const level = state === 'hearing' ? onlineVoiceSessions.get(conversationVoice?.id)?.level || 0 : 0;
   body.style.setProperty('--voice-level', Math.min(1, Math.sqrt(level) * 2.2).toFixed(2));
   // Keep the screen visible while a spoken task works in other apps.

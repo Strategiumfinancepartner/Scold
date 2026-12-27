@@ -120,7 +120,9 @@ body.app-body { background: linear-gradient(180deg, #fbfaff 0%, #f1ecff 100%); }
 .voice-live { display: none; align-items: center; gap: 12px; margin-bottom: 7px; padding: 9px 11px; border-radius: 19px; background: #f5f2ff; }
 .voice-live:has(#voice-conversation-status:not([hidden])) { display: flex; }
 .voice-live img { width: 32px; height: 32px; border-radius: 50%; background: #fff; object-fit: contain; box-shadow: 0 0 0 calc(3px + var(--voice-level, 0) * 8px) var(--ring); transition: box-shadow .09s linear; }
-.voice-live .voice-transcript { flex: 1; min-width: 0; margin: 0; padding: 0; border: 0; background: none; color: var(--ink); font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.voice-words { flex: 1; min-width: 0; }
+#voice-now { margin-top: 2px; color: var(--accent, #6b4ef0); font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.voice-live .voice-transcript { min-width: 0; margin: 0; padding: 0; border: 0; background: none; color: var(--ink); font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
 .voice-live button { flex: none; padding: 7px 13px; border: 1px solid var(--line); border-radius: 99px; background: #fff; color: var(--ink); font-size: 12px; font-weight: 600; cursor: pointer; }
 [data-voice="off"] #voice-stop, #voice-expand { display: none; }
 [data-voice="asking"] .voice-live { background: #fff4e4; }
@@ -174,6 +176,7 @@ body.app-body { background: linear-gradient(180deg, #fbfaff 0%, #f1ecff 100%); }
 [data-compact] .chat-shell { justify-content: center; -webkit-app-region: drag; }
 [data-compact] .composer { width: calc(100% - 16px); margin: auto; border: 0; background: none; box-shadow: none; }
 [data-compact] .voice-live { margin: 26px 0 0; background: none; padding: 6px; }
+[data-compact] .voice-transcript { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 [data-compact] .voice-live button { -webkit-app-region: no-drag; }
 [data-compact] #voice-expand { display: block; }
 

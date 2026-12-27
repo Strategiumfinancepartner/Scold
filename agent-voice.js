@@ -88,6 +88,7 @@ function stopNativeSpeech() {
   if (!nativeSpeaking) return;
   nativeSpeaking = false;
   nativeSpeechGeneration++;
+  if (typeof stopNaturalSpeech === 'function') stopNaturalSpeech();
   window.fluffy?.stopSpeech?.().catch(() => {});
 }
 function speakNativeReply(text) {
@@ -96,7 +97,9 @@ function speakNativeReply(text) {
   const utterance = { text: String(text).slice(0, 8000) };
   if (typeof trackSpokenText === 'function') trackSpokenText(utterance);
   nativeSpeaking = true;
-  window.fluffy.speakText(utterance.text).catch(() => {
+  const natural = typeof naturalVoice === 'function' && naturalVoice(), spoken = () => window.fluffy.speakText(utterance.text);
+  // A natural voice that is out of quota gives way to the Windows voice.
+  (natural ? playNatural(utterance.text, natural, () => generation === nativeSpeechGeneration).catch(() => generation === nativeSpeechGeneration ? spoken() : null) : spoken()).catch(() => {
     if (generation === nativeSpeechGeneration) toast('Windows speech output could not start. Check your default audio device.');
   }).finally(() => {
     if (generation === nativeSpeechGeneration) nativeSpeaking = false;
@@ -111,7 +114,9 @@ async function loadVoicePreferences() {
 
 function replyVoice(synthesis, text) {
   const voices = synthesis?.getVoices() || [], language = navigator.language || 'en';
-  return globalThis.ScoldVoiceTurns ? ScoldVoiceTurns.pickVoice(voices, text, language)
+  const best = globalThis.ScoldVoiceTurns?.pickVoice(voices, text, language), spokenIn = best?.lang || language;
+  if (typeof chosenVoice === 'function' && chosenVoice(voices, spokenIn)) return chosenVoice(voices, spokenIn);
+  return globalThis.ScoldVoiceTurns ? best
     : voices.find(item => item.localService && item.lang.toLowerCase().startsWith(language.slice(0, 2).toLowerCase()));
 }
 function speakAgentReply(text, force = false) {
@@ -121,15 +126,15 @@ function speakAgentReply(text, force = false) {
   if ((!speakReplies && !force) || !text) return;
   const synthesis = window.speechSynthesis;
   const voice = replyVoice(synthesis, text);
-  if (!voice || typeof SpeechSynthesisUtterance !== 'function') {
-    synthesis?.cancel();
+  if (typeof naturalVoice === 'function' && naturalVoice() || !voice || typeof SpeechSynthesisUtterance !== 'function') {
+    synthesis?.cancel(); stopNativeSpeech();
     speakNativeReply(text);
     return;
   }
   stopNativeSpeech();
   synthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(String(text).slice(0, 8000));
-  utterance.voice = voice;
+  utterance.voice = voice; if (typeof voiceChoice === 'object') utterance.rate = voiceChoice.rate;
   if (typeof trackSpokenText === 'function') trackSpokenText(utterance);
   synthesis.speak(utterance);
 }
@@ -141,7 +146,7 @@ function streamAgentReply(taskId, text) {
   if (!id || !value || (!speakReplies && !forced)) return false;
   const synthesis = window.speechSynthesis;
   const voice = replyVoice(synthesis, text);
-  if (!voice || typeof SpeechSynthesisUtterance !== 'function') return false;
+  if (typeof naturalVoice === 'function' && naturalVoice() || !voice || typeof SpeechSynthesisUtterance !== 'function') return false;
   if (!streamedReply || streamedReply.taskId !== id) {
     synthesis.cancel();
     streamedReply = { taskId: id, source: '', pending: '', voice, queuedCharacters: 0 };
@@ -161,7 +166,7 @@ function drainStreamedSpeech(state, final) {
     const chunk = String(value || '').trim().slice(0, Math.max(0, remaining));
     if (!chunk) return;
     const utterance = new SpeechSynthesisUtterance(chunk);
-    utterance.voice = state.voice;
+    utterance.voice = state.voice; if (typeof voiceChoice === 'object') utterance.rate = voiceChoice.rate;
     if (typeof trackSpokenText === 'function') trackSpokenText(utterance);
     window.speechSynthesis.speak(utterance);
     state.queuedCharacters += chunk.length;

@@ -7,6 +7,8 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const net = require('node:net');
 const { spawn } = require('node:child_process');
+const { rankResults, READ_RESULTS } = require('./search-results');
+const { createEarlyBrowser } = require('./early-actions');
 const { BrowserSessions } = require('./browser-sessions');
 let ipcMain;
 try { ({ ipcMain } = require('electron')); } catch { ipcMain = null; }
@@ -522,6 +524,8 @@ class BrowserController {
     await this.ensure(browser);
     const url = validateWebUrl(value);
     const navigation = await this.connection.send('Page.navigate', { url }, this.sessionId);
+    // Another window may cover an open browser.
+    if (!this.background) await this.connection.send('Page.bringToFront', {}, this.sessionId).catch(() => {});
     if (navigation.errorText) throw new Error('The browser could not open the page: ' + navigation.errorText);
     const target = new URL(url);
     const youtube = /^(?:www\.|m\.)?youtube\.com$/i.test(target.hostname);
@@ -540,8 +544,16 @@ class BrowserController {
       : site === 'bing'
         ? 'https://www.bing.com/search?q=' + encoded
         : 'https://www.google.com/search?q=' + encoded;
-    const page = await this.navigate(url, browser, options);
-    return { search: term, site: site === 'youtube' || site === 'bing' ? site : 'web', ...page };
+    const page = await this.navigate(url, browser, options), found = { search: term, site: site === 'youtube' || site === 'bing' ? site : 'web' };
+    if (site === 'youtube' || options.readPage === false) return { ...found, ...page };
+    // The planner gets the results in order of how well they fit, without advertisements.
+    let results = [];
+    try { results = rankResults(term, await this.evaluate(READ_RESULTS)); } catch {}
+    if (options.open && results.length) {
+      const best = results[0], opened = await this.navigate(best.url, browser);
+      return { ...found, opened: best.url, otherResults: results.slice(1, 5).map(item => ({ title: item.title, url: item.url })), ...opened };
+    }
+    return { ...found, ...(results.length ? { results } : {}), ...page };
   }
 
   async readPage() {
@@ -830,7 +842,7 @@ class BrowserController {
       await this.ensure(payload.browser);
       return { started: true, browser: this.browserName };
     }
-    if (type === 'search') return this.search(payload.query, payload.site, payload.browser);
+    if (type === 'search') return this.search(payload.query, payload.site, payload.browser, { open: payload.open === true });
     if (type === 'navigate') return this.navigate(payload.url, payload.browser);
     if (type === 'read') return this.readPage();
     if (type === 'inspect_click') return this.inspectClick(payload);
@@ -901,25 +913,31 @@ class BrowserController {
 function registerBrowser(options = {}) {
   if (!ipcMain?.handle) throw new Error('Browser IPC is available only in the Electron main process.');
   const controllers = new Map();
-  ipcMain.handle('fluffy:browser:action', async (_event, payload) => {
-    const mode = payload?.background === true ? 'background' : 'visible';
+  const sessions = mode => {
     let controller = controllers.get(mode);
     if (!controller) {
       const getPath = options.getUserDataPath || (() => process.cwd());
       controller = new BrowserSessions(new BrowserController({ userDataPath: getPath(), background: mode === 'background', selectMediaResult: options.selectMediaResult }));
       controllers.set(mode, controller);
     }
-    return controller.run(payload);
+    return controller;
+  };
+  const early = createEarlyBrowser(() => sessions('visible'));
+  ipcMain.handle('fluffy:browser:action', async (_event, payload) => {
+    const background = payload?.background === true;
+    if (!background) early.use();
+    return sessions(background ? 'background' : 'visible').run(payload);
   });
   // Close the invisible browser with Scold. A visible window may hold the user's work,
   // so only disconnect from it; the next launch reconnects to the same profile.
   // Returns null when nothing needs to be waited for.
-  return () => {
+  const close = () => {
     const background = controllers.get('background');
     controllers.get('visible')?.controller.connection?.close();
     controllers.clear();
     return background ? background.close() : null;
   };
+  return Object.assign(close, { early });
 }
 
 module.exports = {

@@ -15,7 +15,7 @@ Click the animated Fluffy icon in the desktop corner or press Ctrl+Shift+Space. 
 
 ### Start while you are talking
 
-Scold can open the app you name before the sentence is over, and closes it again if you change your mind. See the [user guide](user-guide.md#start-while-you-are-talking).
+Scold can open the app or website you name before the sentence is over, and closes it again if you change your mind. See the [user guide](user-guide.md#start-while-you-are-talking).
 
 ### Quick voice commands
 

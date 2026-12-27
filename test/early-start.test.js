@@ -16,7 +16,34 @@ test('only a complete, harmless first step may start before the sentence ends', 
   for (const text of ['open', 'open Note', 'open Notepad', 'open Notepad and', 'open command and conquer', 'open paint and brushes']) assert.equal(start(text), null, text);
   // Later, never, on a condition, or something that is not just opening.
   for (const text of ['open Notepad and write a note when the meeting ends', "don't open Notepad", 'remind me to open Notepad', 'open Notepad tomorrow', 'open Zoom in ten minutes', 'how do I open Notepad', 'if it rains open Weather',
-    'open Notepad never mind', 'delete the file and open Notepad', 'send Ali a message', 'open the file', 'open Chrome', 'close Word', 'volume up', 'shut down my computer', 'open Notepad after lunch']) assert.equal(start(text, true), null, text);
+    'open Notepad never mind', 'delete the file and open Notepad', 'send Ali a message', 'open the file', 'open Chrome', 'search my files for the budget', 'search for my resume', 'play the video', 'google drive folder', 'open the youtube video Ali sent', 'close Word', 'volume up', 'shut down my computer', 'open Notepad after lunch']) assert.equal(start(text, true), null, text);
+});
+test('named sites and web searches start the browser early', () => {
+  const start = (text, paused) => { const step = early.readEarly(text, { paused }); return step && step.kind + ':' + step.name; };
+  assert.equal(start('open YouTube and play some music'), 'web:YouTube'); assert.equal(start('go to Gmail', true), 'web:Gmail'); assert.equal(start('go to Gmail'), null);
+  for (const text of ['search the web for cheap flights', 'search YouTube for', 'open Chrome and search for shoes', 'play Coke Studio on YouTube']) assert.equal(start(text), 'web:the browser', text);
+  const step = early.readEarly('open Chrome and search for shoes'); assert.equal(early.stillWanted(step, 'open Chrome and search for red shoes in Lahore'), true); assert.equal(early.stillWanted(step, 'open Word and search for shoes'), false);
+});
+test('plain web requests need no model, and longer ones still go to the planner', () => {
+  const { parseInstantCommand: parse } = require('../local-commands'), web = text => { const found = parse(text); return found?.type === 'browser' ? found.payload : null; };
+  assert.deepEqual(web('open YouTube and play Coke Studio songs'), { type: 'youtube_play', query: 'Coke Studio songs' }); assert.deepEqual(web('Play Salt and Pepper on YouTube.'), { type: 'youtube_play', query: 'Salt and Pepper' });
+  assert.deepEqual(web('search YouTube for biryani recipes'), { type: 'search', site: 'youtube', query: 'biryani recipes' }); assert.deepEqual(web('open Gmail'), { type: 'navigate', url: 'https://mail.google.com/' });
+  for (const text of ['open YouTube and play a song and send the link to Ali', 'search for the weather in Lahore', 'open Gmail and read my email', 'find the video Ali sent, then open it on youtube']) assert.equal(web(text), null, text);
+});
+test('an early browser is handed over, or closed only when it was started for this', async () => {
+  const { createEarlyBrowser } = require('../early-actions');
+  const make = (connected = false, attaches = false) => { const calls = [], sessions = new Map(), controller = { connection: connected ? {} : null, process: null };
+    const browser = { calls, sessions, controller, queue: Promise.resolve(), run: async payload => { calls.push(payload.type); if (!attaches) controller.process ||= {}; controller.connection = {}; sessions.set(payload.sessionId, {}); }, close: async () => { calls.push('close'); } };
+    return { browser, early: createEarlyBrowser(() => browser) }; };
+  const wanted = make(); await wanted.early.start({ name: 'YouTube', url: 'https://www.youtube.com/' }); assert.deepEqual(wanted.browser.calls, ['start', 'navigate']); assert.equal(wanted.browser.sessions.size, 0);
+  wanted.early.use(); assert.deepEqual(await wanted.early.takeBack(), { closed: false });
+  const dropped = make(); await dropped.early.start({ name: 'x' }); assert.equal((await dropped.early.takeBack()).closed, true); assert.deepEqual(dropped.browser.calls, ['start', 'close']);
+  for (const [connected, attaches, calls] of [[true, false, []], [false, true, ['start']]]) { const open = make(connected, attaches); await open.early.start({ name: 'x', url: 'https://github.com/' }); assert.equal((await open.early.takeBack()).closed, false); assert.deepEqual(open.browser.calls, calls); }
+});
+test('the quick model is asked only about one-step requests, and lists of steps need no long thinking', () => {
+  const { isSingleRequest, needsThought } = require('../model-routing');
+  assert.equal(isSingleRequest('what is the capital of Peru'), true); assert.equal(isSingleRequest('search the weather and tell me'), false);
+  assert.equal(needsThought('Open Notepad, write a list and save it'), false); assert.equal(needsThought('Compare these two files'), true); assert.equal(needsThought('Open Notepad', { recovery: true }), true);
 });
 test('a change of mind counts only when it is clear', () => {
   const same = ['open the wait list', 'open notepad and write sorry, open the door', 'open customer no show report', 'open notepad and write no smoking', 'open Do Not Disturb settings', 'write: never mind', 'open word no excel and write', 'send Ali a message saying never mind'];

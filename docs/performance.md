@@ -13,6 +13,21 @@ Recognition now begins 224 ms after the voice stops instead of 512 ms, and that 
 
 The rules that decide this were checked with sentences that must not start anything, such as “open the wait list”, “open Notepad when the meeting ends” and “open Command and Conquer”. Opening and closing a real Notepad window is part of the Windows checks.
 
+### Version 0.6.2: less waiting before the first step
+
+Measured on 27 December 2026 with Gemini 3.1 Flash-Lite on a free key, one to four runs each, so treat these as rough.
+
+| Cause of waiting | Before | Now |
+| --- | --- | --- |
+| A quick extra model check before planning requests with several steps | up to 2.5 s, usually without an answer | skipped |
+| “Search for the weather in Lahore and tell me”, until the search could start | 2.3 s | 1.0 to 1.6 s |
+| “Open Excel and make a weekly budget”, whole plan | 3.5 s | 1.2 to 2.9 s |
+| A model that does not answer at all | 30 s, then an error | asked again after 8 s |
+| “Open YouTube and play …”, “open Gmail” | a full plan | no plan |
+| First web page of a task, browser already started while talking (Linux test) | 0.50 s | 0.16 s |
+
+Early start also ignored correct speech when Groq gave it a middling score. That limit is lower now, and speech marked unclear still never starts anything.
+
 ## Whole tasks
 
 ### Version 0.5.0

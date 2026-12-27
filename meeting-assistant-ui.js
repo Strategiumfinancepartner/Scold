@@ -47,6 +47,7 @@ if (typeof document !== 'undefined' && document.querySelector('#attend-dialog'))
   const refresh = async (values = {}) => {
     const setup = await window.fluffy.meetingAssistant('setup');
     for (const name of ['user', 'others', 'brief']) if (!box(name).value) box(name).value = setup[name];
+    if (!box('user').value) box('user').value = (await window.fluffy.getSettings()).userName || '';
     if (values.link) box('link').value = values.link;
     if (values.brief) box('brief').value = values.brief;
     box('hears').textContent = setup.destination.hears || 'the speech service you choose in Settings'; box('thinks').textContent = setup.destination.thinks;

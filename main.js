@@ -39,6 +39,7 @@ const { registerOffice } = require('./office');
 const { sizes, appearanceSettings, readAppearance, updateImage, registerCompanionConfig, dragBounds } = require('./companion-config');
 const { ChatStore } = require('./chat-store');
 const { ProviderKeys, keyHint } = require('./provider-keys');
+const { cleanName, connectFirstKey } = require('./first-run');
 const { renameSyncWithRetry } = require('./rename-retry');
 const { resetLocalData } = require('./reset-local-data');
 const { registerAgentState } = require('./agent-state');
@@ -367,6 +368,20 @@ async function testSavedProvider() {
   return { provider: settings.provider, ms: Math.min(...working.map(item => item.ms)), keys: results };
 }
 ipcMain.handle('fluffy:settings:test-provider', testSavedProvider);
+ipcMain.handle('fluffy:settings:name', (_event, name) => {
+  const userName = cleanName(name);
+  if (!userName) throw new Error('Enter your name.');
+  writeSettings({ ...readSettings(), userName });
+  return { userName };
+});
+ipcMain.handle('fluffy:settings:connect', (_event, key, provider) => connectFirstKey({ key, provider, presets,
+  test: (settings, value) => modelClient.requestModel(settings, value, 'Reply with the word ready.', [{ role: 'user', content: 'Connection test.' }], null, null,
+    { maxOutputTokens: 32, deadlineMs: 8000, reasoningEffort: 'none', onlyThisKey: true, task: 'setup-test' }),
+  save: async (id, value, model) => {
+    await providerKeys.save(id, value);
+    // Automatic switching lets a used-up free model hand over to its siblings.
+    writeSettings({ ...readSettings(), provider: id, apiBase: presets[id].base, apiMode: presets[id].mode, model, autoSwitch: true });
+  } }));
 ipcMain.handle('fluffy:settings:save-key', async (_event, provider, key) => {
   return { saved: true, providers: await providerKeys.add(provider, key) };
 });

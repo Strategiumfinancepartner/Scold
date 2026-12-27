@@ -172,6 +172,28 @@
     </div>
   </main>
 
+  <dialog id="welcome-dialog" closedby="none" class="welcome-dialog" aria-labelledby="welcome-title">
+    <img src="assets/fluffy-cloud.gif" alt="">
+    <form id="welcome-name-step">
+      <h2 id="welcome-title">Hi, I’m Scold</h2>
+      <p>What should I call you?</p>
+      <input id="welcome-name" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Your name" aria-label="Your name" required>
+      <button type="submit" class="primary">Continue</button>
+      <small>Your name stays on this PC.</small>
+    </form>
+    <form id="welcome-key-step" hidden>
+      <h2 id="welcome-key-title">Connect your AI</h2>
+      <p>Paste an API key so I can think. Gemini and Groq offer free keys with limits.</p>
+      <div class="welcome-links"><a href="https://aistudio.google.com/apikey">Get a Gemini key</a><a href="https://console.groq.com/keys">Get a Groq key</a></div>
+      <input id="welcome-key" type="password" autocomplete="new-password" spellcheck="false" placeholder="Paste your API key" aria-label="API key" aria-describedby="welcome-status" required>
+      <label id="welcome-service-row" hidden>Which service is this key from?
+        <select id="welcome-service"><option value="">Choose one</option><option value="gemini">Gemini</option><option value="groq">Groq</option><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option></select></label>
+      <p id="welcome-status" role="status"></p>
+      <button type="submit" id="welcome-connect" class="primary">Continue</button>
+      <small>Saved with Windows secure storage. Your requests go to the service you choose.</small>
+      <button type="button" id="welcome-other" class="welcome-other">Use OpenRouter or a local model</button>
+    </form>
+  </dialog>
   <dialog id="settings-dialog" class="app-dialog settings-dialog">
     <form id="settings-form">
       <div class="settings-heading">
@@ -193,6 +215,7 @@
           <span><strong id="provider-settings-title">AI provider</strong><small>Model endpoint and access credentials</small></span>
         </div>
         <div class="settings-fields">
+          <label class="settings-label">Your name<input id="user-name" type="text" maxlength="40" autocomplete="off" spellcheck="false"></label>
           <label class="settings-label">Provider<select id="provider" aria-describedby="provider-help"></select></label>
           <label class="settings-label settings-key-label">Add an API key
             <span class="settings-input-with-action">
@@ -500,5 +523,6 @@
   <script src="layout-ui.js"></script>
   <script src="guard-settings.js"></script>
   <script src="onboarding.js"></script>
+  <script src="welcome.js"></script>
 </body>
 </html>

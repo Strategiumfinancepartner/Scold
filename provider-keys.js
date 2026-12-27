@@ -7,6 +7,7 @@ const { renameWithRetry } = require('./rename-retry');
 const MAX_KEYS = 10;
 // Most specific first. Keys without a known beginning belong to the chosen provider.
 const beginnings = [[/^sk-ant-/, 'anthropic'], [/^sk-or-/, 'compatible'], [/^gsk_/, 'groq'], [/^AIza/, 'gemini'], [/^sk-(?:proj|svcacct|admin)-/, 'openai']];
+const providerOf = key => beginnings.find(([pattern]) => pattern.test(key))?.[1] || '';
 const keyId = key => createHash('sha256').update(key).digest('hex').slice(0, 12);
 const keyHint = key => key.length < 16 ? '••••' : key.slice(0, 4) + '…' + key.slice(-4);
 const splitKeys = value => [...new Set(String(value || '').split(/[\s,;]+/).filter(Boolean))];
@@ -92,4 +93,4 @@ class ProviderKeys {
     return result;
   }
 }
-module.exports = { ProviderKeys, keyId, keyHint, MAX_KEYS };
+module.exports = { ProviderKeys, keyId, keyHint, providerOf, splitKeys, MAX_KEYS };

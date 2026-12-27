@@ -22,6 +22,8 @@ contextBridge.exposeInMainWorld('fluffy', {
   setTaskActive: active => send('guard:active', active === true),
   cancelVoiceTranscription: id => invoke('voice:cancel-transcription', id),
   stopSpeech: () => invoke('voice:stop-speech'),
+  connectFirstKey: (key, provider) => invoke('settings:connect', key, provider),
+  saveUserName: name => invoke('settings:name', name),
   testSavedProvider: () => invoke('settings:test-provider'),
   agentState: (action, ...args) => invoke('state:' + action, ...args),
   connectors: (action, ...args) => invoke('connectors:' + action, ...args),

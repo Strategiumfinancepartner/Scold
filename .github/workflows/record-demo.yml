@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scene: [voice, meeting, browser]
+        scene: [voice, meeting, browser, classroom]
     runs-on: windows-latest
     timeout-minutes: 25
     steps:

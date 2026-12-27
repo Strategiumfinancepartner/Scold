@@ -1,15 +1,15 @@
 # Starts a real Ubuntu virtual machine in VirtualBox on a disposable Windows build machine, for the demo recording.
-param([string]$Name = 'Ubuntu', [string]$Folder = "$env:RUNNER_TEMP\vm")
+param([string]$Name = 'Ubuntu', [string]$Folder = "$env:RUNNER_TEMP\vm", [switch]$Boot)
 $ErrorActionPreference = 'Stop'
-New-Item -ItemType Directory -Force $Folder | Out-Null
+New-Item -ItemType Directory -Force $Folder, work\demo | Out-Null
 choco install virtualbox -y --no-progress | Select-Object -Last 3
 $vbox = "$env:ProgramFiles\Oracle\VirtualBox\VBoxManage.exe"
 & $vbox --version
 $image = "$Folder\ubuntu.img"
-curl.exe -fsSL -o $image https://cloud-images.ubuntu.com/minimal/releases/noble/release/ubuntu-24.04-minimal-cloudimg-amd64.img
+curl.exe -fsSL -o $image https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img
 choco install qemu-img -y --no-progress | Select-Object -Last 2
 qemu-img convert -O vdi $image "$Folder\ubuntu.vdi"
-& $vbox modifymedium disk "$Folder\ubuntu.vdi" --resize 6000
+& $vbox modifymedium disk "$Folder\ubuntu.vdi" --resize 10000
 @'
 #cloud-config
 hostname: ubuntu
@@ -23,12 +23,31 @@ write_files:
     content: |
       [Service]
       ExecStart=
-      ExecStart=-/sbin/agetty --autologin sara --noclear %I linux
+      ExecStart=-/sbin/agetty --autologin sara --noclear --noissue %I linux
+  # A plain text screen, without start-up messages, is easier to read in a recording.
+  - path: /etc/modprobe.d/plain-screen.conf
+    content: |
+      blacklist vmwgfx
+      blacklist vboxvideo
+  - path: /etc/sysctl.d/99-quiet.conf
+    content: |
+      kernel.printk = 1 1 1 1
+  - path: /etc/systemd/system/demo-ready.service
+    content: |
+      [Unit]
+      After=getty@tty1.service multi-user.target
+      ConditionPathExists=/etc/demo-prepared
+      [Service]
+      Type=oneshot
+      ExecStart=/bin/sh -c "sleep 6; echo DEMO-READY > /dev/ttyS0"
+      [Install]
+      WantedBy=graphical.target
 runcmd:
-  - touch /home/sara/.hushlogin
-  - systemctl daemon-reload
-  - systemctl restart getty@tty1
-  - [ sh, -c, "sleep 3; echo READY > /dev/ttyS0" ]
+  - touch /home/sara/.hushlogin /etc/demo-prepared
+  - systemctl enable demo-ready.service
+  - systemctl disable --now snapd.service snapd.socket unattended-upgrades.service
+power_state:
+  mode: reboot
 '@ -replace "`r", '' | Set-Content -NoNewline "$Folder\user-data"
 "instance-id: demo`nlocal-hostname: ubuntu`n" | Set-Content -NoNewline "$Folder\meta-data"
 python -m pip install -q pycdlib
@@ -47,3 +66,13 @@ iso.write(r'$Folder' + '\\seed.iso')
 & $vbox storageattach $Name --storagectl SATA --port 1 --device 0 --type dvddrive --medium "$Folder\seed.iso"
 & $vbox setextradata global GUI/SuppressMessages all
 & $vbox setextradata $Name GUI/ShowMiniToolBar false
+foreach ($bar in 'MenuBar', 'StatusBar') { & $vbox setextradata $Name "GUI/$bar/Enabled" false }
+if ($Boot) {
+  # Start it once and save it, so it opens at its prompt during the recording.
+  & $vbox startvm $Name --type headless
+  for ($i = 0; $i -lt 60; $i++) { Start-Sleep 5; if ((Get-Content "$Folder\serial.log" -Raw -ErrorAction SilentlyContinue) -match 'DEMO-READY') { "Ready after $($i * 5) seconds"; break } }
+  if ($i -ge 60) { Get-Content "$Folder\serial.log" -Tail 40; & $vbox controlvm $Name screenshotpng work\demo\vm.png; throw 'Ubuntu did not finish starting.' }
+  & $vbox controlvm $Name keyboardputstring "clear`n"; Start-Sleep 2
+  & $vbox controlvm $Name screenshotpng work\demo\vm.png
+  & $vbox controlvm $Name savestate
+}

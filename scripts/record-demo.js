@@ -48,7 +48,8 @@ async function until(what, check, timeout = 30000) {
     ipcMain.emit('fluffy:agent:show');
     win = await until('Scold window', () => BrowserWindow.getAllWindows().find(item => item.getTitle() === 'Scold' && !item.webContents.isLoading()));
     const area = screen.getPrimaryDisplay().workArea; log('screen', JSON.stringify(area));
-    win.setBounds({ x: area.x + area.width - 580, y: area.y + 12, width: 560, height: area.height - 24 });
+    const width = scene.width || 560;
+    win.setBounds({ x: area.x + area.width - width - (scene.width ? 4 : 20), y: area.y + 12, width, height: area.height - 24 });
     const dom = code => win.webContents.executeJavaScript(code, true);
     const type = async (selector, text) => {
       for (let end = 1; end <= text.length; end++) {

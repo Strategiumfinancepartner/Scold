@@ -68,7 +68,7 @@ const scenes = {
         if (options.task === 'tool-verification') return { complete: true, checks: [check('The height was found', 'how tall the Eiffel Tower is', 'The article gives the height', proof(messages, /\b3[23]\d\s*(?:m\b|metres)/))] };
         return null;
       },
-      async run({ ask, idle, save }) { await ask('Search the web for how tall the Eiffel Tower is'); await wait(1500); await idle(); await wait(4500); await save('browser'); }
+      async run({ dom, ask, idle, save }) { await dom('document.querySelector("#background-browser").checked = false'); await ask('Search the web for how tall the Eiffel Tower is'); await wait(1500); await idle(); await wait(4500); await save('browser'); }
     };
   },
   voice: ({ out, sound, heard }) => {
@@ -84,7 +84,7 @@ const scenes = {
           navigator.mediaDevices.getUserMedia = async () => mic.stream.clone();
           window.sayToScold = async sound => { const source = context.createBufferSource(); source.buffer = await context.decodeAudioData(Uint8Array.from(atob(sound), c => c.charCodeAt(0)).buffer); source.connect(mic); source.start(); };
           replyVoice = () => null; return context.resume(); })()`);
-        await dom('document.querySelector("#talk").click()'); await until('listening', () => dom('document.body.dataset.voice === "listening"')); await wait(1800); await save('voice');
+        await dom('document.querySelector("#talk").click()'); await until('listening', () => dom('document.body.dataset.voice === "listening"')); await wait(900); await dom(`[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'OK' && b.offsetParent)?.click()`); await wait(900); await save('voice');
         for (const line of lines) {
           heard(line.text); sound(line.wav); await dom('sayToScold(' + JSON.stringify(line.wav.toString('base64')) + ')');
           await wait(wavSeconds(line.wav) * 1000 + 3500); await idle(); await until('the reply', () => dom('!nativeSpeaking')); await wait(2200);
@@ -131,7 +131,7 @@ const scenes = {
           if (name !== 'note') await until('an answer', async () => (await status()).lines.length > before + 1); await wait(600); await quiet();
           await page('document.querySelector("#caption").textContent = ""'); if (name === 'budget') await save('meeting');
         }
-        await until('the notes', () => dom('!document.querySelector("#attend-finished").hidden'), 60000);
+        await until('the notes', () => dom('!document.querySelector("#attend-finished").hidden'), 60000); room.stop();
         await dom('document.querySelector("#attend-finished").scrollIntoView({ behavior: "smooth" })'); await wait(5500); await save('meeting-notes');
       }
     };
@@ -141,6 +141,7 @@ const scenes = {
     const commands = ['mkdir lab1 && cd lab1', 'seq 1 10 > numbers.txt', 'wc -l numbers.txt', "awk '{sum += $1} END {print sum}' numbers.txt"];
     const report = 'Commands I used\n\n' + commands.map((line, index) => index + 1 + '. ' + line).join('\n') + '\n\nResults\n\nThe file has 10 lines.\nThe numbers add up to 55.';
     return {
+      width: 536,
       async prepare() { place = await serve({ '/': () => fs.readFileSync(path.join(__dirname, 'class.html')) }); },
       answer(messages, options) {
         const text = textOf(messages);
@@ -160,7 +161,8 @@ const scenes = {
         if (options.task === 'desktop-verification') return { complete: true, checks: [check('The lab is done in Ubuntu', 'Do my Linux lab', 'The terminal shows 10 and 55'), check('It was done in the machine', 'in my Ubuntu machine', 'The Ubuntu window shows the commands')] };
         return null;
       },
-      async run({ ask, idle, save }) {
+      async run({ dom, ask, idle, save }) {
+        await dom('document.querySelector("#background-browser").checked = false');
         await ask('Do my Linux lab from class in my Ubuntu machine'); await wait(1500); await idle(180000); await wait(3000); await save('classroom');
         await ask('Write it up in a document for me to check'); await wait(1500); await idle(); await wait(4500); await save('classroom-document');
       }

@@ -2,7 +2,7 @@
 Add-Type 'using System;using System.Runtime.InteropServices;public class W{[DllImport("user32.dll")]public static extern bool MoveWindow(IntPtr h,int x,int y,int w,int t,bool r);[DllImport("user32.dll",CharSet=CharSet.Unicode)]public static extern IntPtr FindWindow(string c,string n);[DllImport("user32.dll")]public static extern bool PostMessage(IntPtr h,uint m,IntPtr w,IntPtr l);[DllImport("user32.dll")]public static extern bool ShowWindow(IntPtr h,int c);}'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $placed = @{}
-$spots = @{ notepad = 100, 70, 540, 500; chrome = 10, 12, 680, 648; msedge = 10, 12, 680, 648; VirtualBoxVM = 10, 60, 680, 560 }
+$spots = @{ notepad = 100, 70, 540, 500; chrome = 10, 12, 680, 648; msedge = 10, 12, 680, 648; VirtualBoxVM = 0, 90, 738, 440 }
 while ($true) {
   foreach ($title in 'System Properties', 'Performance Options') { $h = [W]::FindWindow([NullString]::Value, $title); if ($h -ne [IntPtr]::Zero) { [void][W]::PostMessage($h, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) } }
   foreach ($p in Get-Process -Name @($spots.Keys) -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0) {

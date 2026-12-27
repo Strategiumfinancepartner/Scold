@@ -56,3 +56,11 @@ test('the planner knows the tool and the Classroom rules', () => {
   assert.doesNotMatch(buildInstructions({ windows: false }), /virtual_machine/);
   assert.ok(validStep({ tool: 'virtual_machine', args: { action: 'start', name: 'Ubuntu' } })); assert.ok(!validStep({ tool: 'virtual_machine', args: { action: 'start' } }));
 });
+test('a fact far down a long page still reaches the answer check', () => {
+  const { compactPageObservation } = require('../page-observation');
+  const text = 'Menu and links. '.repeat(300) + 'The tower is 330 metres (1,083 ft) tall.' + ' More history.'.repeat(300);
+  const item = 'Read page: ' + JSON.stringify({ title: 'Tower', url: 'https://x.test', headings: [], fields: [], buttons: [], links: [], text });
+  assert.doesNotMatch(compactPageObservation(item, 2500), /330 metres/);
+  const seen = compactPageObservation(item, 2500, 'The tower is 330 metres tall.');
+  assert.match(seen, /The tower is 330 metres/); assert.ok(seen.length <= 2500);
+});

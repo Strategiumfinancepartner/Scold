@@ -51,8 +51,9 @@ test('handing in always asks, even with the other questions turned off', () => {
   assert.equal(risk.labelRisk('Send'), 'send');
 });
 test('the planner knows the tool and the Classroom rules', () => {
-  const guide = buildInstructions({ windows: true });
-  assert.match(guide, /virtual_machine\(\{action:"list"\}\)/); assert.match(guide, /Handing in is separate/);
+  const plain = buildInstructions({ windows: true, task: 'Open Notepad' }), guide = buildInstructions({ windows: true, task: 'Do my Linux homework in Ubuntu' });
+  assert.match(plain, /virtual_machine\(\{action/); assert.match(plain, /Hand in school work only when/);
+  assert.doesNotMatch(plain, /forbid AI help/); assert.match(guide, /forbid AI help/); assert.match(guide, /never do the work on Windows instead/);
   assert.doesNotMatch(buildInstructions({ windows: false }), /virtual_machine/);
   assert.ok(validStep({ tool: 'virtual_machine', args: { action: 'start', name: 'Ubuntu' } })); assert.ok(!validStep({ tool: 'virtual_machine', args: { action: 'start' } }));
 });

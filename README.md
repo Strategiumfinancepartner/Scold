@@ -34,6 +34,18 @@ Say what you want. Scold opens the apps, clicks, types and tells you when it is 
 - **Works with your key.** Gemini, Groq, OpenAI, Anthropic, OpenRouter or a local model. It switches keys when one runs out.
 - **Connects.** Gmail, Calendar, Drive, Outlook, Teams, Slack, Notion and Dropbox, plus [MCP](docs/mcp.md) for Claude Code, Codex and Cursor.
 
+## More demos
+
+| Talk to it | Send it to a meeting |
+| :---: | :---: |
+| <img src="docs/media/voice.gif" alt="Scold hears two spoken requests, sets a timer and writes a list in Notepad"> | <img src="docs/media/meeting.gif" alt="Scold joins a practice call, answers a question, passes on a budget decision and writes notes"> |
+| [Video with sound](docs/site/voice.mp4) | [Video with sound](docs/site/meeting.mp4) |
+| **Search the web** | **Do a Linux lab in Ubuntu** |
+| <img src="docs/media/browser.gif" alt="Scold searches the web and reads the height of the Eiffel Tower from Wikipedia"> | <img src="docs/media/classroom.gif" alt="Scold reads an assignment, runs the commands in an Ubuntu virtual machine and writes a draft"> |
+| [Video](docs/site/browser.mp4) | [Video](docs/site/classroom.mp4) |
+
+<sub>The app, windows, web search and Ubuntu machine are real, and a computer voice speaks for the people. The speech recognition and AI answers were prepared for the recordings. The meeting is a practice call on one PC, and a practice class page stands in for Google Classroom. Shown faster than real time.</sub>
+
 ## Screenshots
 
 | Say your name | Add a key | Start talking |

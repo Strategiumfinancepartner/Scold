@@ -43,7 +43,7 @@ async function requestDesktopDecision(request, settings, key, instructions, mess
   let output;
   const ask = (chosen, careful) => request(chosen, key, instructions, messages, image, signal, {
     responseFormat: 'json', maxOutputTokens: 768, deadlineMs: 30000,
-    reasoningEffort: !careful ? 'none' : settings.provider === 'groq' ? 'low' : 'medium', task: 'desktop-planning', taskId, ...(onDelta && !careful ? { onDelta } : {})
+    reasoningEffort: !careful ? 'none' : settings.provider === 'groq' ? 'low' : 'medium', hard: careful, task: 'desktop-planning', taskId, ...(onDelta && !careful ? { onDelta } : {})
   });
   const askCarefully = async () => {
     const deep = roleSettings(settings, 'deep');
@@ -65,7 +65,7 @@ async function requestDesktopDecision(request, settings, key, instructions, mess
   }
   const repaired = await request(settings, key,
     instructions + '\nReturn one complete JSON object. Include status and an actions array. Use no markdown.',
-    messages, image, signal, { maxOutputTokens: 768, deadlineMs: 30000, reasoningEffort: 'low', task: 'desktop-repair', taskId });
+    messages, image, signal, { maxOutputTokens: 768, deadlineMs: 30000, reasoningEffort: 'low', hard: true, task: 'desktop-repair', taskId });
   try { parseDesktopDecision(repaired); }
   catch { throw new Error('The model returned an invalid desktop plan. No actions were run.'); }
   return repaired;

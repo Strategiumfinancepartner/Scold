@@ -1,6 +1,6 @@
 const { ipcMain } = require('electron');
 const { compactPageObservation } = require('./page-observation');
-const { requestModel, providerDestination, warmConnection, groqTokenLimit } = require('./model-client');
+const { requestModel, providerDestinations, warmConnection, groqTokenLimit } = require('./model-client');
 const { assessRisk, fastDecision, fastSettings, roleSettings } = require('./decision-models');
 const { validatePlan: checkPlan } = require('./plan-validation');
 const { completeShape, refinePlan } = require('./plan-quality');
@@ -141,32 +141,32 @@ function registerPlanner({ readSettings, modelKey, getMemoryContext = () => '', 
         Array.isArray(payload?.observations) && payload.observations.length === 1 &&
         String(payload.observations[0]).startsWith('Selected Office file (')) {
       const office = selectedOfficePlan(prompt, payload.selectedOfficeKind);
-      if (office) return { output: JSON.stringify(office), provider: providerDestination(settings) };
+      if (office) return { output: JSON.stringify(office), provider: providerDestinations(settings) };
     }
     // An explicit command already selects the desktop route. The screen agent
     // still validates the command and obtains the required preview approval.
     if (!payload?.ledger?.length && (/^\/desktop(?:\s|$)/i.test(prompt) || explicitlyTargetsDesktop(prompt, payload?.selectedDesktopTarget)) && !payload?.verifyCompletion &&
         !(Array.isArray(payload?.observations) && payload.observations.length)) {
       return { output: JSON.stringify({ route: 'desktop', reply: 'I’ll use the Windows desktop.', steps: [], continue: false }),
-        provider: providerDestination(settings) };
+        provider: providerDestinations(settings) };
     }
     if (!payload?.ledger?.length && !payload?.verifyCompletion && !payload?.recovery && !(payload?.observations || []).length) {
       if (!(Array.isArray(payload?.history) && payload.history.length) && !String(payload?.workspaceContext || '').trim()) {
         const artifact = simpleArtifactPlan(prompt);
-        if (artifact) return { output: JSON.stringify(artifact), provider: providerDestination(settings) };
+        if (artifact) return { output: JSON.stringify(artifact), provider: providerDestinations(settings) };
       }
       const app = prompt.match(/^(?:please\s+)?(?:open|launch|start)\s+(notepad|calculator|explorer|word|excel|powerpoint|chrome|google chrome|edge|microsoft edge)(?:\s+(?:on|in)\s+(?:windows|this pc|my pc))?[.!?]?$/i);
       if (app) return { output: JSON.stringify({ route: 'tools', reply: 'Opening ' + app[1] + '.', steps: [{ tool: 'open_app', args: { name: app[1] } }], continue: false }),
-        provider: providerDestination(settings) };
+        provider: providerDestinations(settings) };
       const explicitLaunch = prompt.match(/^(?:please\s+)?(?:open|launch|start)\s+(.+?)\s+(?:on|in)\s+(?:windows|this pc|my pc)[.!?]?$/i);
       if (explicitLaunch) {
         const name = explicitLaunch[1].trim().replace(/^the\s+/i, '').replace(/\s+(?:app|application)$/i, '').trim();
         if (name && name.length <= 120) return { output: JSON.stringify({ route: 'tools', reply: 'Opening ' + name + '.',
-          steps: [{ tool: 'open_app', args: { name } }], continue: false }), provider: providerDestination(settings) };
+          steps: [{ tool: 'open_app', args: { name } }], continue: false }), provider: providerDestinations(settings) };
       }
       const url = prompt.match(/^(?:open|navigate to)\s+(https?:\/\/\S+)$/i);
       if (url) return { output: JSON.stringify({ route: 'tools', reply: 'Opening the requested page.', steps: [{ tool: 'open_url', args: { url: url[1] } }], continue: false }),
-        provider: providerDestination(settings) };
+        provider: providerDestinations(settings) };
       const heading = prompt.match(/^(?:use the managed (chrome|edge) browser to )?(?:navigate to|open) (https?:\/\/\S+) and read the page heading[.!]?$/i);
       if (heading) {
         try {
@@ -174,7 +174,7 @@ function registerPlanner({ readSettings, modelKey, getMemoryContext = () => '', 
           if (['http:', 'https:'].includes(address.protocol) && !address.username && !address.password) {
             const args = { url: address.href, ...(heading[1] ? { browser: heading[1].toLowerCase() } : {}) };
             return { output: JSON.stringify({ route: 'tools', reply: 'Reading the requested page heading.',
-              steps: [{ tool: 'browser_navigate', args }], continue: false }), provider: providerDestination(settings) };
+              steps: [{ tool: 'browser_navigate', args }], continue: false }), provider: providerDestinations(settings) };
           }
         } catch {}
       }
@@ -226,7 +226,7 @@ function registerPlanner({ readSettings, modelKey, getMemoryContext = () => '', 
     const cacheKey = !ledger.length && !payload?.verifyCompletion && !payload?.recovery && !observations.length
       ? cache.key({ provider: settings.provider, model: settings.model, roles: settings.roleModels, input: input.slice(input.indexOf('\n')), history }) : null;
     const cached = cacheKey && cache.get(cacheKey);
-    if (cached) return { output: cached, provider: providerDestination(settings) };
+    if (cached) return { output: cached, provider: providerDestinations(settings) };
     const requestKey = taskId ? event.sender.id + ':' + taskId : null;
     const controller = new AbortController();
     let earlyCount = 0, earlyOpen = taskMode === 'act' && !!taskId;
@@ -273,7 +273,7 @@ function registerPlanner({ readSettings, modelKey, getMemoryContext = () => '', 
         let providerRepaired = false;
         try {
           output = await requestModel(planSettings, key, instructions, messages, null, controller.signal,
-            { responseFormat: 'json', reasoningEffort: effort, maxOutputTokens, deadlineMs: 25000, task: 'planning', taskId,
+            { responseFormat: 'json', reasoningEffort: effort, maxOutputTokens, deadlineMs: 25000, hard: needsThought(prompt, payload), task: 'planning', taskId,
               onWaiting, onProviderFallback: provider => event.sender.send?.('fluffy:agent:progress', { taskId, text: 'Continuing with ' + provider + '.' }),
               onDelta: onReplyDelta });
         } catch (error) {
@@ -297,12 +297,12 @@ function registerPlanner({ readSettings, modelKey, getMemoryContext = () => '', 
           // JSON-only instruction because Groq can reject constrained repairs
           // with HTTP 400 before returning any completion.
           output = await requestModel(planSettings, key, repairInstructions, repairMessages,
-            null, controller.signal, { reasoningEffort: 'low', maxOutputTokens: repairTokens, deadlineMs: 25000 });
+            null, controller.signal, { hard: true, reasoningEffort: 'low', maxOutputTokens: repairTokens, deadlineMs: 25000 });
           try { validatePlan(output, prompt, hasArtifactContext); } catch (error) { throw invalidGroqPlanError(error.message); }
         }
       }
       if (!output) output = await requestModel(planSettings, key, instructions, messages, null, controller.signal,
-        { onWaiting, onProviderFallback: provider => event.sender.send?.('fluffy:agent:progress', { taskId, text: 'Continuing with ' + provider + '.' }), responseFormat: 'json', reasoningEffort: needsThought(prompt, payload) ? 'medium' : 'low', deadlineMs: 30000, task: 'planning', taskId, onDelta: onReplyDelta });
+        { onWaiting, onProviderFallback: provider => event.sender.send?.('fluffy:agent:progress', { taskId, text: 'Continuing with ' + provider + '.' }), responseFormat: 'json', reasoningEffort: needsThought(prompt, payload) ? 'medium' : 'low', deadlineMs: 30000, hard: needsThought(prompt, payload), task: 'planning', taskId, onDelta: onReplyDelta });
       if (!groq) {
         let issue = '';
         try { refinePlan(validatePlan(output, prompt, hasArtifactContext), { connected, planOnly }); } catch (error) { issue = error.message; }
@@ -311,7 +311,7 @@ function registerPlanner({ readSettings, modelKey, getMemoryContext = () => '', 
           ' Correct this issue. Return one complete JSON object with valid required tool arguments and no markdown.',
           [...messages, { role: 'assistant', content: String(output).slice(0, 3000) },
             { role: 'user', content: 'Correct the invalid plan for the original request. Return JSON only.' }],
-          null, controller.signal, { responseFormat: 'json', deadlineMs: 30000, task: 'plan-repair', taskId });
+          null, controller.signal, { responseFormat: 'json', deadlineMs: 30000, hard: true, task: 'plan-repair', taskId });
       }
       const refine = value => refinePlan(validatePlan(value, prompt, hasArtifactContext), { connected, ledger, planOnly, verifying: payload?.verifyCompletion === true && payload?.recovery !== true });
       {
@@ -321,7 +321,7 @@ function registerPlanner({ readSettings, modelKey, getMemoryContext = () => '', 
             '\nCorrect the next step using the observed action ledger. Avoid repeating completed or uncertain writes. Return a valid plan.',
             [...messages, { role: 'assistant', content: String(output).slice(0, 3000) },
               { role: 'user', content: 'Decision checks: ' + assessment.problems.join(' ') }],
-            null, controller.signal, { responseFormat: 'json', maxOutputTokens, deadlineMs: 20000, task: 'decision-repair', taskId });
+            null, controller.signal, { responseFormat: 'json', maxOutputTokens, deadlineMs: 20000, hard: true, task: 'decision-repair', taskId });
           assessment = assessPlan(refine(output), ledger);
           if (!assessment.accepted) throw new Error('The proposed action repeats a failed or uncertain step. No new action was run. ' + assessment.problems.slice(0, 2).join(' '));
         }
@@ -334,7 +334,7 @@ function registerPlanner({ readSettings, modelKey, getMemoryContext = () => '', 
         validateInput(tool, step.args.args);
       }
       if (cacheKey && !controller.signal.aborted) cache.put(cacheKey, output);
-      return { output, provider: providerDestination(settings) };
+      return { output, provider: providerDestinations(settings) };
     } catch (error) {
       if (expired) throw new Error('Groq did not finish the plan within a minute. Try again, or add a free Gemini key in Settings so that Scold can switch by itself.');
       throw error;

@@ -229,6 +229,10 @@
           </label>
           <ul id="saved-keys" class="saved-keys" aria-label="Saved API keys"></ul>
           <label class="settings-check"><input id="auto-switch" type="checkbox"> Switch models and providers automatically</label>
+          <label class="settings-label" id="model-use-row" hidden>Use my models to
+            <select id="model-use"><option value="saver">Make free limits last (recommended)</option><option value="best">Get the best answers first</option></select>
+            <small class="muted">Everyday requests start with the first model below. Hard tasks start with Gemini 3.8 Flash when you have a Gemini key.</small>
+          </label>
           <ol id="switch-order" class="switch-order" aria-label="Order in which models are used" hidden></ol>
           <p id="auto-switch-note" class="muted"></p>
         </div>

@@ -17,6 +17,7 @@ test('Electron main confirms an exact sensitive control and rejects a stale targ
     dialog: { showMessageBox: async (_window, options) => { dialogs.push(options); return { response: allow ? 0 : 1 }; } }
   };
   const originalLoad = Module._load;
+  let titleAfter = '';
   try {
     Module._load = function (request, parent, isMain) {
       if (request === 'electron') return electron;
@@ -28,7 +29,7 @@ test('Electron main confirms an exact sensitive control and rejects a stale targ
           child.emit('close', 0);
         });
         else child.stdin.on('data', () => setImmediate(() => {
-          nativeActions++; child.stdout.write('action:1\nok\n'); child.emit('close', 0);
+          nativeActions++; source.name = titleAfter || source.name; child.stdout.write('action:1\nok\n'); child.emit('close', 0);
         }));
         return child;
       } };
@@ -76,6 +77,11 @@ test('Electron main confirms an exact sensitive control and rejects a stale targ
     const result = await (await planSensitiveClick())();
     assert.equal(result.count, 1);
     assert.equal(nativeActions, 1);
+
+    titleAfter = '*Changed by the action';
+    label = 'Send message';
+    assert.equal((await (await planSensitiveClick())()).windowName, titleAfter, 'a new title does not mean the window closed');
+    nativeActions = 1; titleAfter = '';
 
     label = 'Send message';
     const changedScreen = await planSensitiveClick();

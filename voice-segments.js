@@ -23,17 +23,17 @@ function normalise(samples) {
   const gain = peak > 0 ? Math.min(30, 0.6 / peak) : 1;
   return gain > 1 ? samples.map(value => value * gain) : samples;
 }
-function createSegmenter({ silenceMs = 500, prerollMs = 600, maxMs = 20000 } = {}) {
+function createSegmenter({ silenceMs = 500, pauseMs = 224, prerollMs = 600, maxMs = 20000 } = {}) {
   const levels = [], preroll = [], recent = [];
-  let phrase = null, voiced = 0, quiet = 0;
-  const reset = () => { phrase = null; voiced = quiet = 0; recent.length = 0; };
+  let phrase = null, voiced = 0, quiet = 0, paused = false, heardBefore = 0;
+  const reset = () => { phrase = null; voiced = quiet = heardBefore = 0; paused = false; recent.length = 0; };
+  function join(frames) { const samples = new Float32Array(frames.length * FRAME); frames.forEach((frame, index) => samples.set(frame, index * FRAME)); return normalise(samples); }
   function finish() {
-    const frames = phrase, enough = voiced >= 4, extra = Math.max(0, Math.floor((quiet - 300) / FRAME_MS)), quietMs = quiet;
+    const frames = phrase, enough = voiced >= 4, extra = Math.max(0, Math.floor((quiet - 300) / FRAME_MS)), quietMs = quiet, same = paused;
     reset();
     if (!enough) return null;
-    const kept = frames.slice(0, Math.max(1, frames.length - extra)), samples = new Float32Array(kept.length * FRAME);
-    kept.forEach((frame, index) => samples.set(frame, index * FRAME));
-    return { samples: normalise(samples), quietMs };
+    // same: nothing was said since the last pause, so what was heard up to there is everything.
+    return { samples: join(frames.slice(0, Math.max(1, frames.length - extra))), quietMs, same };
   }
   return {
     get active() { return !!phrase; },
@@ -55,7 +55,13 @@ function createSegmenter({ silenceMs = 500, prerollMs = 600, maxMs = 20000 } = {
       phrase.push(frame);
       if (voice) voiced++;
       quiet = loud ? 0 : quiet + FRAME_MS;
+      if (loud) paused = false;
       if (quiet >= silenceMs || phrase.length * FRAME_MS >= maxMs) return { level, phrase: finish() };
+      // A short stop may be the end of the sentence. Listening to it now saves the wait later.
+      if (!paused && quiet >= pauseMs && voiced >= 4 && (!heardBefore || voiced - heardBefore >= 8)) {
+        paused = true; heardBefore = voiced;
+        return { level, pause: { samples: join(phrase), quietMs: quiet } };
+      }
       return { level };
     }
   };

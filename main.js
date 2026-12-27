@@ -33,7 +33,8 @@ const { explainConnection } = require('./connection-diagnosis');
 const registerDesktop = require('./desktop');
 const { registerBrowser, resolveBrowserExecutable } = require('./browser');
 const { createWindowsLink, launchRequest } = require('./windows-link');
-const { registerDocuments, readDocument, getChosenFolder, warmAppCatalog, searchInstalledApps } = require('./documents');
+const { registerDocuments, findApp, openInstalledApplication, useEarlyStarts, readDocument, getChosenFolder, warmAppCatalog, searchInstalledApps } = require('./documents');
+const { createEarlyActions } = require('./early-actions');
 const { registerArtifacts } = require('./artifacts');
 const { registerPlanner } = require('./planner');
 const { loadBundledPlugins, registerPlugins } = require('./plugin-sdk');
@@ -154,6 +155,10 @@ const quickActions = createQuickActions({ onTimer: item => {
 const virtualMachines = createVirtualMachines();
 const pcControl = createPcControl({ helperPath: () => nativePath('FluffyDesktop.exe'), openExternal: url => shell.openExternal(url), quick: quickActions, online: () => require('electron').net.isOnline(),
   onError: error => { if (Notification.isSupported()) new Notification({ title: 'Scold could not shut down this PC', body: String(error.message).slice(0, 200) }).show(); } });
+const earlyActions = createEarlyActions({ find: findApp, open: openInstalledApplication, settings: target => pcControl.run({ action: 'settings', target }), windows: pcControl.list, control: pcControl.window });
+useEarlyStarts(earlyActions.reuse);
+ipcMain.handle('fluffy:early:start', (_event, step) => process.platform === 'win32' ? earlyActions.start(step || {}) : null);
+ipcMain.handle('fluffy:early:back', (_event, id) => earlyActions.takeBack(id));
 ipcMain.handle('fluffy:pc:control', (_event, request) => pcControl.run(request || {}));
 ipcMain.handle('fluffy:machines:list', () => virtualMachines.list());
 ipcMain.handle('fluffy:machines:start', (_event, name) => virtualMachines.start(name));

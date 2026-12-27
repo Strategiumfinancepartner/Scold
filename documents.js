@@ -102,6 +102,19 @@ async function findStartMenuShortcut(query) {
   }).filter(item => item.score >= 45).sort((a, b) => b.score - a.score);
   return ranked[0]?.file || null;
 }
+// What a name stands for, before anything is opened. When the sentence may still go on ("Visual Studio … Code"),
+// a longer name that starts the same way means waiting for the rest.
+const builtInApps = ['notepad', 'calculator', 'word', 'excel', 'powerpoint', 'explorer', 'firefox', 'visual studio code'];
+async function findApp(requestedName, sure = true) {
+  const name = normalizeAppName(requestedName), alias = appAliases[name] || name;
+  if (!name || ['chrome', 'edge'].includes(alias)) return null;
+  const known = builtInApps.includes(alias), entries = await appCatalog.list().catch(() => []);
+  if (entries.some(item => { const other = normalizeAppName(item.name); return other.startsWith(name + ' and ') || !sure && other.startsWith(name + ' '); })) return null;
+  if (known) return { key: alias, name: alias === 'explorer' ? 'file explorer' : alias };
+  const match = await appCatalog.resolve(requestedName).catch(() => ({}));
+  return match.item && !/\b(?:uninstall|remove|reset|repair)\b/i.test(match.item.name) ? { key: match.item.id, name: match.item.name } : null;
+}
+let startedEarly = async () => null;
 async function openInstalledApplication(requestedName, selectedId = '') {
   if (selectedId) {
     const match = await appCatalog.resolve('', selectedId);
@@ -205,7 +218,9 @@ function registerDocuments(getWindow) {
       if (error) throw new Error(error);
       return { opened: path.basename(picked.filePaths[0]).replace(/\.exe$/i, ''), launchRequested: true };
     }
-    return openInstalledApplication(name, String(selectedId || '').slice(0,60));
+    const target = selectedId ? { key: String(selectedId) } : await findApp(name);
+    const running = target && await startedEarly(target.key);
+    return running || openInstalledApplication(name, String(selectedId || '').slice(0,60));
   });
   ipcMain.handle('fluffy:files:open-url', async (_event, value) => {
     const url = new URL(String(value));
@@ -214,4 +229,5 @@ function registerDocuments(getWindow) {
   });
 }
 module.exports = { registerDocuments, extractDocumentText, readDocument, getChosenFolder: () => chosenFolder,
+  findApp, openInstalledApplication, useEarlyStarts: reuse => { startedEarly = reuse; },
   warmAppCatalog: () => appCatalog.list(), searchInstalledApps: query => appCatalog.search(String(query || '').slice(0, 120)) };

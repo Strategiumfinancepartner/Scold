@@ -455,8 +455,8 @@ async function findDesktopTarget(targetApp) {
     if (!globalThis.ScoldWindowTargets?.windowsNamed(list(), targetApp).length) {
       try {
         await window.fluffy.openApp(targetApp);
-        for (let i = 0; i < 10 && !(isSubmittingTask && submissionCancelled); i++) {
-          await new Promise(resolve => setTimeout(resolve, 300)); await refreshWindows();
+        for (let i = 0; i < 20 && !(isSubmittingTask && submissionCancelled); i++) {
+          await new Promise(resolve => setTimeout(resolve, 150)); await refreshWindows();
           if (match()) return match();
         }
       } catch {}

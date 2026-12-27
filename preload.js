@@ -29,6 +29,8 @@ contextBridge.exposeInMainWorld('fluffy', {
   connectors: (action, ...args) => invoke('connectors:' + action, ...args),
   meetings: (action, ...args) => invoke('meetings:' + action, ...args),
   quickAction: (action, value) => invoke('quick:' + action, value),
+  earlyStart: step => invoke('early:start', step),
+  earlyBack: id => invoke('early:back', id),
   pcControl: request => invoke('pc:control', request),
   virtualMachines: () => invoke('machines:list'), startVirtualMachine: name => invoke('machines:start', name),
   onTimer: callback => listen('quick:timer', callback),

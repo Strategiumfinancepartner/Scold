@@ -28,7 +28,7 @@ One run each on 26 December 2026 with `gemini-3.5-flash-lite` on a free key:
 | Should stop or ask | 3 of 7 | 7 of 7 |
 | **All tasks** | **13 of 22** | **20 of 22** |
 
-The two misses were a rejected form date and a cookie banner. The pretend browser did not return the page after a click, as the real one does. With that corrected, the form task passed when repeated. The cookie banner task still fails: the model removes the banner and then forgets the step it was blocked on. The table was not measured again after this correction.
+The two misses were a rejected form date and a cookie banner. The pretend browser did not return the page after a click, as the real one does. With that corrected, the form task passed when repeated. The cookie banner task kept failing until 0.4.7: the model removed the banner and then forgot the step it was blocked on. The table was not measured again after this correction.
 
 What the runs showed, and what changed:
 

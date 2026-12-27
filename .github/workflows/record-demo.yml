@@ -1,0 +1,58 @@
+name: Record the Windows demo
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths: ['scripts/record-demo.js', '.github/workflows/record-demo.yml']
+permissions:
+  contents: write
+jobs:
+  record:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx install-electron
+      - run: npm run prestart
+      - name: Prepare the screen
+        shell: pwsh
+        run: |
+          choco install ffmpeg -y --no-progress | Select-Object -Last 2
+          try { Set-DisplayResolution -Width 1280 -Height 720 -Force } catch { "Resolution unchanged: $_" }
+          Remove-Item "$env:PUBLIC\Desktop\*.lnk", "$env:USERPROFILE\Desktop\*.lnk" -ErrorAction SilentlyContinue
+          (New-Object -ComObject Shell.Application).MinimizeAll()
+      - name: Keep Notepad beside Scold
+        shell: pwsh
+        run: |
+          @'
+          Add-Type 'using System;using System.Runtime.InteropServices;public class W{[DllImport("user32.dll")]public static extern bool MoveWindow(IntPtr h,int x,int y,int w,int t,bool r);}'
+          for ($i = 0; $i -lt 1500; $i++) {
+            $p = Get-Process notepad -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1
+            if ($p) { [W]::MoveWindow($p.MainWindowHandle, 40, 60, 620, 500, $true); break }
+            Start-Sleep -Milliseconds 80
+          }
+          '@ | Set-Content "$env:RUNNER_TEMP\place.ps1"
+          Start-Process pwsh -WindowStyle Hidden -ArgumentList '-File', "$env:RUNNER_TEMP\place.ps1"
+      - name: Record
+        shell: pwsh
+        run: node_modules\electron\dist\electron.exe scripts\record-demo.js 2>&1 | Tee-Object -FilePath work\demo.log
+        timeout-minutes: 5
+      - name: Hand over the recording
+        if: always()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Remove-Item work\demo\profile-* -Recurse -Force -ErrorAction SilentlyContinue
+          Copy-Item work\demo.log work\demo\
+          foreach ($file in Get-ChildItem work\demo -File) {
+            $body = @{ encoding = 'base64'; content = [Convert]::ToBase64String([IO.File]::ReadAllBytes($file.FullName)) } | ConvertTo-Json
+            $body | Set-Content "$env:RUNNER_TEMP\blob.json"
+            $sha = gh api "repos/$env:GITHUB_REPOSITORY/git/blobs" --input "$env:RUNNER_TEMP\blob.json" --jq .sha
+            "::notice title=demo::$($file.Name) $sha"
+          }

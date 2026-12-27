@@ -117,7 +117,7 @@ async function main() {
     });
     await passed('editing keys work', async () => {
       const keys = (...names) => names.map(key => ({ type: 'key', key }));
-      assert.deepEqual(await act(app, [{ type: 'click', on: 'noteAt' }, ...keys('CTRL+A'), { type: 'type', text: 'one two' }]), { ok: true, error: '' });
+      assert.deepEqual(await act(app, [{ type: 'click', on: 'noteAt' }, ...keys('CTRL+HOME', 'CTRL+SHIFT+END'), { type: 'type', text: 'one two' }]), { ok: true, error: '' });
       assert.deepEqual(await act(app, keys('HOME', 'DELETE', 'CTRL+ARROWRIGHT', 'SHIFT+END', 'SHIFT+DELETE', 'SPACE')), { ok: true, error: '' });
       assert.equal(app.state().note, 'ne  '); assert.ok(app.state().deletes >= 1);
     });

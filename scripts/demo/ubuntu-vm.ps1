@@ -20,30 +20,14 @@ users:
     lock_passwd: false
     plain_text_passwd: demo
 write_files:
-  # Large letters are easier to read in a recording.
-  - path: /etc/default/grub.d/99-screen.cfg
-    content: |
-      GRUB_CMDLINE_LINUX="fbcon=font:TER16x32"
   - path: /etc/sysctl.d/99-quiet.conf
     content: |
       kernel.printk = 1 1 1 1
-  - path: /etc/systemd/system/demo-ready.service
-    content: |
-      [Unit]
-      After=getty@tty1.service multi-user.target
-      ConditionKernelCommandLine=fbcon=font:TER16x32
-      [Service]
-      Type=oneshot
-      ExecStart=/bin/sh -c "sleep 6; echo DEMO-READY > /dev/ttyS0"
-      [Install]
-      WantedBy=graphical.target
 runcmd:
-  - update-grub
   - touch /home/sara/.hushlogin
-  - systemctl enable demo-ready.service
   - systemctl disable --now snapd.service snapd.socket unattended-upgrades.service
-DEMO-END
-'@ -replace "`r", '' -replace 'DEMO-END', $(if ($env:VM_START -eq 'once') { "  - sh -c 'ls /usr/share/consolefonts > /dev/ttyS0; setfont -C /dev/tty1 -d Lat15-Fixed16 > /dev/ttyS0 2>&1; sleep 15; echo DEMO-READY > /dev/ttyS0'" } else { "power_state:`n  mode: reboot" }) | Set-Content -NoNewline "$Folder\user-data"
+  - sh -c 'sleep 15; echo DEMO-READY > /dev/ttyS0'
+'@ -replace "`r", '' | Set-Content -NoNewline "$Folder\user-data"
 "instance-id: demo`nlocal-hostname: ubuntu`n" | Set-Content -NoNewline "$Folder\meta-data"
 python -m pip install -q pycdlib
 @"
@@ -77,6 +61,5 @@ if ($Boot) {
   if ($i -ge 90) { Get-Content "$Folder\serial.log" -Tail 25 }
   foreach ($line in 'sara', 'demo', 'clear') { & $vbox controlvm $Name keyboardputstring "$line`n"; Start-Sleep 5 }
   & $vbox controlvm $Name screenshotpng work\demo\vm.png
-  Get-Content "$Folder\serial.log" -ErrorAction SilentlyContinue | Select-String 'Command line|font|psf|vmwgfx' | Select-Object -Last 15
   if ($i -ge 90) { throw 'Ubuntu did not finish starting.' }
 }

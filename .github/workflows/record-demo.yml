@@ -1,9 +1,6 @@
 name: Record the Windows demo
 on:
   workflow_dispatch:
-  push:
-    branches: ['claude/**']
-    paths: ['scripts/demo/**', 'scripts/record-demo.js', '.github/workflows/record-demo.yml']
 permissions:
   contents: write
 jobs:
@@ -11,8 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scene: [classroom]
-        start: [once, restart]
+        scene: [main, browser, voice, meeting, classroom]
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
@@ -34,8 +30,6 @@ jobs:
       - name: Prepare an Ubuntu virtual machine
         if: matrix.scene == 'classroom'
         shell: pwsh
-        env:
-          VM_START: ${{ matrix.start }}
         run: ./scripts/demo/ubuntu-vm.ps1 -Boot
       - name: Keep other windows beside Scold
         shell: pwsh
@@ -61,5 +55,5 @@ jobs:
             $body = @{ encoding = 'base64'; content = [Convert]::ToBase64String([IO.File]::ReadAllBytes($file.FullName)) } | ConvertTo-Json
             $body | Set-Content "$env:RUNNER_TEMP\blob.json"
             $sha = gh api "repos/$env:GITHUB_REPOSITORY/git/blobs" --input "$env:RUNNER_TEMP\blob.json" --jq .sha
-            "::notice title=demo::${{ matrix.scene }}-${{ matrix.start }}/$($file.Name) $sha"
+            "::notice title=demo::${{ matrix.scene }}/$($file.Name) $sha"
           }

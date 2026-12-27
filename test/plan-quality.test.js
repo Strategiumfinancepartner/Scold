@@ -28,6 +28,7 @@ test('a finished step is not repeated when the task is being checked', () => {
   const again = plan(['browser_navigate', { url: 'https://example.org/' }]), ledger = [ledgerEntry(again.steps[0], 'completed')];
   assert.equal(refinePlan(again, { ledger, verifying: true }).route, 'chat'); assert.equal(refinePlan(again, { ledger }).route, 'tools');
   assert.equal(refinePlan(again, { ledger: [ledgerEntry(again.steps[0], 'failed')], verifying: true }).route, 'tools');
+  assert.equal(refinePlan(again, { ledger: [...ledger, ledgerEntry({ tool: 'browser_click', args: { text: 'Accept all' } }, 'completed')], verifying: true }).route, 'tools', 'the page may have changed since');
 });
 test('harmless omissions are filled in locally, unusable plans are not', () => {
   assert.deepEqual(JSON.parse(completeShape('{"route":"chat","reply":"43.2"}')).steps, []);

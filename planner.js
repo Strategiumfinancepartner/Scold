@@ -307,7 +307,7 @@ function registerPlanner({ readSettings, modelKey, getMemoryContext = () => '', 
             { role: 'user', content: 'Correct the invalid plan for the original request. Return JSON only.' }],
           null, controller.signal, { responseFormat: 'json', deadlineMs: 30000, task: 'plan-repair', taskId });
       }
-      const refine = value => refinePlan(validatePlan(value, prompt, hasArtifactContext), { connected, ledger, planOnly, verifying: payload?.verifyCompletion === true });
+      const refine = value => refinePlan(validatePlan(value, prompt, hasArtifactContext), { connected, ledger, planOnly, verifying: payload?.verifyCompletion === true && payload?.recovery !== true });
       {
         let assessment = assessPlan(refine(output), ledger);
         if (!assessment.accepted) {

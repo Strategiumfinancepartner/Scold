@@ -50,7 +50,8 @@ function refinePlan(plan, { connected = null, ledger = [], verifying = false, pl
   }
   if (hasPlaceholder(plan.steps[0])) throw new Error('Invalid task plan: step 1 has a placeholder where a real value is needed. Read the missing value first or ask for it.');
   // Asked whether the task is done, a model may just open the same page again.
-  const done = step => isReadOnly(step) && ledger.filter(entry => entry.key === actionKey(step)).at(-1)?.status === 'completed';
+  // After another action the same page can show something new, so reading it again is useful.
+  const done = step => { const at = ledger.findLastIndex(entry => entry.key === actionKey(step)); return isReadOnly(step) && ledger[at]?.status === 'completed' && !ledger.slice(at + 1).some(entry => entry.status === 'completed' && !isReadOnly({ tool: entry.tool })); };
   if (verifying && plan.steps.every(done)) return { ...plan, route: 'chat', steps: [], continue: false };
   return plan;
 }

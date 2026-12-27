@@ -504,7 +504,7 @@ async function runAgentTask(text, history, answer, mode, officeContext = null, r
   delete answer.dataset.private;
   const workspaceContext = resumeCheckpoint?.workspaceContext || (typeof getActiveSpaceContext === 'function' ? getActiveSpaceContext() : '');
   const observations = resumeCheckpoint ? (resumeCheckpoint.observations || []).slice(-10) :
-    (officeContext ? ['Selected Office file (' + officeContext.kind + '): ' + officeContext.name + '\n' + officeContext.text] : []);
+    (officeContext ? [(officeContext.kind === 'file' ? 'Selected file: ' : 'Selected Office file (' + officeContext.kind + '): ') + officeContext.name + '\n' + officeContext.text] : []);
   const run = {
     stopped: false, resolveChoice: null, voicePlan,
     taskId: mcpTask?.taskId || resumeCheckpoint?.taskId || (window.crypto?.randomUUID?.() || ('task-' + Date.now() + '-' + Math.random().toString(36).slice(2))),
@@ -641,7 +641,7 @@ async function runAgentTask(text, history, answer, mode, officeContext = null, r
         verifyCompletion: verifying,
         recovery: recovering,
         ledger: run.ledger, selectedDesktopTarget: $('#screen-window-select')?.value || '',
-        selectedOfficeKind: officeContext?.kind || ''
+        selectedOfficeKind: officeContext && officeContext.kind !== 'file' ? officeContext.kind : ''
       }); } catch (error) {
         const note = run.stopped ? '' : globalThis.ScoldHandoff?.refusedPlan?.(error, observations);
         if (!note) throw error;

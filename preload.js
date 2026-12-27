@@ -61,6 +61,8 @@ contextBridge.exposeInMainWorld('fluffy', {
   warmModel: () => send('agent:warm'),
   cancelAgentTask: taskId => send('agent:cancel', String(taskId || '')),
   pickFile: () => invoke('files:pick'),
+  windowsLink: (action, ...args) => invoke('windows-link:' + action, ...args),
+  onOpenedWith: callback => listen('agent:opened-with', callback),
   pickOpenFile: () => invoke('files:pick-open'),
   openFolderFile: name => invoke('files:open-folder-file', name),
   pickFolder: () => invoke('files:folder'),

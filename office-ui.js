@@ -55,9 +55,9 @@ async function chooseOfficeFile(container, destination, run = null, local = fals
 }
 function showOfficeContext() {
   const bar = $('#office-context');
-  bar.hidden = !localOfficeFile;
+  bar.hidden = !localOfficeFile && !pendingOfficeContext;
   $('#office-context-label').textContent = pendingOfficeContext
-    ? 'Next connected request · ' + pendingOfficeContext.kind + ' · ' + pendingOfficeContext.name
+    ? pendingOfficeContext.kind === 'file' ? 'Goes with your next message · ' + pendingOfficeContext.name : 'Next connected request · ' + pendingOfficeContext.kind + ' · ' + pendingOfficeContext.name
     : localOfficeFile ? 'Selected locally · ' + localOfficeFile.kind + ' · ' + localOfficeFile.name : '';
 }
 function isLocalOfficeCommand(text) { return /^\/office(?:\s|$)/i.test(text); }
@@ -89,16 +89,29 @@ function parseOfficeCommand(text, file) {
   throw new Error('Use /office append, replace, cell, chart, pivot, slide, save, or save as with a matching Office file.');
 }
 async function takeOfficeContext(local = false) {
-  if (!pendingOfficeContext) return local ? localOfficeFile : null;
+  if (!pendingOfficeContext || local && pendingOfficeContext.kind === 'file') return local ? localOfficeFile : null;
   const file = pendingOfficeContext;
   const destination = local ? file.destination : await window.fluffy.officeDestination();
   if (pendingOfficeContext !== file) return null;
   if (destination !== file.destination) {
-    throw new Error('The model destination changed. Choose the Office file again before sending.');
+    throw new Error('The model destination changed. Choose the file again before sending.');
   }
   pendingOfficeContext = null; showOfficeContext(); return file;
 }
+// Scold was opened from a right-clicked file or from the taskbar. It prepares the message and waits for the person.
+async function openedWith(item) {
+  const input = $('#agent-input');
+  if (item?.type === 'notice') { toast(item.text); return; }
+  if (item?.type === 'file') {
+    try { pendingOfficeContext = { kind: 'file', name: item.name, text: item.text, destination: await window.fluffy.officeDestination() }; }
+    catch (error) { toast(error.message); return; }
+    $('#task-method').value = 'tools'; $('#task-method').dispatchEvent(new Event('change'));
+    showOfficeContext(); toast('Ask anything about ' + item.name + '.');
+  } else if (item?.type === 'draft' && !input.value.trim()) { input.value = item.text; input.dispatchEvent(new Event('input')); }
+  input.focus();
+}
 function initializeOfficePicker() {
+  window.fluffy.onOpenedWith?.(item => { void openedWith(item); });
   $('#office-open').onclick = async () => {
     if (activeAgentRun || activeScreenTask) { toast('Finish or stop the current task first.'); return; }
     $('#office-open').disabled = true;

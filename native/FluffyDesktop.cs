@@ -105,6 +105,7 @@ internal static class FluffyDesktop
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr window);
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr window);
+    [DllImport("user32.dll", EntryPoint = "SendMessageTimeoutW", CharSet = CharSet.Unicode)] private static extern IntPtr ReadWindowText(IntPtr window, uint message, IntPtr size, StringBuilder text, uint flags, uint timeout, out IntPtr result);
     [DllImport("user32.dll")] private static extern bool IsZoomed(IntPtr window);
     [DllImport("user32.dll")] private static extern bool ShowWindowAsync(IntPtr window, int command);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
@@ -928,6 +929,13 @@ internal static class FluffyDesktop
         if (info.IsPassword || info.ControlType != ControlType.Edit && info.ControlType != ControlType.ComboBox && info.ControlType != ControlType.Spinner) return "";
         if (SensitiveWorkflowLabel.IsMatch(name)) return "";
         string value = (element.GetCachedPropertyValue(ValuePattern.ValueProperty, true) as string ?? "").Trim();
+        // Older lists tell their chosen line only as window text.
+        if (value.Length == 0 && info.ControlType == ControlType.ComboBox && info.NativeWindowHandle != 0)
+        {
+            StringBuilder chosen = new StringBuilder(200);
+            IntPtr length;
+            if (ReadWindowText(new IntPtr(info.NativeWindowHandle), 0xD, new IntPtr(chosen.Capacity), chosen, 2, 300, out length) != IntPtr.Zero) value = chosen.ToString().Trim();
+        }
         return value == name ? "" : value.Length > 120 ? value.Substring(0, 120) + "\u2026" : value;
     }
     private static void ListElements(IntPtr window, Rect frame, int imageWidth, int imageHeight)

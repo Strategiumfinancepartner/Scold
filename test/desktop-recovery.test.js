@@ -49,6 +49,11 @@ test('looking at the same page again points to the step that is still open', () 
   const says = reply => keepGoing({ route: 'chat', reply, steps: [] }, ['a', 'b', 'c']);
   assert.match(says('Checking the page content to confirm.'), /no step in the plan/); assert.match(says('I’ll open the page now.'), /no step/); assert.equal(says('They close at 9:30 pm.'), ''); assert.equal(says('Opened the file and saved it.'), '');
 });
+test('the same page is not read a third time in a row', () => {
+  const policy = require('../decision-policy'), look = { tool: 'browser_read_page', args: {} }, entry = (step, status) => policy.ledgerEntry(step, status), once = [entry(look, 'uncertain'), entry(look, 'completed')];
+  assert.equal(policy.assessPlan({ steps: [look] }, once).accepted, true); assert.match(policy.assessPlan({ steps: [look] }, [...once, ...once]).problems[0], /twice in a row/);
+  assert.equal(policy.assessPlan({ steps: [look] }, [...once, ...once, entry({ tool: 'browser_click', args: { text: 'Next' } }, 'completed')]).accepted, true);
+});
 test('a refused plan leads to another way, twice at most', () => {
   const error = Error('The proposed action repeats a failed or uncertain step. No new action was run. Already completed open_app. Use its recorded result.');
   const first = refusedPlan(error, []); assert.match(first, /Already completed open_app/); assert.ok(refusedPlan(error, [first])); assert.equal(refusedPlan(error, [first, first]), ''); assert.equal(refusedPlan(Error('Add an API key.'), []), '');

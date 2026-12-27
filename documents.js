@@ -213,5 +213,5 @@ function registerDocuments(getWindow) {
     await shell.openExternal(url.toString()); return { opened: url.toString() };
   });
 }
-module.exports = { registerDocuments, extractDocumentText, getChosenFolder: () => chosenFolder,
+module.exports = { registerDocuments, extractDocumentText, readDocument, getChosenFolder: () => chosenFolder,
   warmAppCatalog: () => appCatalog.list(), searchInstalledApps: query => appCatalog.search(String(query || '').slice(0, 120)) };

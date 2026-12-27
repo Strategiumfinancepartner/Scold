@@ -30,7 +30,8 @@ const { connectRealtime } = require('./realtime-connect');
 const { checkSetup } = require('./setup-check');
 const registerDesktop = require('./desktop');
 const { registerBrowser, resolveBrowserExecutable } = require('./browser');
-const { registerDocuments, getChosenFolder, warmAppCatalog, searchInstalledApps } = require('./documents');
+const { createWindowsLink, launchRequest } = require('./windows-link');
+const { registerDocuments, readDocument, getChosenFolder, warmAppCatalog, searchInstalledApps } = require('./documents');
 const { registerArtifacts } = require('./artifacts');
 const { registerPlanner } = require('./planner');
 const { loadBundledPlugins, registerPlugins } = require('./plugin-sdk');
@@ -504,6 +505,24 @@ const closeManagedBrowsers = registerBrowser({
   }
 });
 registerDocuments(() => agentWindow);
+const windowsLink = createWindowsLink({ app, available: process.platform === 'win32' && app.isPackaged && !storeCopy });
+ipcMain.handle('fluffy:windows-link:status', () => windowsLink.status());
+ipcMain.handle('fluffy:windows-link:set', (_event, name, on) => windowsLink.set(String(name), on === true));
+// Opened from the taskbar menu or from a file's right-click menu. Returns false when it was a plain start.
+async function handleLaunch(argv) {
+  const request = launchRequest(argv);
+  if (!request) return false;
+  if (request.type === 'talk') { showAgent(true); return true; }
+  let payload = request;
+  if (request.type === 'file') {
+    try { payload = { type: 'file', ...await readDocument(request.path) }; }
+    catch (error) { payload = { type: 'notice', text: error.code === 'ENOENT' ? 'That file is no longer there.' : String(error.message || 'The file could not be read.').slice(0, 200) }; }
+  }
+  showAgent();
+  const tell = () => agentWindow?.webContents.send('fluffy:agent:opened-with', payload);
+  if (agentWindow?.webContents.isLoading()) agentWindow.webContents.once('did-finish-load', tell); else tell();
+  return true;
+}
 registerArtifacts(() => agentWindow);
 registerWorkspace({ getChosenFolder });
 registerOffice({ getWindow: () => agentWindow, getSettings: readSettings });
@@ -576,7 +595,7 @@ async function startMcpBridge() {
 
 if (!instance) app.quit();
 else {
-  app.on('second-instance', () => showAgent());
+  app.on('second-instance', (_event, argv) => { void handleLaunch(argv).then(done => { if (!done) showAgent(); }); });
   app.whenReady().then(async () => {
     if (packagedSmokePhase) {
       try {
@@ -664,6 +683,8 @@ else {
       if (!globalShortcut.register(keys, run)) startupNotices.push('Another app uses ' + keys.replaceAll('Control', 'Ctrl') + ', so it will not ' + purpose + '. Use the tray menu instead.');
     }
     showStartupNotices();
+    try { windowsLink.taskbar(); } catch {}
+    void handleLaunch(process.argv);
   }).catch(error => {
     if (packagedSmokePhase || mcpSmokeProfileArgument) {
       console.error((packagedSmokePhase ? 'SCOLD_INSTALLED_SMOKE_FAILED ' : 'SCOLD_MCP_SMOKE_FAILED ') + String(error.message || error).slice(0, 240));

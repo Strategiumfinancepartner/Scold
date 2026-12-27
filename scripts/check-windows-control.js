@@ -152,6 +152,16 @@ async function main() {
       assert.deepEqual(await act({ handle }, [{ type: 'uia_type', elementId: page.id, expectedName: page.name, text: '\nMilk', ...at }, { type: 'key', key: 'CTRL+S' }], { backgroundControl: true }), { ok: true, error: '' });
       await delay(500); assert.equal(fs.readFileSync(file, 'utf8').replace(/\r/g, ''), 'Kept line\nMilk');
     });
+    await passed('an app opened mid-sentence is used by the task, or closed again on a change of mind', async () => {
+      const { createEarlyActions } = require('../early-actions'), { createPcControl } = require('../pc-control'), pc = createPcControl({ helperPath: () => helper });
+      const early = createEarlyActions({ find: async name => ({ key: name, name }), windows: pc.list, control: pc.window, settings: async () => {},
+        open: async name => { running.push(spawn('notepad.exe', [], { stdio: 'ignore' })); return { opened: name, launchRequested: true }; } });
+      const pads = async () => (await pc.list()).filter(item => /^notepad$/i.test(item.program)), before = (await pads()).length;
+      const begun = Date.now(), first = await early.start({ kind: 'app', name: 'notepad', sure: true }); console.log('   asked Windows to open it after ' + (Date.now() - begun) + ' ms');
+      const back = await early.takeBack(first.id); assert.equal(back.closed, true); await delay(300); assert.equal((await pads()).length, before, 'only the new window was closed');
+      await early.start({ kind: 'app', name: 'notepad', sure: true }); assert.equal((await early.reuse('notepad')).startedEarly, true);
+      for (let i = 0; i < 20 && (await pads()).length === before; i++) await delay(200); assert.equal((await pads()).length, before + 1, 'it opened once');
+    });
     await passed('spoken volume and desktop commands are accepted by Windows', async () => {
       const quick = require('../quick-actions').createQuickActions();
       for (const [name, value] of [['volume-up'], ['volume-down'], ['volume-set', 30], ['desktop']]) assert.equal(await quick.pc(name, value), true);

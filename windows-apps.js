@@ -86,7 +86,11 @@ class AppCatalog {
     Object.assign(this,{discoverStart,discoverShortcuts,now,ttl}); this.entries=null; this.pending=null; this.expires=0;
   }
   async list(refresh=false) {
-    if (!refresh && this.entries && this.now()<this.expires) return this.entries;
+    if (!refresh && this.entries) {
+      // Asking Windows takes a second or more, so a list that got old is renewed in the background.
+      if (this.now()>=this.expires && !this.pending) this.list(true).catch(()=>{});
+      return this.entries;
+    }
     if (this.pending) return this.pending;
     this.pending=(async()=>{
       const results=await Promise.allSettled([this.discoverStart(),this.discoverShortcuts()]);
@@ -100,7 +104,11 @@ class AppCatalog {
     try {return await this.pending;} finally {this.pending=null;}
   }
   async search(query='',refresh=false) {return rankApps(await this.list(refresh),query).map(publicApp);}
-  async resolve(query,id='') {return chooseApp(await this.list(),query,id);}
+  async resolve(query,id='') {
+    const old=this.now()>=this.expires, match=chooseApp(await this.list(),query,id);
+    // It may have been installed since then.
+    return match.item || !old ? match : chooseApp(await (this.pending || this.list(true)),query,id);
+  }
 }
 async function launchCatalogApp(item, openPath, spawnProcess=spawn) {
   if (item.kind==='shortcut') {

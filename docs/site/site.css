@@ -85,3 +85,4 @@ footer{padding:46px max(5vw,20px);border-top:1px solid var(--line);font-size:15.
 .band:not(.hero) h2,.show,#app .real,.play,.cards>div,.steps li{animation:rise linear both;animation-timeline:view();animation-range:entry 0% entry 90%}.show,#app .real{animation-name:lift}
 .bars .bar i{transform-origin:0 0;animation:fill linear both;animation-timeline:view();animation-range:entry 0% cover 35%}
 @keyframes rise{from{transform:translateY(16px)}}@keyframes lift{from{transform:translateY(24px)}}@keyframes fill{from{transform:scaleX(.05)}}}}
+#early .view{height:auto;min-height:0;padding:22px 22px}#early .sheet{height:auto;min-height:0;border-radius:14px;padding-bottom:20px}#early .sheet p{margin-bottom:12px}

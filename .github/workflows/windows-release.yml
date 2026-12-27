@@ -103,15 +103,16 @@ jobs:
           body: |
             Electron desktop release for Windows.
 
-            New in 0.5.0:
-            - Scold follows the window it works in as it changes. It notices dialogs, errors and finished pages at once, and looks again only when it needs to.
-            - Step in at any time by typing or speaking: "pause", "continue", "undo that", "skip this", "let me do it", or a new direction.
-            - Harmless steps start while the rest of the plan is still being written.
-            - Better control of classic, WPF and Electron apps: unnamed fields, sliders and greyed-out buttons are understood, and typed text is read back.
-            - A surprise question stops the remaining steps. Windows permission prompts are handed to you.
-            - Tasks keep their goal, finished steps, windows, files and notes across apps and after a restart.
-            - Setup finds Ollama and LM Studio models on your PC, and failed connections explain what to do.
-            - The Meeting window checks that everything is ready and shows what has worked in real calls on your PC.
+            New in 0.6.0:
+            - Scold starts while you are still talking. Say "open Notepad and write a list" and Notepad opens before you finish.
+            - Change your mind mid-sentence: "open Word, no, Excel" closes the Word window it just opened and opens Excel. "Never mind" drops the request.
+            - Only opening an app or a Settings page starts early. Typing, sending, deleting and paying wait for the whole sentence. You can turn this off under More voice options.
+            - Answers about 0.3 seconds sooner after each spoken phrase, and finds apps without waiting for Windows.
+            - Early start is for English on Windows. It was tested with a computer voice.
+
+            In 0.5.0:
+            - Scold follows the window it works in, takes corrections while it works, handles more kinds of apps, and keeps tasks across a restart.
+            - Setup finds Ollama and LM Studio models on your PC, and the Meeting window checks that everything is ready.
 
             In 0.4.7:
             - Control of windows, volume, brightness, dark mode and power by voice or text, a "start at sign-in" setting, and "Ask Scold" in the right-click menu of documents.

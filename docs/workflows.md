@@ -13,6 +13,10 @@ For a stopped task, use the resume control on its task card. If an action was in
 
 Click the animated Fluffy icon in the desktop corner or press Ctrl+Shift+Space. The companion stays available when you minimize or hide the frameless chat. Click the microphone or press Ctrl+Shift+D to toggle Windows dictation. Interim text appears near the input. Final text is inserted into the composer so you can edit it before sending. Settings can enable spoken replies when a matching local voice is available. During Voice conversation, Scold speaks complete reply sentences as they arrive from streaming providers; providers that do not stream text are spoken after the response finishes.
 
+### Start while you are talking
+
+Scold can open the app you name before the sentence is over, and closes it again if you change your mind. See the [user guide](user-guide.md#start-while-you-are-talking).
+
 ### Quick voice commands
 
 These run at once, by voice or text, without an AI model. The words are fixed and in English.

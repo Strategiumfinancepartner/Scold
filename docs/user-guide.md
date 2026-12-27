@@ -70,7 +70,7 @@ The optional fast decision and vision verifier model names must be available thr
 
 Open **Settings** and choose **Companion** to choose an image or restore the built-in cloud. Drag the handle beneath the cloud to move it. The app remembers its position and appearance on this PC.
 
-Press the cloud, the microphone or **Ctrl+Shift+D** and say what you want. Scold starts by itself when you stop talking, without Enter or a button. Say “stop” or press **Esc twice** (or **Ctrl+Shift+Backspace**) to stop the current task, or say something new to change it. **Ctrl+Shift+Space** opens the chat and **Ctrl+K** starts a new one. If Scold could not hear you clearly and the request might send, delete or pay for something, it asks aloud and you answer yes or no.
+Press the cloud, the microphone or **Ctrl+Shift+D** and say what you want. Scold starts by itself, often before you finish, without Enter or a button. Say “stop” or press **Esc twice** (or **Ctrl+Shift+Backspace**) to stop the current task, or say something new to change it. **Ctrl+Shift+Space** opens the chat and **Ctrl+K** starts a new one. If Scold could not hear you clearly and the request might send, delete or pay for something, it asks aloud and you answer yes or no.
 
 For work in other apps, Scold uses the window of the app you name and opens the app if it is closed. If it cannot tell which window you mean, it asks. Allow **Let Scold use my whole screen** under **More options** to skip that on a PC with one display; pictures of the screen then go to your AI provider while a task runs. Sending, deleting and paying are still confirmed. During a spoken task in another app the window shrinks to a small bar.
 
@@ -81,6 +81,20 @@ To type by voice instead, choose **More options → More voice options → Type 
 Voice needs no setup. Scold uses your saved Groq key for speech recognition, or your Gemini key if there is no Groq key, and tells you the first time which service receives your microphone audio. Without either key it uses Windows recognition, which runs on this PC, needs an installed speech language and often gets free speech wrong. English, Urdu, Hindi and mixed speech are recognised automatically. Online recognition can consume API quota. To change the engine, microphone or language, or to keep audio on this PC, open **More options** and expand **More voice options**.
 
 Two more engines are available and are new, so expect rough edges. **Whisper · on device server** uses a `whisper-server` that you run on this PC at `http://127.0.0.1:8178/v1/audio/transcriptions`. **OpenAI Live · natural conversation** listens while it speaks; it needs a saved OpenAI key, streams your microphone to OpenAI while it is on, and OpenAI bills that audio.
+
+### Start while you are talking
+
+Say “open Notepad and write a shopping list”. Notepad opens while you are still speaking, and the list is written once the sentence is complete.
+
+Say “open Word, no, Excel, and make a budget” and Scold closes the Word window it just opened and opens Excel. “Never mind” at the end drops the request.
+
+- **Only opening starts early.** An app or a Windows Settings page can be closed again. Typing, sending, deleting, buying and everything else waits for the whole sentence.
+- **The words must be complete.** Scold waits for the next step (“and write …”) or a short pause, and for a name that fits one app. “If”, “when”, “later”, “tomorrow” and “don’t” mean that nothing starts early.
+- **It closes only its own window.** A window that was open before, or one with unsaved text marked by a star, stays open. If the app opened as a tab in a window you already had, that tab stays too.
+- **It needs “Just do it”.** With “Ask me before each step” nothing starts early. Turn it off under **More voice options → Start while I am still talking**.
+- **English only for now**, and only on Windows. Chrome and Edge wait, because browser tasks use Scold’s own browser window. OpenAI Live does not use this.
+
+With Gemini or Groq recognition, Scold also listens at your first short pause, and once during a long sentence, so an answer is ready sooner. This can use up to five extra speech requests a minute. A local Whisper server has no such limit.
 
 Online recognition transcribes short speech segments after a pause. It can make mistakes with accents, names and mixed speech. Low-confidence transcripts may need correction before Scold acts. Stop voice or hide Scold to stop microphone capture. A network connection is required for Gemini and Groq transcription.
 

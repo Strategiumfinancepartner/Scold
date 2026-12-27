@@ -132,6 +132,7 @@
                   <details class="voice-advanced">
                     <summary>More voice options</summary>
                     <label><input type="checkbox" id="voice-autostart"> Start listening when Scold opens</label>
+                    <label title="Opens the app you name before you finish the sentence, and closes it again if you change your mind."><input type="checkbox" id="voice-early" checked> Start while I am still talking</label>
                   <label><input type="checkbox" id="voice-wake"> Only respond after “Hey Scold”</label>
                   <label>Microphone
                     <select id="voice-microphone"><option value="">Windows default</option></select>
@@ -496,6 +497,7 @@
   <script src="realtime-voice.js"></script>
   <script src="agent-voice.js"></script>
   <script src="steering.js"></script>
+  <script src="early-start.js"></script>
   <script src="voice-conversation.js"></script>
   <script src="artifact-ui.js"></script>
   <script src="workflow.js"></script>

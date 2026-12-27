@@ -926,13 +926,13 @@ async function runAgentTask(text, history, answer, mode, officeContext = null, r
             opened = await window.fluffy.openApp(step.args.name, step.args.appId);
             if (opened?.launchRequested && window.fluffy.listDesktopTargets) {
               let observed = '';
-              for (let attempt=0; attempt<3 && !run.stopped; attempt++) {
+              for (let attempt=0; attempt<6 && !run.stopped; attempt++) {
                 try {
                   const targets = await window.fluffy.listDesktopTargets();
                   const id = globalThis.ScoldWindowTargets?.suggestWindow(targets.windows, opened.opened);
                   if (id) { observed = targets.windows.find(w => w.id === id)?.name || ''; break; }
                 } catch { break; }
-                if (attempt<2) await new Promise(resolve => setTimeout(resolve, 500));
+                if (attempt<5) await new Promise(resolve => setTimeout(resolve, 200));
               }
               opened = { ...opened, windowObserved: !!observed, ...(observed ? { windowName: observed } : {}) };
             }

@@ -2,21 +2,23 @@
 
 ## Scold, Freefall and Skydive at a glance
 
-**Checked December 26, 2026.** Nobody has run the three products on the same tasks and the same PC. Each number below comes from a different test, so no row shows a winner on speed or accuracy. "Not found" means that a search did not turn it up, not that it does not exist.
+**Checked December 27, 2026.** Nobody has run the three products on the same tasks and the same PC. Each number below comes from a different test, so no row shows a winner on speed or accuracy. "Not found" means that a search did not turn it up, not that it does not exist.
 
 | | Scold | Freefall | Skydive |
 | --- | --- | --- | --- |
-| Published speed | 0.9 s median to choose a step (own test, one Gemini model) | Not found for Windows | About 2 minutes a task, against 11 for OpenAI's older interface (OpenAI's own test) |
-| Published accuracy | See [BENCHMARKS.md](../BENCHMARKS.md): choosing steps and whole tasks on a pretend computer | Not found | "Similar" to the older interface; no score given |
-| Sees the screen | Still pictures and Windows control names | Still pictures and control names | Live video |
+| Published speed | 0.9 s median to choose a step (own test, one Gemini model) | 3.4 to 3.8 s median for a whole small task with its best models (own test) | About 2 minutes a task, against 11 for OpenAI's older interface (OpenAI's own test) |
+| Published accuracy | See [BENCHMARKS.md](../BENCHMARKS.md): 26 of 27 longer tasks on a pretend computer (0.4.7) | 26 of 30 runs with its best models, on small practice tasks | "Similar" to the older interface; no score given |
+| Sees the screen | Notices changes at once, then takes a new picture; control names | Sends a new picture whenever the screen changes; control names | Live video |
+| Acts before you finish speaking | Opens the app or Settings page you name | Yes, and with more kinds of steps | Live |
+| Takes that back when you correct yourself mid-sentence | Yes, closes the window it opened | Not found in its README | Not found |
 | Voice | Several engines, can be interrupted | Yes | Live speech and vision together, the strongest of the three |
 | Model | Your own key, or a local model | Your own key, or a local model | OpenAI's, with a ChatGPT plan |
-| Systems | Windows; previews for Mac and Linux | Mac first; Windows builds exist | Mac and Windows |
+| Systems | Windows; previews for Mac and Linux | Mac first; Windows and Linux in preview | Mac and Windows |
 | Attends a meeting for you | Yes, tested on a pretend meeting only | Not found | Not found |
 | Warns you while you work yourself | Yes, [Scold Guard](scold-guard.md) | Not found | Not found |
 | Source code | Open | Open | Closed |
 
-**Where Scold is behind.** Skydive watches live video and reacts while it acts. Scold looks, acts and looks again. Freefall is more mature on the Mac. Scold has no result from a public benchmark such as OSWorld.
+**Where Scold is behind.** Skydive watches live video and reacts while it acts. Scold looks, acts and looks again. Freefall is more mature on the Mac, starts more kinds of steps while you talk, and has a live mode that hears, watches and acts in one session. Scold has no result from a public benchmark such as OSWorld.
 
 **A correction.** Earlier notes on this project credited Freefall with typing into a field in 46 ms without a model and 1,232 ms with one. Those figures belong to [Parachute](https://github.com/villgass77888/parachute), a fork, measured on an M1 Pro Mac with a simulated app.
 

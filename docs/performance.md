@@ -1,5 +1,18 @@
 # Performance and decision quality
 
+## From speech to action
+
+Version 0.6.0, measured on 27 December 2026 in the real app with a computer voice as microphone and Gemini speech recognition on a free key. One run each on Linux, so opening the app itself is not included.
+
+| Sentence | What happened |
+| --- | --- |
+| “Open Notepad, and write a shopping list with milk and eggs.” | Notepad was asked for about 0.7 seconds before the last word, and 1.5 seconds before the task started |
+| “Open Word. No, Excel, and make a weekly budget.” | Word was asked for about 2.3 seconds before the last word, then taken back for Excel. The task received “Open Excel and make a weekly budget.” |
+
+Recognition now begins 224 ms after the voice stops instead of 512 ms, and that answer is used if nothing else is said. This saves about 0.3 seconds on every phrase, usually without an extra request. When Google was busy, a slower model answered and the gain was smaller.
+
+The rules that decide this were checked with sentences that must not start anything, such as “open the wait list”, “open Notepad when the meeting ends” and “open Command and Conquer”. Opening and closing a real Notepad window is part of the Windows checks.
+
 ## Whole tasks
 
 ### Version 0.5.0

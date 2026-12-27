@@ -68,7 +68,7 @@ function stopVoiceConversation(reason = '') {
   conversationVoice = null;
   session.ended = true; session.stopBargeIn?.();
   if (typeof dropHeldSpeech === 'function') dropHeldSpeech(session);
-  clearTimeout(session.finalTimer); cancelVoicePreview(session);
+  settleEarlyStep(session, ''); clearTimeout(session.finalTimer); cancelVoicePreview(session);
   (typeof stopSelectedVoice === 'function' ? stopSelectedVoice(session.id) : window.fluffy.stopVoice(session.id)).catch(() => {});
   if (typeof cancelStreamingAgentReply === 'function') cancelStreamingAgentReply();
   else window.speechSynthesis?.cancel();
@@ -79,6 +79,49 @@ function stopVoiceConversation(reason = '') {
   if (button) { button.textContent = 'Start voice conversation'; button.setAttribute('aria-pressed', 'false'); }
   // Keep the reason on screen when voice stops by itself.
   if (status) { status.hidden = !reason; status.textContent = reason; }
+}
+// Starts the first step while the person is still talking, if that step can be undone.
+function mayStartEarly() {
+  return !!globalThis.ScoldEarly && !!window.fluffy.earlyStart && document.querySelector('#voice-early')?.checked !== false && $('#task-mode').value === 'act' &&
+    globalThis.scoldInMeeting !== true && !isSubmittingTask && !activeAgentRun && !activeScreenTask;
+}
+function hearEarlyStep(session, text, { paused = false, steady: complete = false, confidence } = {}) {
+  const early = globalThis.ScoldEarly;
+  if (!early || !window.fluffy.earlyStart) return;
+  if (session.early) {
+    const wanted = early.stillWanted(session.early.step, text);
+    // One odd guess of the recogniser is not a change of mind.
+    if (wanted) session.earlyDoubt = 0;
+    else if (paused || (session.earlyDoubt = (session.earlyDoubt || 0) + 1) >= 2) takeBackEarlyStep(session);
+  }
+  if (session.early || (session.earlyTries || 0) >= 3 || confidence < 0.72 || !mayStartEarly()) return;
+  const step = early.readEarly(text, { paused }), key = step ? step.kind + ':' + step.name.toLowerCase() : '';
+  // Words that are still being recognised can change, so they must be heard the same way twice.
+  const steady = paused || complete || session.earlyKey === key;
+  session.earlyKey = key;
+  if (!step || !steady) return;
+  session.earlyTries = (session.earlyTries || 0) + 1;
+  const mine = session.early = { step, name: '' };
+  mine.done = Promise.resolve(window.fluffy.earlyStart(step)).then(started => {
+    if (started) mine.name = started.name;
+    else if (session.early === mine) session.early = null;
+    return started;
+  }, () => { if (session.early === mine) session.early = null; return null; });
+  clearTimeout(session.earlyTimer);
+  session.earlyTimer = setTimeout(() => { if (session.early === mine) takeBackEarlyStep(session); }, 20000);
+}
+function takeBackEarlyStep(session) {
+  const mine = session.early;
+  clearTimeout(session.earlyTimer); session.early = null; session.earlyKey = ''; session.earlyDoubt = 0;
+  if (!mine) return;
+  void mine.done.then(started => started && window.fluffy.earlyBack(started.id)).then(result => {
+    if (result?.closed && conversationVoice === session && !isSubmittingTask && !activeAgentRun && !activeScreenTask) $('#voice-conversation-status').textContent = 'Listening · Closed ' + result.name + ' again';
+  }).catch(() => {});
+}
+// The sentence is complete: the started step now belongs to the task, or is taken back.
+function settleEarlyStep(session, request) {
+  if (session.early && !globalThis.ScoldEarly.stillWanted(session.early.step, request)) takeBackEarlyStep(session);
+  clearTimeout(session.earlyTimer); session.early = null; session.earlyKey = ''; session.earlyTries = 0;
 }
 function prepareVoicePreview(session, text, delay = 700) {
   const key = voiceTextKey(text);
@@ -177,7 +220,7 @@ function receiveConversationVoice(event) {
     const busy = activeAgentRun || activeScreenTask || isSubmittingTask;
     const command = globalThis.ScoldVoiceTurns?.wakeCommand(text);
     if (command != null) {
-      if (event.type === 'partial') { status.textContent = 'Listening · ' + text; return; }
+      if (event.type === 'partial') { status.textContent = 'Listening · ' + text; if (command) hearEarlyStep(session, command, event); return; }
       session.awakeUntil = Date.now() + 20000;
       if (!command) { status.textContent = 'Listening · go ahead'; return; }
       text = command; key = voiceTextKey(text);
@@ -195,6 +238,7 @@ function receiveConversationVoice(event) {
     session.confirming = '';
     if (reply) {
       status.textContent = 'Listening · speak or type at any time';
+      settleEarlyStep(session, reply === 'yes' ? request : '');
       if (reply === 'yes' && !routeVoiceDirection(request)) { void sendTask(request); acknowledgeSoon(session); }
       return;
     }
@@ -204,7 +248,7 @@ function receiveConversationVoice(event) {
     const answering = typeof activeAgentRun !== 'undefined' && activeAgentRun?.voiceApproval;
     if (doubt && !(answering && globalThis.ScoldVoiceTurns.approvalAnswer(text))) {
       clearTimeout(session.finalTimer); cancelVoicePreview(session);
-      if (doubt === 'unclear') { status.textContent = 'Listening · I did not catch that. Please say it again.'; return; }
+      if (doubt === 'unclear') { settleEarlyStep(session, ''); status.textContent = 'Listening · I did not catch that. Please say it again.'; return; }
       session.confirming = [...session.parts, text].join(' '); session.parts = [];
       status.textContent = 'Did you say “' + session.confirming + '”? Say yes or no.';
       speakAgentReply('Did you say: ' + session.confirming + '?', true);
@@ -248,6 +292,7 @@ function receiveConversationVoice(event) {
     clearTimeout(session.finalTimer);
     cancelVoicePreview(session);
     session.parts = [];
+    settleEarlyStep(session, '');
     status.textContent = 'Listening · Task stopped';
     routeVoiceDirection(text);
     return;
@@ -258,11 +303,12 @@ function receiveConversationVoice(event) {
     routeVoiceDirection(text); return;
   }
   const combined = [...session.parts, text].join(' ').trim();
+  hearEarlyStep(session, combined, { paused: event.type === 'final' || event.paused === true, steady: event.steady === true, confidence: event.confidence });
   status.textContent = 'Listening · ' + combined;
-  if (event.type === 'partial') { window.fluffy.warmModel?.(); prepareVoicePreview(session, combined); return; }
+  if (event.type === 'partial') { window.fluffy.warmModel?.(); if (!event.paused && !event.steady) prepareVoicePreview(session, combined); return; }
   session.parts.push(text);
   // The words are final, so plan during the pause that follows them.
-  prepareVoicePreview(session, session.parts.join(' '), 60);
+  prepareVoicePreview(session, globalThis.ScoldEarly?.corrected(session.parts.join(' ')) ?? session.parts.join(' '), 60);
   clearTimeout(session.finalTimer);
   const finishTurn = () => {
     if (conversationVoice !== session) return;
@@ -273,7 +319,11 @@ function receiveConversationVoice(event) {
       session.finalTimer = setTimeout(finishTurn, 150); return;
     }
     if (session.awakeUntil) session.awakeUntil = Date.now() + 20000;
-    const request = session.parts.join(' ').trim();
+    const said = session.parts.join(' ').trim(), request = globalThis.ScoldEarly?.corrected(said) ?? said;
+    settleEarlyStep(session, request);
+    if (globalThis.ScoldEarly?.cancelled(said)) {
+      session.parts = []; cancelVoicePreview(session); status.textContent = 'Listening · Okay, never mind'; return;
+    }
     const prepared = session.preview?.key === voiceTextKey(request) ? session.preview.promise : null;
     session.parts = [];
     if (prepared) {

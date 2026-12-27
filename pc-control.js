@@ -132,6 +132,8 @@ function createPcControl({ platform = process.platform, helperPath = () => '', o
     return { message: 'This PC will ' + what + ' in ' + minutes + (minutes === 1 ? ' minute' : ' minutes') + ', if Scold is still open. Say “cancel the shutdown” to stop it.', minutes };
   }
   return {
+    list: windows,
+    window: (handle, action) => helper('--window', handle, action),
     async run({ action, target, value } = {}) {
       if (!actions.includes(action)) throw refuse('Unknown action.');
       if (platform !== 'win32') throw refuse('This works on Windows only.');

@@ -40,7 +40,10 @@ jobs:
           Start-Process pwsh -WindowStyle Hidden -ArgumentList '-File', "$env:RUNNER_TEMP\place.ps1"
       - name: Record
         shell: pwsh
-        run: node_modules\electron\dist\electron.exe scripts\record-demo.js 2>&1 | Tee-Object -FilePath work\demo.log
+        run: |
+          New-Item -ItemType Directory -Force work\demo | Out-Null
+          node_modules\electron\dist\electron.exe scripts\record-demo.js 2>&1 | Tee-Object -FilePath work\demo.log
+          exit $LASTEXITCODE
         timeout-minutes: 5
       - name: Hand over the recording
         if: always()

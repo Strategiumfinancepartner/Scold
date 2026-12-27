@@ -20,15 +20,10 @@ users:
     lock_passwd: false
     plain_text_passwd: demo
 write_files:
-  # A plain text screen, without start-up messages, is easier to read in a recording.
-  - path: /etc/modprobe.d/plain-screen.conf
-    content: |
-      blacklist vmwgfx
-      blacklist vboxvideo
+  # Large letters are easier to read in a recording.
   - path: /etc/default/grub.d/99-screen.cfg
     content: |
-      GRUB_GFXMODE=640x480
-      GRUB_GFXPAYLOAD_LINUX=640x480
+      GRUB_CMDLINE_LINUX="fbcon=font:TER16x32"
   - path: /etc/sysctl.d/99-quiet.conf
     content: |
       kernel.printk = 1 1 1 1
@@ -36,7 +31,7 @@ write_files:
     content: |
       [Unit]
       After=getty@tty1.service multi-user.target
-      ConditionPathExists=/etc/demo-prepared
+      ConditionKernelCommandLine=fbcon=font:TER16x32
       [Service]
       Type=oneshot
       ExecStart=/bin/sh -c "sleep 6; echo DEMO-READY > /dev/ttyS0"
@@ -44,12 +39,11 @@ write_files:
       WantedBy=graphical.target
 runcmd:
   - update-grub
-  - touch /home/sara/.hushlogin /etc/demo-prepared
+  - touch /home/sara/.hushlogin
   - systemctl enable demo-ready.service
   - systemctl disable --now snapd.service snapd.socket unattended-upgrades.service
-power_state:
-  mode: reboot
-'@ -replace "`r", '' | Set-Content -NoNewline "$Folder\user-data"
+DEMO-END
+'@ -replace "`r", '' -replace 'DEMO-END', $(if ($env:VM_START -eq 'once') { "  - sh -c 'ls /usr/share/consolefonts > /dev/ttyS0; setfont -C /dev/tty1 -d Lat15-Fixed16 > /dev/ttyS0 2>&1; sleep 15; echo DEMO-READY > /dev/ttyS0'" } else { "power_state:`n  mode: reboot" }) | Set-Content -NoNewline "$Folder\user-data"
 "instance-id: demo`nlocal-hostname: ubuntu`n" | Set-Content -NoNewline "$Folder\meta-data"
 python -m pip install -q pycdlib
 @"
@@ -68,21 +62,21 @@ iso.write(r'$Folder' + '\\seed.iso')
 & $vbox setextradata global GUI/SuppressMessages all
 & $vbox setextradata global GUI/MaxGuestResolution any
 & $vbox setextradata $Name GUI/ShowMiniToolBar false
+& $vbox setextradata $Name GUI/Scale true
 foreach ($bar in 'MenuBar', 'StatusBar') { & $vbox setextradata $Name "GUI/$bar/Enabled" false }
 if ($Boot) {
   # Start it and sign in, as the person would, before the recording begins.
   # The build machine sometimes refuses to create a virtual machine the first time.
   for ($try = 1; $try -le 5; $try++) {
-    & $vbox startvm $Name --type $(if ($env:VM_START -eq 'separate') { 'headless' } else { 'gui' }); Start-Sleep 6
+    & $vbox startvm $Name --type gui; Start-Sleep 6
     if ((& $vbox showvminfo $Name --machinereadable) -match '^VMState="running"') { break }
     if ($try -eq 5) { throw 'The virtual machine could not start.' }
     Get-Process VirtualBoxVM -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 10
   }
-  for ($i = 0; $i -lt 50; $i++) { Start-Sleep 5; if ((Get-Content "$Folder\serial.log" -Raw -ErrorAction SilentlyContinue) -match 'DEMO-READY') { "Ready after $($i * 5) seconds"; break } }
-  if ($i -ge 50) { Get-Content "$Folder\serial.log" -Tail 25 }
+  for ($i = 0; $i -lt 90; $i++) { Start-Sleep 5; if ((Get-Content "$Folder\serial.log" -Raw -ErrorAction SilentlyContinue) -match 'DEMO-READY') { "Ready after $($i * 5) seconds"; break } }
+  if ($i -ge 90) { Get-Content "$Folder\serial.log" -Tail 25 }
   foreach ($line in 'sara', 'demo', 'clear') { & $vbox controlvm $Name keyboardputstring "$line`n"; Start-Sleep 5 }
-  if ($env:VM_START -eq 'separate') { & $vbox startvm $Name --type separate; Start-Sleep 8 }
   & $vbox controlvm $Name screenshotpng work\demo\vm.png
-  Get-Content "$Folder\serial.log" -ErrorAction SilentlyContinue | Select-String 'framebuffer|drm|simple|vesa|Command line' | Select-Object -Last 12
-  if ($i -ge 50) { throw 'Ubuntu did not finish starting.' }
+  Get-Content "$Folder\serial.log" -ErrorAction SilentlyContinue | Select-String 'Command line|font|psf|vmwgfx' | Select-Object -Last 15
+  if ($i -ge 90) { throw 'Ubuntu did not finish starting.' }
 }

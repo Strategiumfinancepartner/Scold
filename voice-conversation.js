@@ -104,7 +104,11 @@ function prepareVoicePreview(session, text, delay = 700) {
 function routeVoiceDirection(text) {
   const direction = String(text || '').trim();
   if (!direction) return false;
-  if (isVoiceStopCommand(direction)) {
+  // Pause, undo, skip and "let me do it" act at once and keep the task.
+  const order = globalThis.ScoldSteering?.readOrder(direction) || { kind: 'direction', direction };
+  if (activeScreenTask && !['stop', 'direction'].includes(order.kind)) return steerScreenTask(activeScreenTask, order);
+  if (!activeScreenTask && (activeAgentRun || isSubmittingTask) && order.kind === 'resume') { toast('Scold is already working on it.'); return true; }
+  if (order.kind === 'stop' || !activeScreenTask && ['pause', 'takeover'].includes(order.kind) && (activeAgentRun || isSubmittingTask) || isVoiceStopCommand(direction)) {
     queuedVoiceDirection = ''; queuedVoiceCheckpoint = null;
     if (isSubmittingTask && !activeAgentRun && !activeScreenTask) submissionCancelled = true;
     stopAgentRun();
@@ -112,19 +116,12 @@ function routeVoiceDirection(text) {
     return true;
   }
   if (activeScreenTask) {
-    activeScreenTask.pendingDirections.push(direction);
-    activeScreenTask.pendingDirections = activeScreenTask.pendingDirections.slice(-8);
-    cancelScreenExecution(activeScreenTask);
-    saveScreenTaskCheckpoint(activeScreenTask, 'ready');
-    if (activeScreenTask.busy && activeScreenTask.captureId) {
-      window.fluffy.cancelDesktopAnalysis?.(activeScreenTask.captureId);
-    }
-    toast('Direction queued for the next desktop step.');
-    return true;
+    return steerScreenTask(activeScreenTask, order);
   }
   if (activeAgentRun || isSubmittingTask) {
+    const said = order.direction || direction;
     const original = queuedVoiceDirection || activeAgentRun?.prompt || (isSubmittingTask ? submittingPrompt : '');
-    queuedVoiceDirection = (original ? original + '\nNew direction: ' : '') + direction +
+    queuedVoiceDirection = (original ? original + '\nNew direction: ' : '') + said +
       (original ? '\nContinue from the current state. Do not repeat completed actions. Verify any interrupted step before acting.' : '');
     queuedVoiceDirection = queuedVoiceDirection.slice(0, 16000);
     if (isSubmittingTask && !activeAgentRun) submissionCancelled = true;

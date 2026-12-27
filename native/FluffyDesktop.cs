@@ -22,6 +22,7 @@ public sealed class DesktopJob
     public bool allowTerminal { get; set; }
     public bool reportProgress { get; set; }
     public bool reportActionProgress { get; set; }
+    public string expect { get; set; }
     public int screenLeft { get; set; }
     public int screenTop { get; set; }
     public int screenWidth { get; set; }
@@ -146,6 +147,17 @@ internal static class FluffyDesktop
     [DllImport("user32.dll", SetLastError = true)] private static extern uint SendInput(uint count, Input[] inputs, int size);
     [DllImport("user32.dll")] private static extern bool SetProcessDpiAwarenessContext(IntPtr context);
     [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out Rect rect, int size);
+
+    private delegate void WinEvent(IntPtr hook, uint kind, IntPtr window, int item, int child, uint thread, uint time);
+    [StructLayout(LayoutKind.Sequential)] private struct Message { public IntPtr window; public uint message; public IntPtr wParam, lParam; public uint time; public Point point; public uint extra; }
+    [DllImport("user32.dll")] private static extern IntPtr SetWinEventHook(uint first, uint last, IntPtr module, WinEvent handler, uint process, uint thread, uint flags);
+    [DllImport("user32.dll")] private static extern bool UnhookWinEvent(IntPtr hook);
+    [DllImport("user32.dll")] private static extern int GetMessage(out Message message, IntPtr window, uint first, uint last);
+    [DllImport("user32.dll")] private static extern IntPtr DispatchMessage(ref Message message);
+    [DllImport("user32.dll")] private static extern bool PostThreadMessage(uint thread, uint message, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr OpenInputDesktop(uint flags, bool inherit, uint access);
+    [DllImport("user32.dll")] private static extern bool CloseDesktop(IntPtr desktop);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool GetUserObjectInformation(IntPtr item, int index, StringBuilder text, int size, out int needed);
 
     private static IntPtr target;
     private static int width, height;
@@ -546,6 +558,35 @@ internal static class FluffyDesktop
             throw new InvalidOperationException("A terminal is in front, so this needs a fresh preview and your review before anything is typed.");
     }
     private static string Json(bool value) { return value ? "true" : "false"; }
+    // Windows shows permission prompts and the lock screen on a desktop of their own, which no app can see or use.
+    private static bool IsSecureDesktop()
+    {
+        IntPtr desktop = OpenInputDesktop(0, false, 1);
+        if (desktop == IntPtr.Zero) return Marshal.GetLastWin32Error() == 5;
+        try
+        {
+            StringBuilder name = new StringBuilder(64);
+            int needed;
+            return GetUserObjectInformation(desktop, 2, name, name.Capacity * 2, out needed) && name.ToString().Equals("Winlogon", StringComparison.OrdinalIgnoreCase);
+        }
+        finally { CloseDesktop(desktop); }
+    }
+    // What the app is built with decides how much its controls tell.
+    private static string FrameworkOf(IntPtr window)
+    {
+        try
+        {
+            AutomationElement element = AutomationElement.FromHandle(window);
+            string name = element == null ? "" : element.Current.FrameworkId ?? "";
+            if (Regex.IsMatch(name, "^(?:Chrome|XAML|WPF|WinForm|Gecko|InternetExplorer|DirectUI)$")) return name;
+        }
+        catch (Exception) { }
+        StringBuilder kind = new StringBuilder(128);
+        GetClassName(window, kind, kind.Capacity);
+        string text = kind.ToString();
+        return text.StartsWith("Chrome_") ? "Chrome" : text.StartsWith("HwndWrapper[") ? "WPF" : text.StartsWith("WindowsForms") ? "WinForm" : text.StartsWith("Mozilla") ? "Gecko" :
+            text == "WinUIDesktopWin32WindowClass" || text == "ApplicationFrameWindow" ? "XAML" : "Win32";
+    }
     // Reports the chosen window (or the one in front) and where password managers show on a display.
     private static void InspectWindows(IntPtr window, Rect display)
     {
@@ -588,12 +629,18 @@ internal static class FluffyDesktop
                 }
             }
         }
-        Console.WriteLine("{\"private\":" + Json(IsPrivate(window)) + ",\"admin\":" + Json(IsProtected(window)) +
+        string program = ProgramOf(window);
+        Console.WriteLine("{\"secure\":" + Json(IsSecureDesktop()) + ",\"framework\":\"" + FrameworkOf(window) + "\",\"program\":" + new JavaScriptSerializer().Serialize(program) + ",\"private\":" + Json(IsPrivate(window)) + ",\"admin\":" + Json(IsProtected(window)) +
             ",\"terminal\":" + Json(IsTerminal(window)) + ",\"machine\":" + Json(IsMachine(window)) + ",\"files\":" + Json(ProgramOf(window).Equals("explorer", StringComparison.OrdinalIgnoreCase)) + ",\"areas\":[" + String.Join(",", areas.ToArray()) + "]}");
     }
+    // How the last step was done (control, pointer or keys) and whether the app showed the result.
+    private static string method = "", outcome = "";
     private static void Run(DesktopAction action)
     {
         CheckCancelled();
+        if (action.type == "key" || action.type == "type") method = "keys";
+        else if (!action.type.StartsWith("uia_")) method = "pointer";
+        else method = "control";
         if (strictBackground && (action.type == "uia_click" || action.type == "uia_type")) { RunBackgroundAccessible(action); return; }
         if (strictBackground && action.type != "uia_click" && action.type != "uia_type")
             throw new InvalidOperationException("This action needs foreground input. Turn off strict background control to continue.");
@@ -664,7 +711,25 @@ internal static class FluffyDesktop
         Thread.Sleep(40);
     }
     // Listing and finding walk the tree in the same order, so both use these limits.
-    private const int MaxVisited = 420, MaxLabels = 120, MaxWaiting = 600;
+    private const int MaxVisited = 900, MaxLabels = 120, MaxWaiting = 1200;
+    // Many apps forget to name their fields. The label beside it, its hint or its own id still says what it is.
+    private static string NameOf(AutomationElement element, AutomationElement.AutomationElementInformation info)
+    {
+        string name = (info.Name ?? String.Empty).Trim();
+        if (name.Length > 0 || info.IsPassword) return name;
+        ControlType kind = info.ControlType;
+        if (kind != ControlType.Edit && kind != ControlType.ComboBox && kind != ControlType.CheckBox && kind != ControlType.RadioButton &&
+            kind != ControlType.Slider && kind != ControlType.Spinner && kind != ControlType.Button) return "";
+        try
+        {
+            AutomationElement label = element.GetCurrentPropertyValue(AutomationElement.LabeledByProperty) as AutomationElement;
+            if (label != null) name = (label.Current.Name ?? "").Trim();
+        }
+        catch (ElementNotAvailableException) { }
+        if (name.Length == 0) name = (info.HelpText ?? "").Trim();
+        if (name.Length == 0) name = Regex.Replace(info.AutomationId ?? "", @"^\d+$", "").Trim();
+        return name.Length > 0 ? name : "Unnamed " + kind.ProgrammaticName.Replace("ControlType.", "");
+    }
     private static AutomationElement FindAccessible(DesktopAction action)
     {
         AutomationElement root = AutomationElement.FromHandle(fullDesktop ? GetForegroundWindow() : target);
@@ -675,6 +740,7 @@ internal static class FluffyDesktop
         cache.Add(AutomationElement.IsOffscreenProperty); cache.Add(AutomationElement.IsPasswordProperty);
         cache.Add(AutomationElement.ControlTypeProperty); cache.Add(AutomationElement.AutomationIdProperty);
         cache.Add(AutomationElement.IsEnabledProperty); cache.Add(AutomationElement.IsKeyboardFocusableProperty);
+        cache.Add(AutomationElement.HelpTextProperty);
         Queue<AutomationElement> pending = new Queue<AutomationElement>();
         pending.Enqueue(root.GetUpdatedCache(cache));
         TreeWalker walker = TreeWalker.ControlViewWalker;
@@ -688,7 +754,7 @@ internal static class FluffyDesktop
             {
                 var info = element.Cached;
                 Rect bounds = Bounds();
-                string name = (info.Name ?? "").Trim();
+                string name = NameOf(element, info);
                 if (!info.IsOffscreen && !info.IsPassword && info.IsEnabled && !info.BoundingRectangle.IsEmpty &&
                     info.BoundingRectangle.Left >= bounds.Left && info.BoundingRectangle.Top >= bounds.Top &&
                     info.BoundingRectangle.Right <= bounds.Right && info.BoundingRectangle.Bottom <= bounds.Bottom &&
@@ -789,11 +855,37 @@ internal static class FluffyDesktop
         AutomationElement element = FindAccessible(action);
         object pattern;
         if (element.TryGetCurrentPattern(InvokePattern.Pattern, out pattern))
-            ((InvokePattern)pattern).Invoke();
+        {
+            // Some apps answer only after the dialog that the button opened is closed again.
+            InvokePattern button = (InvokePattern)pattern;
+            Exception refused = null;
+            Thread press = new Thread(delegate() { try { button.Invoke(); } catch (Exception error) { refused = error; } });
+            press.IsBackground = true; press.Start(); press.Join(2500);
+            if (refused is ElementNotEnabledException) throw new InvalidOperationException("The control is switched off right now, so nothing was pressed.");
+            if (refused is ElementNotAvailableException) throw new InvalidOperationException("The accessible control is no longer available.");
+            if (refused is InvalidOperationException || refused is NotImplementedException)
+            {
+                if (strictBackground) throw new InvalidOperationException("This control does not support background activation. Turn off strict background control to continue.");
+                Point place = AccessiblePreviewPoint(element);
+                Run(new DesktopAction { type = "click", x = place.X, y = place.Y });
+                return;
+            }
+        }
         else if (element.TryGetCurrentPattern(TogglePattern.Pattern, out pattern))
-            ((TogglePattern)pattern).Toggle();
+        {
+            TogglePattern toggle = (TogglePattern)pattern;
+            ToggleState before = toggle.Current.ToggleState;
+            toggle.Toggle();
+            WaitFor(delegate { return toggle.Current.ToggleState != before; }, 600);
+            outcome = toggle.Current.ToggleState != before ? "confirmed" : "unconfirmed";
+        }
         else if (element.TryGetCurrentPattern(SelectionItemPattern.Pattern, out pattern))
-            ((SelectionItemPattern)pattern).Select();
+        {
+            SelectionItemPattern choice = (SelectionItemPattern)pattern;
+            choice.Select();
+            WaitFor(delegate { return choice.Current.IsSelected; }, 600);
+            outcome = choice.Current.IsSelected ? "confirmed" : "unconfirmed";
+        }
         else if (element.TryGetCurrentPattern(ExpandCollapsePattern.Pattern, out pattern))
         {
             ExpandCollapsePattern expansion = (ExpandCollapsePattern)pattern;
@@ -813,6 +905,35 @@ internal static class FluffyDesktop
         }
         Thread.Sleep(35);
     }
+    private static List<IntPtr> CaptionedWindows()
+    {
+        List<IntPtr> found = new List<IntPtr>();
+        uint process = ProcessOf(target);
+        EnumWindows(delegate(IntPtr item, IntPtr state)
+        {
+            if (IsWindowVisible(item) && (GetWindowLong(item, -16) & 0x00C00000) == 0x00C00000 && ProcessOf(item) == process) found.Add(item);
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
+    // The remaining steps were meant for what was in front before. A dialog that opens in between must not receive them.
+    private static void StopForNewWindow(HashSet<IntPtr> before, DesktopAction last, string expected)
+    {
+        bool canOpen = last.type == "key" || last.type.EndsWith("click");
+        for (int waited = 0; waited <= (canOpen ? 90 : 0); waited += 30)
+        {
+            foreach (IntPtr window in CaptionedWindows())
+            {
+                if (before.Contains(window)) continue;
+                string title = TitleOf(window);
+                before.Add(window);
+                if (!String.IsNullOrEmpty(expected) && title.IndexOf(expected, StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                throw new InvalidOperationException("A window opened: \"" + (title.Length > 120 ? title.Substring(0, 120) : title) + "\". The remaining steps were not run.");
+            }
+            if (canOpen && waited < 90) Thread.Sleep(30);
+        }
+    }
+    private static string Plain(string text) { return Regex.Replace(text ?? "", @"\s+", " ").Trim(); }
     private static void SetAccessibleValue(DesktopAction action)
     {
         AutomationElement element = FindAccessible(action);
@@ -821,7 +942,30 @@ internal static class FluffyDesktop
         {
             ValuePattern value = (ValuePattern)pattern;
             if (value.Current.IsReadOnly) throw new InvalidOperationException("The selected field is read-only.");
+            string before = value.Current.Value ?? "";
             value.SetValue(action.text);
+            string wanted = Plain(action.text);
+            WaitFor(delegate { return Plain(value.Current.Value) == wanted; }, 400);
+            string now = Plain(value.Current.Value);
+            // Apps may format what was entered, such as a phone number, so only a clear match is a proof.
+            outcome = now == wanted ? "confirmed" : "unconfirmed";
+            bool ignored = now != wanted && (now.Length == 0 || now == Plain(before));
+            // Some web and Electron fields take the value and drop it again. Typing replaces it like a person would.
+            if (!ignored || strictBackground || element.Current.ControlType != ControlType.Edit) return;
+            outcome = "";
+        }
+        else if (element.TryGetCurrentPattern(RangeValuePattern.Pattern, out pattern))
+        {
+            RangeValuePattern range = (RangeValuePattern)pattern;
+            double amount;
+            if (!Double.TryParse(action.text.Trim().TrimEnd('%'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out amount))
+                throw new InvalidOperationException("This control takes a number.");
+            if (range.Current.IsReadOnly) throw new InvalidOperationException("The selected field is read-only.");
+            if (amount < range.Current.Minimum || amount > range.Current.Maximum)
+                throw new InvalidOperationException("This control takes a number from " + range.Current.Minimum + " to " + range.Current.Maximum + ".");
+            range.SetValue(amount);
+            WaitFor(delegate { return Math.Abs(range.Current.Value - amount) < 0.01; }, 400);
+            outcome = Math.Abs(range.Current.Value - amount) <= Math.Max(0.01, range.Current.SmallChange) ? "confirmed" : "unconfirmed";
             return;
         }
         if (strictBackground) throw new InvalidOperationException("This field does not support background editing. Turn off strict background control to continue.");
@@ -981,7 +1125,7 @@ internal static class FluffyDesktop
             {
                 AutomationElement.AutomationElementInformation info = element.Cached;
                 System.Windows.Rect bounds = info.BoundingRectangle;
-                string name = (info.Name ?? "").Trim();
+                string name = NameOf(element, info);
                 if (!info.IsOffscreen && !info.IsPassword && info.IsEnabled && name.Length > 0 && !bounds.IsEmpty &&
                     bounds.Left >= frame.Left && bounds.Top >= frame.Top && bounds.Right <= frame.Right && bounds.Bottom <= frame.Bottom)
                 {
@@ -1200,6 +1344,78 @@ internal static class FluffyDesktop
             Automation.RemoveAutomationPropertyChangedEventHandler(root, changed);
         }
     }
+    // Tells what happens in the chosen window as it happens: one line for each burst of changes, each
+    // new window or dialog of the app, and each change of the window in front. It reads no contents.
+    private static int watchedChanges;
+    private static readonly HashSet<IntPtr> watchedOpen = new HashSet<IntPtr>();
+    private static void Tell(string line) { lock (WorkflowRecordLock) { Console.WriteLine(line); Console.Out.Flush(); } }
+    private static void ReportOpened(IntPtr window)
+    {
+        if (window == target || !IsWindowVisible(window) || RootOf(window) != window || IsPrivate(window)) return;
+        StringBuilder kind = new StringBuilder(64);
+        GetClassName(window, kind, kind.Capacity);
+        string title = TitleOf(window);
+        if (PopupClasses.Contains(kind.ToString()) || title.Length == 0 && kind.ToString() != "#32770") return;
+        // Tooltips and other helpers float without a caption.
+        if ((GetWindowLong(window, -16) & 0x00C00000) != 0x00C00000 && kind.ToString() != "#32770") return;
+        if (!watchedOpen.Add(window)) return;
+        Tell("{\"opened\":" + new JavaScriptSerializer().Serialize(title.Length > 160 ? title.Substring(0, 160) : title) + ",\"owned\":" + Json(BelongsToTarget(window)) + "}");
+    }
+    private static void WatchWindow(string value)
+    {
+        long handle;
+        if (!Int64.TryParse(value, out handle) || handle <= 0) throw new InvalidOperationException("Invalid window.");
+        target = new IntPtr(handle);
+        if (!IsWindow(target)) throw new InvalidOperationException("That window is no longer open.");
+        uint process = ProcessOf(target), main = GetCurrentThreadId();
+        EnumWindows(delegate(IntPtr item, IntPtr state) { if (IsWindowVisible(item) && ProcessOf(item) == process) watchedOpen.Add(item); return true; }, IntPtr.Zero);
+        WinEvent changed = delegate(IntPtr hook, uint kind, IntPtr window, int item, int child, uint thread, uint time)
+        {
+            // The pointer and the blinking caret move without anything changing.
+            if (item == -9 || item == -8 || window == IntPtr.Zero) return;
+            if (kind == 0x8002 && item == 0 && child == 0) { try { ReportOpened(window); } catch (Exception) { } }
+            if (kind == 0x8001 && item == 0) watchedOpen.Remove(window);
+            Interlocked.Increment(ref watchedChanges);
+        };
+        WinEvent front = delegate(IntPtr hook, uint kind, IntPtr window, int item, int child, uint thread, uint time)
+        {
+            try
+            {
+                bool mine = BelongsToTarget(window);
+                if (mine) ReportOpened(window);
+                Tell("{\"front\":" + Json(mine) + "}");
+            }
+            catch (Exception) { }
+        };
+        IntPtr[] hooks = {
+            SetWinEventHook(0x8000, 0x800E, IntPtr.Zero, changed, process, 0, 2),
+            SetWinEventHook(0x0003, 0x0003, IntPtr.Zero, front, 0, 0, 2)
+        };
+        if (hooks[0] == IntPtr.Zero) throw new InvalidOperationException("Windows did not report changes in this window.");
+        Thread reader = new Thread(delegate()
+        {
+            try { string line; while ((line = Console.In.ReadLine()) != null && line != "stop") { } } catch { }
+            PostThreadMessage(main, 0x12, IntPtr.Zero, IntPtr.Zero);
+        });
+        reader.IsBackground = true; reader.Start();
+        Thread reporter = new Thread(delegate()
+        {
+            while (true)
+            {
+                Thread.Sleep(40);
+                int count = Interlocked.Exchange(ref watchedChanges, 0);
+                if (count > 0) Tell("{\"changed\":" + count + "}");
+                if (!IsWindow(target)) { Tell("{\"closed\":true}"); PostThreadMessage(main, 0x12, IntPtr.Zero, IntPtr.Zero); return; }
+            }
+        });
+        reporter.IsBackground = true; reporter.Start();
+        Console.OutputEncoding = new UTF8Encoding(false);
+        Tell("{\"ready\":true}");
+        Message message;
+        while (GetMessage(out message, IntPtr.Zero, 0, 0) > 0) DispatchMessage(ref message);
+        foreach (IntPtr hook in hooks) if (hook != IntPtr.Zero) UnhookWinEvent(hook);
+        GC.KeepAlive(changed); GC.KeepAlive(front);
+    }
     private static string TitleOf(IntPtr window)
     {
         StringBuilder title = new StringBuilder(260);
@@ -1395,6 +1611,7 @@ internal static class FluffyDesktop
                 if (!SetSuspendState(false, false, false)) throw new InvalidOperationException("Windows did not let this PC sleep.");
                 return 0;
             }
+            if (args.Length == 2 && args[0] == "--watch-window") { WatchWindow(args[1]); return 0; }
             if (args.Length == 2 && args[0] == "--capture") { CaptureWindow(args[1]); return 0; }
             if (args.Length == 2 && args[0] == "--record-window")
             {
@@ -1463,9 +1680,12 @@ internal static class FluffyDesktop
             }
             IntPtr foregroundBefore = strictBackground ? GetForegroundWindow() : IntPtr.Zero;
             bool firstAction = true;
+            HashSet<IntPtr> openBefore = fullDesktop || strictBackground ? null : new HashSet<IntPtr>(CaptionedWindows());
             for (int actionIndex = 0; actionIndex < job.actions.Length; actionIndex++)
             {
                 DesktopAction action = job.actions[actionIndex];
+                outcome = "";
+                if (openBefore != null && actionIndex > 0) StopForNewWindow(openBefore, job.actions[actionIndex - 1], job.expect);
                 Run(action);
                 if (strictBackground)
                 {
@@ -1475,7 +1695,7 @@ internal static class FluffyDesktop
                 }
                 if (firstAction && job.reportProgress) { Console.WriteLine("first"); Console.Out.Flush(); }
                 firstAction = false;
-                if (job.reportActionProgress) { Console.WriteLine("action:" + (actionIndex + 1)); Console.Out.Flush(); }
+                if (job.reportActionProgress) { Console.WriteLine("action:" + (actionIndex + 1) + " " + method + (outcome.Length > 0 ? " " + outcome : "")); Console.Out.Flush(); }
             }
             Console.WriteLine("ok");
             return 0;

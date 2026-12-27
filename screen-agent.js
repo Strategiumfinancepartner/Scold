@@ -19,6 +19,7 @@ function saveScreenTaskCheckpoint(task, state = 'ready') {
     pendingDirections: (task.pendingDirections || []).slice(-8).map(item => String(item).slice(0, 600)),
     handoffContext: String(task.handoffContext || '').slice(-6000),
     sessionSteps: Number(task.sessionSteps || 0), waitAttempts: Number(task.waitAttempts || 0), handoffs: Number(task.handoffs || 0), nextApp: String(task.nextApp || '').slice(0,100), currentAction: String(task.currentAction || '').slice(0, 240),
+    context: task.context?.save?.() || null, elements: (task.elements || []).slice(0, 60),
     state, spaceId: String(task.spaceId || activeSpaceId || 'personal'), updatedAt: Date.now()
   };
   try {
@@ -68,7 +69,8 @@ function restoreScreenTaskCheckpoint(saved = null) {
       sourceId: checkpoint.sourceId || null, progress: (checkpoint.progress || []).slice(-40),
       pendingDirections: (checkpoint.pendingDirections || []).slice(-8),
       captureId: null, stopped: false, paused: false, busy: false, sessionSteps: 0, waitAttempts: checkpoint.waitAttempts || 0,
-      spaceId: checkpoint.spaceId || activeSpaceId || 'personal', handoffs: checkpoint.handoffs || 0, nextApp: checkpoint.nextApp || '', handoffContext: checkpoint.handoffContext || ''
+      spaceId: checkpoint.spaceId || activeSpaceId || 'personal', handoffs: checkpoint.handoffs || 0, nextApp: checkpoint.nextApp || '', handoffContext: checkpoint.handoffContext || '',
+      context: globalThis.ScoldTaskContext?.create(checkpoint.context), elements: Array.isArray(checkpoint.elements) ? checkpoint.elements : [], away: 'While Scold was closed'
     };
     if (uncertain) task.progress.push('RECOVERY: The app stopped during an action batch. Inspect the current display and determine what actually happened. Do not repeat an irreversible action unless the user confirms it is still needed.');
     activeScreenTask = task;
@@ -133,6 +135,7 @@ function pauseForProviderRetry(task, error) {
     task.stopped = true;
     finishScreenTask(task, 'Task stopped. Your previous desktop progress was kept in the conversation.');
   };
+  task.resume = () => retry.click();
   answer.append(note, retry, takeover, stop);
   setAgentMood('paused', 'Waiting to retry');
   persistAgentThread();
@@ -169,10 +172,19 @@ async function executeInterruptibleScreenActions(task, payload, actions) {
   task.executionId = executionId;
   task.currentAction = describeScreenAction(actions[0]);
   saveScreenTaskCheckpoint(task, 'executing');
-  const recordCompleted = count => {
+  // A step without a result from the app says so, and the next look checks it.
+  const outcomes = [];
+  task.outcomes = outcomes;
+  const recordCompleted = (count, how = {}) => {
     const target = Math.min(actions.length, Math.max(completed, Number(count) || 0));
     while (completed < target) {
-      task.progress.push('Completed: ' + describeScreenAction(actions[completed]));
+      const action = actions[completed];
+      outcomes.push({ method: how.method || '', outcome: how.outcome || '' });
+      task.progress.push('Completed: ' + describeScreenAction(action) + (how.outcome === 'confirmed' ? ' (confirmed by the app)' : how.outcome === 'unconfirmed' ? ' (the app did not confirm it)' : ''));
+      if (action.type === 'uia_type') {
+        task.unconfirmed = (task.unconfirmed || []).filter(item => item.name !== action.expectedName);
+        if (how.outcome === 'unconfirmed') task.unconfirmed.push({ name: action.expectedName, text: action.text });
+      }
       completed++;
       task.sessionSteps++;
     }
@@ -180,10 +192,11 @@ async function executeInterruptibleScreenActions(task, payload, actions) {
     saveScreenTaskCheckpoint(task, completed < actions.length ? 'executing' : 'ready');
   };
   const unsubscribe = window.fluffy.onDesktopActionProgress?.(event => {
-    if (event?.executionId === executionId) recordCompleted(event.completed);
+    if (event?.executionId === executionId) recordCompleted(event.completed, event);
   });
   try {
-    await window.fluffy.executeDesktopActions({ ...payload, taskId: task.taskId, taskMode: task.mode, goal: task.text, executionId, reportActionProgress: true, actions });
+    const result = await window.fluffy.executeDesktopActions({ ...payload, taskId: task.taskId, taskMode: task.mode, goal: task.text, executionId, reportActionProgress: true, actions });
+    task.opened = result?.opened || '';
     // Keep compatibility with a helper that completed successfully but did not
     // deliver progress events (for example, an older packaged native helper).
     recordCompleted(actions.length);
@@ -224,6 +237,60 @@ function requiresHumanReview(plan, capture = null, mode = 'ask') {
     (mode !== 'act' && highImpact.test(summary) && !desktopReviews.some(item => item.kind === 'confirm'));
 }
 
+// Stops what runs right now, keeps the task and tells it what the person wants.
+function queueScreenDirection(task, direction) {
+  task.pendingDirections.push(direction);
+  task.pendingDirections = task.pendingDirections.slice(-8);
+  cancelScreenExecution(task);
+  if (task.waitId) window.fluffy.cancelDesktopWait?.(task.waitId);
+  if (task.busy && task.captureId) window.fluffy.cancelDesktopAnalysis?.(task.captureId);
+  saveScreenTaskCheckpoint(task, 'ready');
+}
+function steerScreenTask(task, order) {
+  if (order.kind === 'stop') { stopScreenTaskOnNavigation('Task stopped by your request.'); return true; }
+  if (order.kind === 'pause' || order.kind === 'takeover') {
+    if (task.paused) toast('The task is already paused.');
+    else pauseForManualControl(task, order.kind === 'pause' ? 'Paused.' : 'You chose to take control.', order.kind === 'takeover');
+    return true;
+  }
+  if (order.kind === 'resume') {
+    if (task.paused && task.resume) task.resume(); else toast(task.paused ? 'Choose the window first.' : 'Scold is already working on it.');
+    return true;
+  }
+  queueScreenDirection(task, order.direction);
+  toast(task.paused ? 'Added. Say or type “continue” when Scold may go on.' : 'Changing course now.');
+  return true;
+}
+
+// Sorts out a step that failed. Returns the next round, or throws when the task cannot go on.
+function recoverScreenAction(task, error) {
+  const message = String(error?.message || error || '');
+  task.busy = false;
+  if (task.paused) return undefined;
+  if (/You took control:/.test(message)) return pauseForManualControl(task, 'You used the mouse or keyboard, so the task paused.', false);
+  if (/sensitive action was cancelled/i.test(message)) {
+    task.currentAction = '';
+    return pauseForManualControl(task, 'You declined that action, so nothing was sent. Resume to continue another way.', false);
+  }
+  if (task.stopped && task.currentAction) return pauseForManualControl(task, 'The interrupted input may have partially completed. Check the current screen before resuming.', false);
+  if (task.stopped) return finishScreenTask(task, 'Task stopped.');
+  const again = () => { task.currentAction = ''; saveScreenTaskCheckpoint(task, 'ready'); return previewScreenRound(task); };
+  if (task.pendingDirections.length) {
+    task.progress.push('Input was interrupted by a new direction and may have partially completed. Inspect the fresh screen before continuing.');
+    return again();
+  }
+  // This check comes before any input, so nothing was done and the window only moved on.
+  if (/changed after its preview/i.test(message) && noteMovingWindow(task)) return again();
+  const found = globalThis.ScoldDiagnosis?.diagnose(error) || { kind: 'unknown', next: 'look', note: 'Action failed and may have partially completed: ' + message.slice(0, 300) + '. Inspect the fresh screen before choosing another action.' };
+  if (found.next === 'user') { task.currentAction = ''; return pauseForManualControl(task, message, false); }
+  // A dialog in between is news and not a failure, but it must not go on for ever.
+  if (found.kind === 'dialog' && (task.dialogs = (task.dialogs || 0) + 1) <= 6) { task.progress.push(found.note); task.acted = true; return again(); }
+  if ((task.recoveryAttempts || 0) >= 2) throw error;
+  task.recoveryAttempts = (task.recoveryAttempts || 0) + 1;
+  task.progress.push(found.note);
+  return again();
+}
+
 function addScreenSteeringControls(answer, task) {
   // One answer can pass through several stages. Show a single, current set of controls, and keep what was typed.
   const typed = answer.querySelector?.('.screen-steering-controls input')?.value || '';
@@ -244,12 +311,9 @@ function addScreenSteeringControls(answer, task) {
     event.preventDefault();
     const direction = input.value.trim();
     if (!direction) return;
-    task.pendingDirections.push(direction);
-    task.pendingDirections = task.pendingDirections.slice(-8);
-    cancelScreenExecution(task);
-    if (task.waitId) window.fluffy.cancelDesktopWait?.(task.waitId);
-    if (task.busy && task.captureId) window.fluffy.cancelDesktopAnalysis?.(task.captureId);
-    saveScreenTaskCheckpoint(task, 'ready');
+    const order = globalThis.ScoldSteering?.readOrder(direction) || { kind: 'direction', direction };
+    if (['stop', 'pause', 'takeover', 'resume'].includes(order.kind)) { input.value = ''; steerScreenTask(task, order); return; }
+    queueScreenDirection(task, order.direction);
     const note = document.createElement('p');
     note.className = 'screen-direction-note';
     note.textContent = 'Direction queued: ' + direction;
@@ -307,9 +371,11 @@ function pauseForManualControl(task, reason = '', hideAgent = false) {
     } else {
       task.progress.push('The user took manual control. Reinspect the current display before continuing.');
     }
+    task.away = 'While the person had control'; task.next = null;
     saveScreenTaskCheckpoint(task, 'ready');
     await previewScreenRound(task);
   };
+  task.resume = () => resume.click();
   answer.append(note, resume);
   setAgentMood('paused', 'You have control');
   persistAgentThread();
@@ -392,6 +458,7 @@ async function resumeScreenOnTarget(task, selection) {
     sourceId: fullDesktop ? null : selection, backgroundControl: !fullDesktop && $('#background-window-control')?.checked !== false,
     strictBackground: !fullDesktop && $('#background-window-control')?.checked !== false && $('#strict-background-control')?.checked !== false,
     paused: false, stopped: false, shareSession: false, lastSignature: null, lastImage: null, unchanged: false,
+    elements: [], next: null, acted: false, expected: null, resume: null,
     currentAction: '', nextApp: '', sessionSteps: 0, captureId: null });
   activeScreenTask = task;
   saveScreenTaskCheckpoint(task, 'ready');
@@ -407,7 +474,7 @@ async function handoffScreenTask(task, nextApp, summary, context = '') {
   task.paused = true; task.shareSession = false;
   saveScreenTaskCheckpoint(task, 'handoff');
   await startDesktopRoute(task.text, task.answer, task.mode, summary,
-    { targetApp: task.nextApp, resumeTask: task, mcpTaskId: task.mcpTaskId || '' });
+    { targetApp: task.nextApp, knownTarget: task.context?.windowFor(task.nextApp) || '', resumeTask: task, mcpTaskId: task.mcpTaskId || '' });
 }
 async function analyzeScreenTask(text, body, answer, mode, observations = [], handoffContext = '', mcpTaskId = '') {
   if (activeScreenTask) {
@@ -436,6 +503,31 @@ async function analyzeScreenTask(text, body, answer, mode, observations = [], ha
   await previewScreenRound(task);
 }
 
+// Runs the first steps of a plan while the model still writes the rest. Only named, harmless steps of a
+// task in Act mode start this way, one after another, and each is checked against the window first.
+function startEarlySteps(task, capture, roundSequence, directions) {
+  if (task.mode !== 'act' || task.fullDesktop || task.strictBackground || task.moving || task.unchanged || task.recoveryAttempts || directions.length || !window.fluffy.onDesktopActionReady) return null;
+  const early = { actions: [], done: 0, error: null };
+  let open = true, chain = Promise.resolve();
+  const unsubscribe = window.fluffy.onDesktopActionReady(item => {
+    if (!open || item?.captureId !== capture.captureId || !isCurrentScreenRound(task, roundSequence)) return;
+    const start = JSON.stringify([...early.actions, item.action]).slice(0, -1);
+    if (requiresHumanReview({ summary: item.summary, actions: [item.action] }, capture, 'act') || (task.steps || []).some(step => step.action.startsWith(start))) { open = false; return; }
+    early.actions.push(item.action);
+    chain = chain.then(async () => {
+      if (early.error || task.opened || task.stopped || task.paused || task.pendingDirections.length || !isCurrentScreenRound(task, roundSequence)) return;
+      try {
+        if (item.summary) setAgentMood('working', item.summary.slice(0, 80));
+        early.done += await executeInterruptibleScreenActions(task, { captureId: capture.captureId, fullDesktop: false, backgroundControl: task.backgroundControl, strictBackground: false,
+          displayId: task.displayId, sourceId: capture.sourceId, width: capture.width, height: capture.height, stream: true }, [item.action]);
+      } catch (error) { early.error = error; window.fluffy.cancelDesktopAnalysis?.(capture.captureId); }
+    });
+  });
+  task.opened = '';
+  early.finish = async () => { open = false; unsubscribe?.(); await chain; };
+  return early;
+}
+
 async function previewScreenRound(task) {
   if (!task || task.paused || activeScreenTask !== task) return;
   if (task.stopped) return finishScreenTask(task, 'Task stopped.');
@@ -445,8 +537,8 @@ async function previewScreenRound(task) {
   try {
     setAgentMood('analyzing', task.fullDesktop ? 'Capturing the full screen…' : 'Capturing the selected app window…');
     const capture = task.fullDesktop
-      ? await window.fluffy.captureDesktopScreen(task.displayId)
-      : await window.fluffy.captureDesktopWindow(task.sourceId);
+      ? await window.fluffy.captureDesktopScreen(task.displayId, { afterAction: task.acted === true })
+      : await window.fluffy.captureDesktopWindow(task.sourceId, { afterAction: task.acted === true });
     if (!isCurrentScreenRound(task, roundSequence)) {
       window.fluffy.discardDesktopPreview(capture.captureId);
       if (task.captureId === capture.captureId) task.captureId = null;
@@ -464,13 +556,22 @@ async function previewScreenRound(task) {
     }
     const difference = globalThis.ScoldFrames?.frameDifference(task.lastSignature, signature);
     task.unchanged = difference != null ? difference < UNCHANGED_PREVIEW : !!task.lastImage && task.lastImage === capture.image;
+    // What is different now, in words. It guides the next step and may make another model call unnecessary.
+    const news = task.acted || task.away ? globalThis.ScoldAwareness?.describeChanges(task.elements, capture.elements, { opened: capture.opened }) : null;
+    const before = task.elements, ahead = task.acted && !task.away ? task.next : null;
+    if (news?.any && task.away) task.progress.push(task.away + ': ' + news.summary.slice(0, 500));
+    task.elements = capture.elements || []; task.next = null; task.away = '';
+    task.context ||= globalThis.ScoldTaskContext?.create();
+    task.context?.visit(capture.name, task.sourceId || '');
     if (task.expected) {
       const outcome = globalThis.ScoldDecisionGuard?.checkExpectation(task.expected.text, task.expected.before, capture.elements);
       if (outcome === 'met') task.progress.push('Confirmed: "' + task.expected.text + '" is now visible.');
       else if (outcome === 'missing' && !task.unchanged) task.progress.push('Expected "' + task.expected.text + '" but it is not among the current labels. Check the image before the next step.');
       task.expected = null;
     }
-    if (task.unchanged) task.progress.push('The previous action produced no visible screen change. Choose a different approach and inspect the current image.');
+    // A small change can be too faint for the picture and still show in the controls or their state.
+    if (task.unchanged && (news?.any || task.outcomes?.at(-1)?.outcome === 'confirmed')) task.unchanged = false;
+    if (task.unchanged) task.progress.push(globalThis.ScoldDiagnosis?.missed(task.lastActions, task.outcomes) || 'The previous action produced no visible screen change. Choose a different approach and inspect the current image.');
     else {
       task.lastImage = null;
       // Only a step that ran counts as progress. A window that changes by itself must not restart the limits.
@@ -572,12 +673,19 @@ async function previewScreenRound(task) {
       if (sessionConsent?.checked) task.shareSession = true;
       task.busy = true;
       share.textContent = 'Analyzing…';
-      stop.onclick = () => { task.stopped = true; window.fluffy.cancelDesktopAnalysis?.(capture.captureId); stop.disabled = true; stop.textContent = 'Stopping…'; };
+      stop.onclick = () => { task.stopped = true; cancelScreenExecution(task); window.fluffy.cancelDesktopAnalysis?.(capture.captureId); stop.disabled = true; stop.textContent = 'Stopping…'; };
       setAgentMood('analyzing', 'Looking at the selected app…');
       if (task.shareSession) addScreenSteeringControls(answer, task);
+      let early = null;
       try {
         const directions = task.pendingDirections.slice(0, 8);
-        const result = await window.fluffy.analyzeDesktopWindow({
+        // The follow-up that the last plan announced is on screen, so it needs no new look by the model.
+        const follow = !directions.length && ahead && task.mode === 'act' && !task.strictBackground && !task.unchanged ? globalThis.ScoldAwareness?.readAhead(ahead, capture.elements || [], news, {
+          risky: (element, action) => !!globalThis.DesktopSafety?.inspectDesktopActions?.([{ type: action.type, elementId: element.id, expectedName: element.name, text: action.text }], capture.elements).length
+        }) : null;
+        if (!follow) early = startEarlySteps(task, capture, roundSequence, directions);
+        const result = follow ? { output: JSON.stringify(follow), sourceId: capture.sourceId, width: capture.width, height: capture.height, timings: {} } : await window.fluffy.analyzeDesktopWindow({
+          stream: !!early, changes: news?.summary || '', memory: task.context?.describe() || '', before, unconfirmed: task.unconfirmed || [],
           captureId: capture.captureId, taskId: task.taskId, taskMode: task.mode, prompt: task.text, progress: task.progress, handoffContext: task.handoffContext || '',
           directions, backgroundControl: task.backgroundControl, strictBackground: task.strictBackground,
           moving: task.moving === true,
@@ -590,6 +698,9 @@ async function previewScreenRound(task) {
           return;
         }
         task.timings.analysisMs += Number(result.timings?.analysisMs) || 0;
+        await early?.finish();
+        if (!isCurrentScreenRound(task, roundSequence)) return;
+        if (early?.error) return await recoverScreenAction(task, early.error);
         if (directions.length) task.text += '\nUser direction: ' + directions.join('\n');
         task.pendingDirections.splice(0, directions.length);
         task.captureId = null;
@@ -602,14 +713,26 @@ async function previewScreenRound(task) {
         }
         const plan = readScreenPlan(result.output, capture, task.backgroundControl);
         const actionSignature = JSON.stringify(plan.actions);
-        if (task.unchanged && plan.actions.length && actionSignature === task.lastActionSignature) {
+        const ran = early?.done || 0;
+        task.context?.learn(plan);
+        if (ran) {
+          task.acted = true; task.waitAttempts = 0; task.lastActions = early.actions.slice(0, ran);
+          // A second thought may replace the plan. What ran already stays recorded, and the rest is decided afresh.
+          const same = plan.status === 'continue' && JSON.stringify(plan.actions.slice(0, ran)) === JSON.stringify(early.actions.slice(0, ran));
+          const surprise = task.opened && !(plan.expect && globalThis.ScoldAwareness?.bareLabel(plan.expect) && task.opened.toLowerCase().includes(ScoldAwareness.bareLabel(plan.expect)));
+          if (!same || surprise && plan.actions.length > ran) {
+            task.progress.push(surprise ? 'A window opened: ' + task.opened + '. The remaining steps were not run.' : 'The rest of the plan was dropped after ' + ran + ' step(s). Decide from the current screen.');
+            if (plan.status !== 'needs_user') return previewScreenRound(task);
+          }
+        }
+        if (!ran && task.unchanged && plan.actions.length && actionSignature === task.lastActionSignature) {
           if ((task.recoveryAttempts || 0) >= 2) return pauseForManualControl(task, 'The screen did not change after repeated attempts. Review the current app before continuing.', false);
           task.recoveryAttempts = (task.recoveryAttempts || 0) + 1;
           task.progress.push('Skipped a repeated action on an unchanged screen. Replan with a different visible target.');
           return previewScreenRound(task);
         }
         // Going in circles on a changing screen, such as opening and closing the same dialog.
-        if (plan.actions.length && globalThis.ScoldFrames && globalThis.ScoldDecisionGuard?.isLoop(task.steps, signature, actionSignature,
+        if (!ran && plan.actions.length && globalThis.ScoldFrames && globalThis.ScoldDecisionGuard?.isLoop(task.steps, signature, actionSignature,
           ScoldFrames.frameDifference, UNCHANGED_PREVIEW * 8)) {
           if ((task.loopWarnings || 0) >= 2) return pauseForManualControl(task, 'Scold kept returning to the same screen. Review the current app before continuing.', false);
           task.loopWarnings = (task.loopWarnings || 0) + 1;
@@ -708,6 +831,8 @@ async function previewScreenRound(task) {
           task.lastImage = capture.image;
           task.lastSignature = signature;
           task.lastActionSignature = actionSignature;
+          task.lastActions = plan.actions;
+          task.next = plan.next && typeof plan.next === 'object' ? plan.next : null;
           task.steps = [...(task.steps || []), { signature, action: actionSignature }].slice(-12);
           task.expected = typeof plan.expect === 'string' && plan.expect.trim() ? { text: plan.expect.trim().slice(0, 80), before: capture.elements } : null;
           const stopRunning = document.createElement('button');
@@ -720,8 +845,8 @@ async function previewScreenRound(task) {
           try {
             const completed = await executeInterruptibleScreenActions(task, {
               captureId: capture.captureId, fullDesktop: task.fullDesktop, backgroundControl: task.backgroundControl, strictBackground: task.strictBackground, displayId: task.displayId,
-              sourceId: result.sourceId, width: result.width, height: result.height
-            }, plan.actions);
+              sourceId: result.sourceId, width: result.width, height: result.height, expect: globalThis.ScoldAwareness?.bareLabel(task.expected?.text) || ''
+            }, plan.actions.slice(ran)) + ran;
             if (!isCurrentScreenRound(task, roundSequence)) return;
             if (completed > 0) { task.waitAttempts = 0; task.acted = true; }
             if (task.stopped) return finishScreenTask(task, 'Task stopped. Completed actions were recorded.');
@@ -732,36 +857,7 @@ async function previewScreenRound(task) {
             }
           } catch (error) {
             if (!isCurrentScreenRound(task, roundSequence)) return;
-            task.busy = false;
-            if (task.paused) return;
-            if (/You took control:/.test(error.message || ''))
-              return pauseForManualControl(task, 'You used the mouse or keyboard, so the task paused.', false);
-            if (/sensitive action was cancelled/i.test(error.message || '')) {
-              task.currentAction = '';
-              return pauseForManualControl(task, 'You declined that action, so nothing was sent. Resume to continue another way.', false);
-            }
-            if (task.stopped && task.currentAction) {
-              return pauseForManualControl(task, 'The interrupted input may have partially completed. Check the current screen before resuming.', false);
-            }
-            if (task.stopped) return finishScreenTask(task, 'Task stopped.');
-            if (task.pendingDirections.length) {
-              task.progress.push('Input was interrupted by a new direction and may have partially completed. Inspect the fresh screen before continuing.');
-              task.currentAction = '';
-              saveScreenTaskCheckpoint(task, 'ready');
-              return previewScreenRound(task);
-            }
-            // This check comes before any input, so nothing was done and the window only moved on.
-            if (/changed after its preview/i.test(error.message || '') && noteMovingWindow(task)) {
-              task.currentAction = '';
-              saveScreenTaskCheckpoint(task, 'ready');
-              return previewScreenRound(task);
-            }
-            if ((task.recoveryAttempts || 0) >= 2) throw error;
-            task.recoveryAttempts = (task.recoveryAttempts || 0) + 1;
-            task.progress.push('Action failed and may have partially completed: ' + String(error.message || error).slice(0, 300) + '. Inspect the fresh screen before choosing another action.');
-            task.currentAction = '';
-            saveScreenTaskCheckpoint(task, 'ready');
-            return previewScreenRound(task);
+            return recoverScreenAction(task, error);
           } finally {
             task.timings.actionMs += Math.round(performance.now() - actionStarted);
           }
@@ -770,6 +866,7 @@ async function previewScreenRound(task) {
             return finishScreenTask(task, result.direct, 'happy');
           }
           task.progress.push(summary.textContent);
+          task.context?.did(summary.textContent);
           if (typeof voiceProgress === 'function') voiceProgress(summary.textContent);
           task.currentAction = '';
           task.busy = false;
@@ -797,8 +894,15 @@ async function previewScreenRound(task) {
           answer.append(runButton, stopButton);
         }
       } catch (error) {
+        await early?.finish();
+        if (!isCurrentScreenRound(task, roundSequence)) return;
+        if (early?.done) task.acted = true;
         task.busy = false;
         task.captureId = null;
+        // A step that was already running failed, or the plan broke off after one ran. Look again instead of giving up.
+        if (!task.stopped && !task.paused && (early?.error || early?.done && !task.pendingDirections.length && !isTransientProviderError(error))) {
+          try { return await recoverScreenAction(task, early.error || new Error('The rest of the plan did not arrive.')); } catch (failure) { error = failure; }
+        }
         if (task.stopped) return finishScreenTask(task, 'Task stopped. Previous progress was kept.');
         if (task.pendingDirections.length && !task.currentAction) {
           task.progress.push('The previous analysis was discarded after the user redirected the task.');

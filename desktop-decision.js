@@ -1,6 +1,8 @@
 'use strict';
 const { parseDecision, roleSettings } = require('./decision-models');
-const { batchAllowed } = require('./desktop-actions');
+const { batchAllowed, resolvePlan } = require('./desktop-actions');
+const { inspectDesktopActions } = require('./desktop-safety');
+const { completedSteps } = require('./model-stream');
 
 function parseDesktopDecision(raw) {
   const plan = parseDecision(raw);
@@ -12,15 +14,36 @@ function parseDesktopDecision(raw) {
   return plan;
 }
 
+// Hands over each action as soon as the model has written it, if it passes the same checks as a
+// finished plan. It stops at the first one that needs a look at the whole plan.
+function streamActions({ capture, background, onAction }) {
+  let sent = 0, stopped = false;
+  return (_delta, raw) => {
+    if (stopped) return;
+    const start = raw.search(/"actions"\s*:\s*\[/); if (start < 0) return;
+    const opening = raw.slice(0, start);
+    if (!/"status"\s*:\s*"continue"/.test(opening) || !/"confidence"\s*:\s*"(?:high|medium)"/.test(opening)) { stopped = true; return; }
+    let summary = '';
+    try { summary = JSON.parse('"' + (/"summary"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(opening)?.[1] || '') + '"'); } catch {}
+    const written = completedSteps(raw, 'actions');
+    for (const proposed of written.slice(sent)) {
+      let action;
+      try { [action] = resolvePlan({ status: 'continue', actions: [proposed] }, capture, background).actions; } catch { stopped = true; return; }
+      if (sent >= (batchAllowed(written) ? 6 : 3) || !['uia_click', 'uia_type', 'click'].includes(action.type) || inspectDesktopActions([action], capture.elements).length) { stopped = true; return; }
+      onAction({ index: sent++, action, summary });
+    }
+  };
+}
+
 // Groq can reject a vision JSON generation before returning any content.
 // Retry once with plain text JSON instructions and validate before execution.
 // Routine steps use the main model with little thinking. Steps after a problem, and
 // steps the model is unsure about, use the complex-task model with more thinking.
-async function requestDesktopDecision(request, settings, key, instructions, messages, image, signal, recovery = false, taskId = '') {
+async function requestDesktopDecision(request, settings, key, instructions, messages, image, signal, recovery = false, taskId = '', onDelta = undefined) {
   let output;
   const ask = (chosen, careful) => request(chosen, key, instructions, messages, image, signal, {
     responseFormat: 'json', maxOutputTokens: 768, deadlineMs: 30000,
-    reasoningEffort: !careful ? 'none' : settings.provider === 'groq' ? 'low' : 'medium', task: 'desktop-planning', taskId
+    reasoningEffort: !careful ? 'none' : settings.provider === 'groq' ? 'low' : 'medium', task: 'desktop-planning', taskId, ...(onDelta && !careful ? { onDelta } : {})
   });
   const askCarefully = async () => {
     const deep = roleSettings(settings, 'deep');
@@ -50,8 +73,8 @@ async function requestDesktopDecision(request, settings, key, instructions, mess
 
 // check throws when a plan names something this preview does not have. The model is told once
 // what was wrong. Stopping there would hand the person a problem that it can solve itself.
-async function requestCheckedDecision(check, request, settings, key, instructions, messages, image, signal, recovery = false, taskId = '') {
-  const output = await requestDesktopDecision(request, settings, key, instructions, messages, image, signal, recovery, taskId);
+async function requestCheckedDecision(check, request, settings, key, instructions, messages, image, signal, recovery = false, taskId = '', onDelta = undefined) {
+  const output = await requestDesktopDecision(request, settings, key, instructions, messages, image, signal, recovery, taskId, onDelta);
   const plan = parseDesktopDecision(output);
   try { check(plan); return output; }
   catch (error) {
@@ -63,4 +86,4 @@ async function requestCheckedDecision(check, request, settings, key, instruction
     return second;
   }
 }
-module.exports = { parseDesktopDecision, requestDesktopDecision, requestCheckedDecision };
+module.exports = { streamActions, parseDesktopDecision, requestDesktopDecision, requestCheckedDecision };

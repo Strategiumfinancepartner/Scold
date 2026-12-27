@@ -4,6 +4,7 @@ const { providerDestination, modelFetch, presets } = require('./model-client');
 const fs = require('node:fs'), path = require('node:path');
 const { createMeetingAssistant } = require('./meeting-assistant');
 const { catchUp } = require('./meeting-brain');
+const { noteSession, checkMeeting } = require('./meeting-readiness');
 const { createMeetingWindow } = require('./meeting-window');
 const { draftMeetingNote, normalizeMeetingNote } = require('./meeting-notes');
 const { createTranscriber, withEachKey } = require('./groq-transcription');
@@ -66,12 +67,17 @@ function registerMeetingAssistant(ipcMain, { keys, readSettings, modelKey, agent
   const saveNotes = async note => { const { settings, key } = await model(); return agentState.put('meetingNotes', await writeNotes({ settings, key, ...note, request }), 100); };
   const assistant = createMeetingAssistant({ keep, onQuestion: notify, summarize: (...values) => catchUp(...values, undefined, request), openPage: options => window.open(options), transcribe: transcriber.transcribe, speech: createSpeech({ keys, windowsVoice, request }), model,
     makeNotes: saveNotes,
-    onUpdate: value => send('fluffy:meeting-assistant', value) });
+    onUpdate: value => {
+      const trials = noteSession(agentState.data.preferences.meetingTrials, value);
+      if (trials) { agentState.data.preferences.meetingTrials = trials; agentState.save?.(); }
+      send('fluffy:meeting-assistant', value);
+    } });
   const active = () => !['idle', 'ended', 'failed'].includes(assistant.status().state);
   const setup = () => ({ user: saved().user || '', others: saved().others || '', brief: saved().brief || '', agreed: saved().agreed === destination().id, destination: destination(), session: assistant.status(), unwritten: active() ? '' : readDraft()?.title || '' });
   const handlers = {
     setup,
     status: () => assistant.status(),
+    ready: () => checkMeeting({ findBrowser, destination: destination(), hasVoice: async () => keys.configured?.('gemini') || !!(await windowsVoice('Ready.')), trials: agentState.data.preferences.meetingTrials }),
     'sign-in': account => window.signIn(account),
     async join(values = {}) {
       const target = values.meetingId ? joinTarget(values.meetingId) : null;

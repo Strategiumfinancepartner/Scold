@@ -25,7 +25,8 @@ function inspectWindow({ executable, handle = '0', display = null, spawn = start
       try {
         const value = JSON.parse(output);
         if (code !== 0 || !Array.isArray(value.areas) || typeof value.private !== 'boolean') return finish(null);
-        finish({ private: value.private, admin: value.admin === true, terminal: value.terminal === true, machine: value.machine === true, files: value.files === true, areas: value.areas });
+        finish({ private: value.private, admin: value.admin === true, terminal: value.terminal === true, machine: value.machine === true, files: value.files === true, secure: value.secure === true,
+          framework: String(value.framework || '').slice(0, 30), program: String(value.program || '').slice(0, 80), areas: value.areas });
       } catch { finish(null); }
     });
   });

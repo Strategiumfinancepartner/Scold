@@ -8,8 +8,8 @@ const source = fs.readFileSync(path.join(__dirname, '..', 'screen-agent.js'), 'u
 const helper = source.match(/async function executeInterruptibleScreenActions\([\s\S]*?\n\}/)[0];
 const roundHelpers = source.match(/function invalidateScreenRound\([\s\S]*?\n\}/)[0] + '\n' +
   source.match(/function isCurrentScreenRound\([\s\S]*?\n\}/)[0];
-const previewRound = source.match(/async function previewScreenRound\(task\) \{[\s\S]*?^\}/m)[0];
-const steeringControls = source.match(/function addScreenSteeringControls\(answer, task\) \{[\s\S]*?^\}/m)[0];
+const previewRound = source.match(/function startEarlySteps[\s\S]*?^\}/m)[0] + '\n' + source.match(/async function previewScreenRound\(task\) \{[\s\S]*?^\}/m)[0];
+const steeringControls = source.match(/function queueScreenDirection[\s\S]*?(?=\nfunction steerScreenTask)/)[0] + '\n' + source.match(/function addScreenSteeringControls\(answer, task\) \{[\s\S]*?^\}/m)[0];
 
 function setup(execute) {
   const checkpoints = [];

@@ -19,10 +19,14 @@ const browserActionTypes = {
 };
 // Reading steps start as soon as the model has written them. The full plan is
 // still validated before anything else runs.
+const independentReads = new Set(['find_apps', 'read_folder_file', 'connector_read']);
 function startEarlyStep(run, { index, step }) {
   if (!run.acceptEarly || run.stopped || run.mode !== 'act' || index !== run.early.length) return;
-  const prior = run.early.at(-1)?.promise || Promise.resolve();
-  const promise = prior.then(() => {
+  // Reads that share nothing run side by side, three at a time. Browser steps use one page, so they take turns.
+  const free = independentReads.has(step.tool), same = run.early.filter(item => independentReads.has(item.step.tool) === free);
+  const prior = (free ? same.at(-3) : same.at(-1))?.promise || Promise.resolve();
+  const before = free ? prior.catch(() => {}) : prior;
+  const promise = before.then(() => {
     if (run.stopped) throw new Error('Task stopped.');
     run.firstActionMs ??= Date.now() - run.startedAt;
     if (run.progressNode) run.progressNode.textContent = describeAgentStep(step) + '…';
@@ -748,6 +752,12 @@ async function runAgentTask(text, history, answer, mode, officeContext = null, r
         setPhase('executing', 'Approval received');
       }
       answer.append(stop);
+      // Reads at the start of the plan that did not arrive early start together now.
+      if (mode === 'act' && Array.isArray(run.early) && !run.early.length && plan.steps.length > 1) {
+        run.acceptEarly = true;
+        for (const [index, step] of plan.steps.entries()) { if (!independentReads.has(step.tool)) break; startEarlyStep(run, { index, step }); }
+        run.acceptEarly = false;
+      }
       for (const [index, step] of plan.steps.entries()) {
         if (run.stopped) break;
         setPhase('executing', describeAgentStep(step));

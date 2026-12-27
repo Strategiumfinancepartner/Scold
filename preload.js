@@ -43,6 +43,8 @@ contextBridge.exposeInMainWorld('fluffy', {
   installUpdate: () => invoke('updates:install'),
   onUpdateStatus: callback => listen('updates:status', callback),
   saveSettings: values => invoke('settings:save', values),
+  findLocalModels: () => invoke('settings:local-models'),
+  connectLocalModel: choice => invoke('settings:connect-local', choice),
   saveProviderKey: (provider, key) => invoke('settings:save-key', provider, key),
   savedKeys: () => invoke('settings:keys'),
   removeProviderKey: (provider, id) => invoke('settings:remove-key', provider, id),
@@ -108,14 +110,19 @@ contextBridge.exposeInMainWorld('fluffy', {
   listDesktopTargets: () => invoke('desktop:targets'),
   startDesktopWorkflowRecording: sourceId => invoke('desktop:workflow-record-start', sourceId),
   stopDesktopWorkflowRecording: sessionId => invoke('desktop:workflow-record-stop', sessionId),
-  captureDesktopScreen: displayId => invoke('desktop:capture-screen', displayId),
-  captureDesktopWindow: id => invoke('desktop:capture-preview', id),
+  captureDesktopScreen: (displayId, options) => invoke('desktop:capture-screen', displayId, options),
+  captureDesktopWindow: (id, options) => invoke('desktop:capture-preview', id, options),
   analyzeDesktopWindow: payload => invoke('desktop:analyze-window', payload),
   cancelDesktopAnalysis: id => send('desktop:cancel-analysis', id),
   waitForDesktopChange: payload => invoke('desktop:wait-for-change', payload),
   cancelDesktopWait: id => send('desktop:cancel-wait', id),
   cancelDesktopExecution: id => send('desktop:cancel-execution', id),
   executeDesktopActions: payload => invoke('desktop:execute-actions', payload),
+  onDesktopActionReady: callback => {
+    const listener = (_event, value) => callback(value);
+    ipcRenderer.on('fluffy:desktop:action-ready', listener);
+    return () => ipcRenderer.removeListener('fluffy:desktop:action-ready', listener);
+  },
   onDesktopActionProgress: callback => {
     const listener = (_event, value) => callback(value);
     ipcRenderer.on('fluffy:desktop:action-progress', listener);

@@ -91,4 +91,23 @@ for (const [label, passed, total] of [['Requests with several parts', 5, 5], ['W
 const heads = [...$('table').tHead.rows[0].cells].map(cell => cell.textContent);
 for (const row of $('table').tBodies[0].rows) [...row.cells].forEach((cell, i) => { if (i) cell.dataset.l = heads[i]; });
 $('copy-code').onclick = () => copy($('copy-code'), $('code').textContent);
+
+// The real number of GitHub stars, asked again every five minutes while the page is visible.
+// Without an answer the button stays a plain link.
+async function countStars() {
+  if (document.hidden) return;
+  try {
+    let saved = {}; try { saved = JSON.parse(sessionStorage.getItem('scold-stars')) || {}; } catch {}
+    if (!(Date.now() - saved.at < 290000)) {
+      const answer = await fetch('https://api.github.com/repos/realahmad07/Scold', { headers: { Accept: 'application/vnd.github+json' } });
+      if (!answer.ok) return;
+      saved = { count: (await answer.json()).stargazers_count, at: Date.now() };
+      try { sessionStorage.setItem('scold-stars', JSON.stringify(saved)); } catch {}
+    }
+    if (!Number.isInteger(saved.count)) return;
+    $('star-count').textContent = saved.count.toLocaleString('en', { notation: 'compact', maximumFractionDigits: 1 }); $('star-count').hidden = false;
+    $('stars').setAttribute('aria-label', 'Star Scold on GitHub, ' + saved.count + (saved.count === 1 ? ' star' : ' stars'));
+  } catch {}
+}
+countStars(); setInterval(countStars, 300000); document.addEventListener('visibilitychange', countStars);
 }

@@ -53,7 +53,7 @@ function restoreScreenTaskCheckpoint(saved = null) {
   card.dataset.screenTaskCheckpoint = 'true';
   const uncertain = checkpoint.state === 'executing' || !!checkpoint.currentAction;
   card.textContent = uncertain
-    ? 'A desktop task was interrupted during an action that may have completed. Fluffy will inspect the current display before deciding what to do next: ' + (checkpoint.currentAction || 'last action batch') + '.'
+    ? 'A desktop task was interrupted during an action that may have completed. Scold will inspect the current display before deciding what to do next: ' + (checkpoint.currentAction || 'last action batch') + '.'
     : 'A saved desktop task is ready to continue: ' + checkpoint.text.slice(0, 190);
   const button = document.createElement('button');
   button.type = 'button';
@@ -249,8 +249,8 @@ function addScreenSteeringControls(answer, task) {
   const input = document.createElement('input');
   input.type = 'text';
   input.maxLength = 600;
-  input.placeholder = 'Redirect Fluffy while it works…';
-  input.setAttribute('aria-label', 'Give Fluffy another direction');
+  input.placeholder = 'Redirect Scold while it works…';
+  input.setAttribute('aria-label', 'Give Scold another direction');
   const button = document.createElement('button');
   button.type = 'submit';
   button.textContent = 'Send direction';
@@ -305,11 +305,11 @@ function pauseForManualControl(task, reason = '', hideAgent = false) {
   const answer = task.answer;
   answer.replaceChildren();
   const note = document.createElement('p');
-  note.textContent = (reason ? String(reason) + ' ' : '') + 'Fluffy has paused at a safe checkpoint. You have control of the computer now. Make your changes, then return to this chat and resume.';
+  note.textContent = (reason ? String(reason) + ' ' : '') + 'Scold has paused at a safe checkpoint. You have control of the computer now. Make your changes, then return to this chat and resume.';
   const resume = document.createElement('button');
   resume.type = 'button';
   resume.className = 'primary-button';
-  resume.textContent = 'Return control to Fluffy';
+  resume.textContent = 'Return control to Scold';
   resume.onclick = async () => {
     resume.disabled = true;
     task.paused = false;
@@ -359,6 +359,15 @@ function showScreenGuide(answer, capture, actions) {
   answer.append(guide);
 }
 
+// The technical record stays available without covering the answer.
+function taskSteps(task) {
+  const details = document.createElement('details'), heading = document.createElement('summary'), list = document.createElement('ol');
+  heading.textContent = 'Task steps'; list.className = 'screen-action-list';
+  for (const step of task.progress) list.append(Object.assign(document.createElement('li'), { textContent: step }));
+  details.append(heading, list);
+  return details;
+}
+
 function finishScreenTask(task, message, mood = 'idle') {
   invalidateScreenRound(task);
   if (task.waitId) window.fluffy.cancelDesktopWait?.(task.waitId);
@@ -374,14 +383,7 @@ function finishScreenTask(task, message, mood = 'idle') {
   if (task.stopped || mood === 'sad') saveScreenTaskCheckpoint(task, task.stopped ? 'paused' : 'failed');
   else clearScreenTaskCheckpoint(task.spaceId || activeSpaceId || 'personal');
   if (task.progress.length) {
-    const list = document.createElement('ol');
-    list.className = 'screen-action-list';
-    for (const step of task.progress) {
-      const item = document.createElement('li');
-      item.textContent = step;
-      list.append(item);
-    }
-    task.answer.append(list);
+    task.answer.append(taskSteps(task));
   }
   if (task.timings?.rounds) {
     const details = document.createElement('details');
@@ -490,14 +492,7 @@ async function previewScreenRound(task) {
     const answer = task.answer;
     answer.replaceChildren();
     if (task.progress.length) {
-      const progress = document.createElement('ol');
-      progress.className = 'screen-action-list';
-      for (const step of task.progress) {
-        const item = document.createElement('li');
-        item.textContent = step;
-        progress.append(item);
-      }
-      answer.append(progress);
+      answer.append(taskSteps(task));
     }
     const notice = document.createElement('p');
     const localActions = parseLocalScreenCommand(task.text, lastLocalScreenAction?.sourceId === task.sourceId ? lastLocalScreenAction.actions : null);
@@ -635,6 +630,7 @@ async function previewScreenRound(task) {
         summary.textContent = String(plan.summary || 'Here is the next step.');
         answer.append(summary);
         if (plan.status === 'handoff') return handoffScreenTask(task, plan.nextApp, summary.textContent, plan.handoffContext);
+        if (plan.status === 'done' && plan.evidence) task.progress.push('Checked: ' + String(plan.evidence).slice(0, 600));
         if (plan.status === 'done') return finishScreenTask(task, summary.textContent, 'happy');
         if (plan.status === 'wait') {
           if (task.mode === 'plan') return finishScreenTask(task, summary.textContent + ' The app is still processing.');
@@ -674,7 +670,7 @@ async function previewScreenRound(task) {
         }
         if (plan.status === 'needs_user' || requiresHumanReview(plan, capture, task.mode)) {
           task.progress.push('Human action required: ' + summary.textContent);
-          return pauseForManualControl(task, 'Fluffy stopped before a potentially sensitive action. Review and complete the action yourself if appropriate. ' + summary.textContent);
+          return pauseForManualControl(task, 'Scold stopped before a potentially sensitive action. Review and complete the action yourself if appropriate. ' + summary.textContent);
         }
         if (!plan.actions.length) return finishScreenTask(task, summary.textContent, 'sad');
         const list = document.createElement('ol');

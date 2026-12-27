@@ -599,7 +599,7 @@ module.exports = function registerDesktop({ readSettings, modelKey, getWindows =
             await verifyDesktopOutcome(settings, key, capture.image, verificationGoal, progress, capture.elements, controller.signal, undefined, payload?.taskId || '');
           if (local) statusEvidence.delete(evidenceKey);
           if (verification.complete) {
-            output = JSON.stringify({ ...proposed, summary: verification.evidence || proposed.summary });
+            output = JSON.stringify({ ...proposed, summary: String(proposed.summary || '').trim() || verification.evidence, evidence: verification.evidence });
           } else {
             const retryMessage = message + '\nThe independent check did not establish completion. Evidence: ' + verification.evidence +
               '\nUnmet requirements: ' + JSON.stringify(verification.missing) + '. Replan using the current image.';

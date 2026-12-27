@@ -4,7 +4,7 @@
 const { randomUUID } = require('node:crypto');
 const { createSegmenter } = require('./voice-segments');
 const { browserAddress, nextMove, unmuteControl, leaveControl } = require('./meeting-join');
-const { addressed, isEcho, introduction, decideReply } = require('./meeting-brain');
+const { addressed, isEcho, introduction, decideReply, commandFor } = require('./meeting-brain');
 const RATE = 16000, FRAME = 512;
 function wavFile(samples) {
   const data = Buffer.alloc(44 + samples.length * 2);
@@ -18,17 +18,26 @@ const finished = new Set(['ended', 'failed', 'idle']);
 const helpText = {
   'sign-in': 'This meeting asks for an account. Sign in yourself in the meeting window. Scold continues when you are in.',
   passcode: 'This meeting needs a passcode. Type it in the meeting window.',
-  waiting: 'Waiting for the host to let Scold in.', denied: 'The meeting did not let Scold in.', opening: 'Opening the meeting…', joining: 'Joining…'
+  waiting: 'Waiting for the host to let Scold in.', denied: 'The meeting did not let Scold in.', reconnecting: 'The connection dropped. Joining again…', opening: 'Opening the meeting…', joining: 'Joining…'
 };
-function createMeetingAssistant({ openPage, transcribe, speech, reply = decideReply, model, makeNotes, onUpdate = () => {}, now = Date.now,
-  wait = ms => new Promise(resolve => setTimeout(resolve, ms)), pollMs = 1000, joinMinutes = 10, quietMinutes = 25, maxHours = 4 }) {
+function createMeetingAssistant({ openPage, transcribe, speech, reply = decideReply, model, makeNotes, summarize, keep = () => {}, onQuestion = () => {}, onUpdate = () => {}, now = Date.now,
+  wait = ms => new Promise(resolve => setTimeout(resolve, ms)), pollMs = 1000, joinMinutes = 10, quietMinutes = 25, maxHours = 4, keepEveryMs = 10000, lostLooks = 20 }) {
   let current = null;
   const view = item => item ? { id: item.id, state: item.state, message: item.message, provider: item.provider, title: item.title, muted: item.muted, startedAt: item.startedAt,
-    lines: item.lines.slice(-80), passOn: item.passOn.slice(-30), noteId: item.noteId || '', hearing: item.hearing, speaking: !!item.saying } : { state: 'idle', message: '', lines: [], passOn: [] };
+    lines: item.lines.slice(-80), passOn: item.passOn.filter(entry => !entry.answered).slice(-30), noteId: item.noteId || '', notes: item.notes || null, hearing: item.hearing, speaking: !!item.saying } : { state: 'idle', message: '', lines: [], passOn: [] };
   const status = () => view(current);
   const tell = () => onUpdate(status());
   const set = (item, state, message = '') => { if (item.state === state && item.message === message) return; item.state = state; item.message = message; tell(); };
-  const add = (item, who, text) => { item.lines.push({ at: now(), who, text }); if (item.lines.length > 4000) item.lines.shift(); tell(); };
+  const add = (item, who, text) => { item.lines.push({ at: now(), who, text }); if (item.lines.length > 4000) item.lines.shift(); store(item); tell(); };
+  const spokenLines = item => item.lines.filter(line => line.who !== 'note').map(line => (line.who === 'scold' ? 'Scold (AI assistant for ' + item.user + '): ' : 'Participant: ') + line.text);
+  const open = item => item.passOn.filter(entry => !entry.answered).map(entry => entry.text);
+  // The words are kept on this PC during the call, so a crash or a failed request does not lose them.
+  function store(item, force = false) {
+    if (!force && now() - (item.keptAt || 0) < keepEveryMs) return;
+    if (!item.lines.some(line => line.who === 'meeting')) return;
+    item.keptAt = now(); keep({ title: item.title, user: item.user, transcript: spokenLines(item).join('\n'), passOn: open(item) });
+  }
+  const ask = (item, text) => { if (!text || item.passOn.some(entry => entry.text === text)) return; item.passOn.push({ id: randomUUID(), at: now(), text }); store(item, true); tell(); onQuestion(text); };
 
   function hear(item, event) {
     if (event.type === 'hearing') { item.hearing = true; tell(); return; }
@@ -69,7 +78,18 @@ function createMeetingAssistant({ openPage, transcribe, speech, reply = decideRe
     } finally { item.writing = false; }
   }
   async function consider(item, text) {
-    if (item.muted || finished.has(item.state)) return;
+    if (finished.has(item.state)) return;
+    const order = commandFor(text);
+    if (order === 'leave') {
+      item.orderedOut = true;
+      if (!item.saying) await say(item, 'Okay, I’m leaving. Goodbye.').catch(() => {});
+      return await leaveNow(item, 'ended', 'Someone in the meeting asked Scold to leave.');
+    }
+    if (order === 'quiet' || order === 'talk' && item.mutedBy === 'meeting') {
+      item.muted = order === 'quiet'; item.mutedBy = item.muted ? 'meeting' : '';
+      if (item.muted && item.saying && !item.saying.intro) { item.saying.done(false); void item.page.hush().catch(() => {}); }
+      add(item, 'note', item.muted ? 'Someone in the meeting asked Scold to be quiet. It only listens now.' : 'Someone in the meeting asked Scold to speak again.'); return;
+    }
     const call = addressed(text, { user: item.user, others: item.others });
     // Straight after an answer, a follow-up question often leaves the name out.
     const followUp = call === 'no' && item.answeredAt && now() - item.answeredAt < 20000 && /\?\s*$/.test(text);
@@ -79,10 +99,11 @@ function createMeetingAssistant({ openPage, transcribe, speech, reply = decideRe
     try {
       const { settings, key } = await model();
       const result = await reply(settings, key, { user: item.user, brief: item.brief, heard: text, certain: call === 'yes',
-        recent: item.lines.slice(-25, -1).filter(line => line.who !== 'note').map(line => (line.who === 'scold' ? 'Scold: ' : 'Someone: ') + line.text) }, item.abort.signal);
-      if (result.passOn && !item.passOn.some(entry => entry.text === result.passOn)) { item.passOn.push({ at: now(), text: result.passOn }); tell(); }
+        recent: item.lines.slice(-400, -1).filter(line => line.who !== 'note').map(line => (line.who === 'scold' ? 'Scold: ' : 'Someone: ') + line.text) }, item.abort.signal);
+      // While it only listens, a question for the user still reaches the user.
+      ask(item, result.passOn || (item.muted && result.answer ? text.slice(0, 400) : ''));
       if (result.answer && !item.muted) { await say(item, result.say); item.answeredAt = now(); }
-    } catch (error) { if (!item.abort.signal.aborted) { item.passOn.push({ at: now(), text: text.slice(0, 400) }); add(item, 'note', 'Scold could not answer: ' + String(error.message).slice(0, 160)); } }
+    } catch (error) { if (!item.abort.signal.aborted) { ask(item, text.slice(0, 400)); add(item, 'note', 'Scold could not answer: ' + String(error.message).slice(0, 160)); } }
     finally { item.thinking = false; const next = item.next; item.next = ''; if (next) void consider(item, next); }
   }
   async function say(item, text, intro = false) {
@@ -102,13 +123,14 @@ function createMeetingAssistant({ openPage, transcribe, speech, reply = decideRe
     if (finished.has(item.state)) return;
     set(item, state, message); item.abort.abort(); item.saying?.done(false);
     await item.page?.close().catch(() => {});
-    const spoken = item.lines.filter(line => line.who === 'meeting' || line.who === 'scold');
-    if (!spoken.some(line => line.who === 'meeting')) return;
+    if (!item.lines.some(line => line.who === 'meeting')) return;
+    store(item, true);
     set(item, state, message + ' Writing the notes…');
     try {
-      const note = await makeNotes({ title: item.title, transcript: spoken.map(line => (line.who === 'scold' ? 'Scold (AI assistant for ' + item.user + '): ' : 'Participant: ') + line.text).join('\n'), passOn: item.passOn.map(entry => entry.text) });
-      item.noteId = note?.id || ''; set(item, state, message + ' Notes are saved under Meeting notes.');
-    } catch (error) { set(item, state, message + ' Notes could not be written: ' + String(error.message).slice(0, 160) + ' What was said is still shown here.'); }
+      const note = await makeNotes({ title: item.title, transcript: spokenLines(item).join('\n'), passOn: open(item) });
+      keep(null);
+      item.noteId = note?.id || ''; item.notes = note?.summary ? { summary: note.summary, decisions: note.decisions || [], actions: note.actions || [], followUp: note.followUp || '' } : null; set(item, state, message + ' Notes are saved under Meeting notes.');
+    } catch (error) { set(item, state, message + ' Notes could not be written: ' + String(error.message).slice(0, 160) + ' What was said is kept on this PC. Press Write the notes to try again.'); }
   }
   async function attend(item) {
     try {
@@ -124,16 +146,26 @@ function createMeetingAssistant({ openPage, transcribe, speech, reply = decideRe
         const next = nextMove(page, { provider: item.provider, name: item.shownName, done: item.done });
         if (next.move) { item.done.set(next.move.key, (item.done.get(next.move.key) || 0) + 1); await item.page.act(next.move.index, next.move.value); }
         if (next.state === 'in-call') {
-          if (!item.joinedAt) {
-            item.joinedAt = item.lastHeard = now(); set(item, 'in-call', 'In the meeting.');
+          item.lost = 0;
+          if (!item.joinedAt || item.returnBy) {
+            const back = !!item.returnBy; item.returnBy = 0;
+            item.joinedAt ||= now(); item.lastHeard = now(); set(item, 'in-call', 'In the meeting.'); if (back) add(item, 'note', 'The connection dropped and Scold joined again. Some words may be missing.');
             // People must know who is listening. Without the introduction Scold does not stay.
             void say(item, introduction(item.user), true).then(ok => { if (ok) { item.introduced = true; } })
               .catch(error => leaveNow(item, 'failed', 'Scold left because it could not introduce itself: ' + String(error.message).slice(0, 160)));
           }
         } else if (['ended', 'denied'].includes(next.state)) return await finish(item, next.state === 'denied' ? 'failed' : 'ended', next.state === 'denied' ? helpText.denied : 'The meeting ended.');
-        else if (item.joinedAt) { if (++item.lost > 20) return await finish(item, 'ended', 'The meeting ended.'); }
+        else if (item.returnBy) { if (now() > item.returnBy) return await finish(item, 'ended', 'The connection dropped and Scold could not get back in.'); }
+        else if (item.joinedAt) {
+          if (++item.lost > lostLooks) {
+            // Neither in the call nor told that it ended: the connection broke. Join again, twice at most.
+            if (item.returns >= 2) return await finish(item, 'ended', 'The meeting ended.');
+            item.returns++; item.lost = 0; item.returnBy = now() + 3 * 60000; item.done = new Map(); item.saying?.done(false); set(item, 'reconnecting', helpText.reconnecting);
+            const before = item.page; item.page = await openPage({ url: item.url, label: item.shownName, onEvent: event => hear(item, event) }); await before.close().catch(() => {});
+            if (finished.has(item.state) || item.state === 'leaving') { await item.page.close().catch(() => {}); return; }
+          }
+        }
         else set(item, next.state, helpText[next.state]);
-        if (next.state === 'in-call') item.lost = 0;
         if (!deadline()) return await leaveNow(item, 'failed', 'Scold could not get into the meeting within ' + joinMinutes + ' minutes.');
         if (item.joinedAt && now() - item.lastHeard > quietMinutes * 60000) return await leaveNow(item, 'ended', 'Scold left because nobody had spoken for ' + quietMinutes + ' minutes.');
         if (item.joinedAt && now() - item.joinedAt > maxHours * 3600000) return await leaveNow(item, 'ended', 'Scold left after ' + maxHours + ' hours.');
@@ -158,11 +190,11 @@ function createMeetingAssistant({ openPage, transcribe, speech, reply = decideRe
       current = { id: randomUUID(), state: 'opening', message: helpText.opening, provider, url, user: name, shownName: ('Scold, AI assistant for ' + name).slice(0, 60), others: String(others).slice(0, 300), brief: String(brief).slice(0, 6000),
         title: String(title || '').trim().slice(0, 160) || 'Meeting on ' + new Date(now()).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
         startedAt: now(), joinedAt: 0, lastHeard: now(), done: new Map(), lines: [], passOn: [], waiting: [], said: [], rest: new Float32Array(0), segments: createSegmenter({ silenceMs: 700, maxMs: 24000 }),
-        talkMs: 0, deaf: 0, lost: 0, muted: false, hearing: false, abort: new AbortController() };
+        talkMs: 0, deaf: 0, lost: 0, returns: 0, returnBy: 0, mutedBy: '', muted: false, hearing: false, abort: new AbortController() };
       tell(); void attend(current);
       return status();
     },
-    mute(on) { if (current) { current.muted = on === true; if (current.muted && current.saying && !current.saying.intro) { current.saying.done(false); void current.page.hush().catch(() => {}); } tell(); } return status(); },
+    mute(on) { if (current) { current.muted = on === true; current.mutedBy = current.muted ? 'user' : ''; if (current.muted && current.saying && !current.saying.intro) { current.saying.done(false); void current.page.hush().catch(() => {}); } tell(); } return status(); },
     async say(text) {
       if (current?.state !== 'in-call') throw new Error('Scold is not in a meeting.');
       if (current.saying) throw new Error('Scold is already speaking.');
@@ -170,6 +202,22 @@ function createMeetingAssistant({ openPage, transcribe, speech, reply = decideRe
       if (!words) throw new Error('Type what Scold should say.');
       // The user's own words, marked as theirs because an assistant's voice is speaking.
       await say(current, 'A message from ' + current.user + ': ' + words); return status();
+    },
+    // The user's own answer to a question that was passed on.
+    async answer({ id, text } = {}) {
+      const entry = current?.passOn.find(item => item.id === id), words = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 600);
+      if (!entry) throw new Error('This question is no longer open.');
+      if (!words) throw new Error('Type your answer first.');
+      if (current.state !== 'in-call') throw new Error('Scold is not in a meeting.');
+      if (current.saying) throw new Error('Scold is already speaking.');
+      const item = current, said = await say(item, 'About the question “' + entry.text.slice(0, 140) + '”, ' + item.user + ' answers: ' + words);
+      if (said) { entry.answered = true; store(item, true); tell(); }
+      return status();
+    },
+    async catchUp() {
+      if (!current?.lines.some(line => line.who === 'meeting')) throw new Error('Nothing has been said yet.');
+      const { settings, key } = await model();
+      return summarize(settings, key, { user: current.user, lines: spokenLines(current) });
     },
     async leave() { if (current) await leaveNow(current); return status(); }
   };

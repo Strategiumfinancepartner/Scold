@@ -1,6 +1,8 @@
-const { app, BrowserWindow, globalShortcut, ipcMain, safeStorage, shell, Tray, nativeImage, screen, session, dialog, desktopCapturer } = require('electron');
+const { app, Notification, BrowserWindow, globalShortcut, ipcMain, safeStorage, shell, Tray, nativeImage, screen, session, dialog, desktopCapturer } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
+// Windows shows notices from an installed app only under the ID of its Start menu shortcut. Store packages bring their own.
+if (process.platform === 'win32' && app.isPackaged && !process.windowsStore) app.setAppUserModelId('io.github.realahmad07.fluffyscold');
 const smokeProfileArgument = process.argv.find(arg => arg.startsWith('--scold-smoke-profile='))?.slice('--scold-smoke-profile='.length);
 const mcpSmokeProfileArgument = process.argv.find(arg => arg.startsWith('--scold-mcp-smoke-profile='))?.slice('--scold-mcp-smoke-profile='.length);
 const smokePhaseArgument = process.argv.find(arg => arg.startsWith('--scold-smoke-phase='))?.slice('--scold-smoke-phase='.length);
@@ -34,7 +36,7 @@ const { registerPlanner } = require('./planner');
 const { loadBundledPlugins, registerPlugins } = require('./plugin-sdk');
 const { registerWorkspace } = require('./workspace');
 const { registerOffice } = require('./office');
-const { sizes, appearanceSettings, readAppearance, updateImage, registerCompanionConfig } = require('./companion-config');
+const { sizes, appearanceSettings, readAppearance, updateImage, registerCompanionConfig, dragBounds } = require('./companion-config');
 const { ChatStore } = require('./chat-store');
 const { ProviderKeys, keyHint } = require('./provider-keys');
 const { renameSyncWithRetry } = require('./rename-retry');
@@ -42,6 +44,7 @@ const { resetLocalData } = require('./reset-local-data');
 const { registerAgentState } = require('./agent-state');
 const { registerMeetingNotes } = require('./meeting-notes');
 const { registerMeetingAssistant } = require('./meeting-service');
+const { registerPcCare } = require('./pc-care-service');
 const { registerConnectors } = require('./connectors');
 const { createCursorOverlay } = require('./cursor-overlay');
 const { McpTaskManager } = require('./mcp-task-manager');
@@ -130,6 +133,13 @@ registerMeetingNotes(ipcMain, { readSettings, modelKey });
 const meetingAssistant = registerMeetingAssistant(ipcMain, { keys: providerKeys, readSettings, modelKey, agentState, joinTarget: getConnectorNames.joinTarget,
   findBrowser: () => resolveBrowserExecutable('chrome').then(() => 'chrome', () => resolveBrowserExecutable('edge').then(() => 'edge')),
   userDataPath: () => app.getPath('userData'), windowsVoice: renderSpeech,
+  notify: question => {
+    if (!Notification.isSupported() || agentWindow?.isFocused()) return;
+    const notice = new Notification({ title: 'The meeting has a question for you', body: question.slice(0, 200) });
+    notice.on('click', () => { showAgent(); agentWindow?.webContents.send('fluffy:meeting-assistant:open'); }); notice.show();
+  },
+  send: (channel, value) => { if (agentWindow && !agentWindow.isDestroyed()) agentWindow.webContents.send(channel, value); } });
+registerPcCare(ipcMain, { app, shell, helperPath: () => nativePath('FluffyCare.exe'), readSettings, modelKey,
   send: (channel, value) => { if (agentWindow && !agentWindow.isDestroyed()) agentWindow.webContents.send(channel, value); } });
 async function modelKey(settings) {
   const { provider } = providerConfig(settings);
@@ -166,8 +176,10 @@ function createAgentWindow() {
   agentWindow.on('close', event => {
     try { stopWindowsVoice(); } catch {}
     agentWindow?.webContents.send('fluffy:voice:shutdown');
-    if (!quitting) { event.preventDefault(); agentWindow.hide(); }
+    if (!quitting) { event.preventDefault(); agentWindow.hide(); createCompanion(); }
   });
+  // With the window out of the way, the cloud is how the person sees and reaches Scold.
+  agentWindow.on('minimize', () => { if (!quitting) createCompanion(); });
   // Reload a crashed chat window. Saved checkpoints then offer the task for review.
   let lastCrash = 0;
   agentWindow.webContents.on('render-process-gone', (_event, details) => {
@@ -193,7 +205,13 @@ function showAgent(voice = false) {
   else show();
 }
 function createCompanion() {
-  if (companionWindow && !companionWindow.isDestroyed()) { companionWindow.showInactive(); return; }
+  if (companionWindow && !companionWindow.isDestroyed()) {
+    // A screen may have been unplugged since, so bring it back into view.
+    const { x, y } = companionWindow.getBounds();
+    companionWindow.setBounds(companionBounds({ x, y }, appearanceSettings(readSettings().companionAppearance).size));
+    companionWindow.showInactive(); companionWindow.setAlwaysOnTop(true, 'floating');
+    return;
+  }
   const settings = readSettings(), bounds = companionBounds(settings.companionPosition, appearanceSettings(settings.companionAppearance).size);
   companionWindow = new BrowserWindow({
     ...bounds,
@@ -204,13 +222,24 @@ function createCompanion() {
   companionWindow.setAlwaysOnTop(true, 'floating');
   companionWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   companionWindow.loadFile(path.join(__dirname, 'companion.html'));
-  companionWindow.on('moved', () => {
-    if (!companionWindow || companionWindow.isDestroyed()) return;
-    const { x, y } = companionWindow.getBounds();
-    try { writeSettings({ ...readSettings(), companionPosition: { x, y } }); } catch {}
-  });
+  companionWindow.on('moved', () => { if (!companionDrag) saveCompanionPosition(); });
   companionWindow.on('closed', () => { companionWindow = null; });
 }
+function saveCompanionPosition() {
+  if (!companionWindow || companionWindow.isDestroyed()) return;
+  const { x, y } = companionWindow.getBounds();
+  try { writeSettings({ ...readSettings(), companionPosition: { x, y } }); } catch {}
+}
+// The whole cloud can be dragged. The pointer is read here, so a fast move never loses it.
+let companionDrag = null;
+ipcMain.on('fluffy:mascot:drag', (event, phase) => {
+  if (!companionWindow || companionWindow.isDestroyed() || event.sender !== companionWindow.webContents) return;
+  const point = screen.getCursorScreenPoint();
+  if (phase === 'start') { const { x, y } = companionWindow.getBounds(); companionDrag = { x: point.x - x, y: point.y - y, size: appearanceSettings(readSettings().companionAppearance).size }; return; }
+  if (!companionDrag) return;
+  companionWindow.setBounds(dragBounds(point, companionDrag, sizes[companionDrag.size], screen.getDisplayNearestPoint(point).workArea));
+  if (phase === 'end') { companionDrag = null; saveCompanionPosition(); }
+});
 function companionBounds(position, size) {
   const dimensions = sizes[size] || sizes.normal, primary = screen.getPrimaryDisplay().workArea;
   const hasPosition = Number.isInteger(position?.x) && Number.isInteger(position?.y);
@@ -426,7 +455,7 @@ ipcMain.handle('fluffy:voice:realtime-connect', async (_event, sdp, language) =>
 });
 ipcMain.handle('fluffy:setup:check', () => checkSetup({
   settings: readSettings(), hasKey: provider => providerKeys.configured(provider), testModel: testSavedProvider,
-  helperPaths: ['FluffyDesktop.exe', 'FluffyVoice.exe', 'FluffyOffice.exe', 'FluffyGuard.exe', 'FluffyWatch.exe'].map(nativePath),
+  helperPaths: ['FluffyDesktop.exe', 'FluffyVoice.exe', 'FluffyOffice.exe', 'FluffyGuard.exe', 'FluffyWatch.exe', 'FluffyCare.exe'].map(nativePath),
   findBrowser: () => resolveBrowserExecutable('chrome').catch(() => resolveBrowserExecutable('edge')), speechLanguages: listSpeechLanguages, guardStatus: inputGuard.status,
   secureStorage: safeStorage.isEncryptionAvailable()
 }));

@@ -10,6 +10,8 @@ function canFinishDirect(goal, tool) {
   if (tool === 'browser_navigate') return /^(?:please\s+)?(?:open|visit|go to|navigate to)\s+(?:https?:\/\/)?[\w-]+(?:\.[\w-]+)+\S*(?:\s+in (?:the browser|chrome|edge))?[.!]?$/i.test(text);
   // Joining goes on in its own window, so this request is over once that has started.
   if (tool === 'attend_meeting') return true;
+  // The result was counted on this PC, file by file.
+  if (tool === 'tidy_files' || tool === 'free_space') return true;
   if (tool === 'open_meeting') return /^(?:please\s+)?(?:open|launch)\b/i.test(text);
   return false;
 }

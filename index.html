@@ -428,11 +428,14 @@
     </form>
     <section id="attend-live" hidden>
       <p id="attend-state" role="status"></p>
-      <div id="attend-controls" class="attend-buttons"><button type="button" id="attend-mute" aria-pressed="false">Only listen</button><button type="button" id="attend-leave" class="danger-button">Leave meeting</button></div>
+      <div id="attend-controls" class="attend-buttons"><button type="button" id="attend-catch">Catch me up</button><button type="button" id="attend-mute" aria-pressed="false">Only listen</button><button type="button" id="attend-leave" class="danger-button">Leave meeting</button></div>
+      <p id="attend-summary" role="status" hidden></p>
       <div id="attend-waiting" hidden><h3>Waiting for your answer</h3><ul id="attend-questions"></ul></div>
       <ol id="attend-lines" aria-label="What was said"></ol>
       <form id="attend-say-form" hidden><input id="attend-say" maxlength="600" placeholder="Type something for Scold to say" aria-label="Something for Scold to say"><button type="submit">Say it</button></form>
     </section>
+    <div id="attend-unwritten" hidden><p></p><div class="attend-buttons"><button type="button" id="attend-write">Write the notes</button><button type="button" id="attend-drop">Delete it</button></div></div>
+    <section id="attend-finished" hidden><h3>Notes</h3><div id="attend-notes"></div><div class="attend-buttons"><button type="button" id="attend-copy">Copy notes</button><button type="button" id="attend-again">Join another meeting</button></div></section>
     <p id="attend-note" role="status"></p>
   </dialog>
   <dialog id="connectors-dialog" class="app-dialog connectors-dialog" aria-labelledby="connectors-title">
@@ -476,6 +479,7 @@
   <script src="action-risk.js"></script>
   <script src="decision-policy.js"></script>
   <script src="task-state-machine.js"></script>
+  <script src="pc-care-ui.js"></script>
   <script src="agent-tools.js"></script>
   <script src="desktop-actions.js"></script>
   <script src="desktop-safety.js"></script>

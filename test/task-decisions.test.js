@@ -56,7 +56,7 @@ test('the Store package has a Store identity and version', () => {
   assert.equal(storeVersion('0.4.3'), '1.4.3'); assert.equal(storeConfig(pkg, {}).appx.publisher, 'CN=Scold Test');
   assert.throws(() => storeConfig(pkg, { SCOLD_STORE_IDENTITY: 'a.b' }), /all three/); assert.throws(() => storeConfig(pkg, { SCOLD_STORE_IDENTITY: 'a.b', SCOLD_STORE_PUBLISHER: 'Me', SCOLD_STORE_PUBLISHER_NAME: 'Me' }), /CN=/);
   const real = storeConfig(pkg, { SCOLD_STORE_IDENTITY: '123.Scold', SCOLD_STORE_PUBLISHER: 'CN=ABC', SCOLD_STORE_PUBLISHER_NAME: 'Me' });
-  assert.deepEqual(real.appx.capabilities, ['runFullTrust']); assert.equal(real.publish, null); assert.equal(real.win.extraResources.length, 5);
+  assert.deepEqual(real.appx.capabilities, ['runFullTrust']); assert.equal(real.publish, null); assert.equal(real.win.extraResources.length, 6);
 });
 
 test('the outcome check tests the answer but never uses it as proof', async () => {

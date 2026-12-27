@@ -1,7 +1,9 @@
 'use strict';
 // Connects the meeting assistant to Scold's settings, voices, notes and window.
 const { providerDestination, modelFetch, presets } = require('./model-client');
+const fs = require('node:fs'), path = require('node:path');
 const { createMeetingAssistant } = require('./meeting-assistant');
+const { catchUp } = require('./meeting-brain');
 const { createMeetingWindow } = require('./meeting-window');
 const { draftMeetingNote, normalizeMeetingNote } = require('./meeting-notes');
 const { createTranscriber, withEachKey } = require('./groq-transcription');
@@ -47,7 +49,7 @@ async function writeNotes({ settings, key, title, transcript, passOn = [], reque
   return normalizeMeetingNote({ title, summary: drafts.map(note => note.summary).join('\n\n'), decisions: drafts.flatMap(note => note.decisions), actions: drafts.flatMap(note => note.actions),
     followUp: questions + drafts.map(note => note.followUp).filter(Boolean).join('\n\n'), source: 'manual' });
 }
-function registerMeetingAssistant(ipcMain, { keys, readSettings, modelKey, agentState, joinTarget, findBrowser, userDataPath, windowsVoice, send, windowOptions = {}, request }) {
+function registerMeetingAssistant(ipcMain, { keys, readSettings, modelKey, agentState, joinTarget, findBrowser, userDataPath, windowsVoice, send, notify = () => {}, windowOptions = {}, request }) {
   const saved = () => agentState.data.preferences.meetingAssistant || {};
   const transcriber = createTranscriber(keys, request);
   const window = createMeetingWindow({ userDataPath, findBrowser, ...windowOptions });
@@ -57,10 +59,16 @@ function registerMeetingAssistant(ipcMain, { keys, readSettings, modelKey, agent
     const hears = { gemini: 'Google Gemini', groq: 'Groq' }[transcriber.service()] || '';
     return { hears, thinks: providerDestination(readSettings()), ready: !!hears, id: hears + '|' + providerDestination(readSettings()) };
   };
-  const assistant = createMeetingAssistant({ openPage: options => window.open(options), transcribe: transcriber.transcribe, speech: createSpeech({ keys, windowsVoice, request }), model,
-    makeNotes: async note => { const { settings, key } = await model(); return agentState.put('meetingNotes', await writeNotes({ settings, key, ...note }), 100); },
+  // What was said so far, until the notes are written. A crash or a failed request leaves it here.
+  const draftFile = () => path.join(userDataPath(), 'meeting-draft.json');
+  const readDraft = () => { try { const draft = JSON.parse(fs.readFileSync(draftFile(), 'utf8')); return draft?.transcript ? draft : null; } catch { return null; } };
+  const keep = value => { try { if (value) { fs.writeFileSync(draftFile() + '.tmp', JSON.stringify(value)); fs.renameSync(draftFile() + '.tmp', draftFile()); } else fs.rmSync(draftFile(), { force: true }); } catch {} };
+  const saveNotes = async note => { const { settings, key } = await model(); return agentState.put('meetingNotes', await writeNotes({ settings, key, ...note, request }), 100); };
+  const assistant = createMeetingAssistant({ keep, onQuestion: notify, summarize: (...values) => catchUp(...values, undefined, request), openPage: options => window.open(options), transcribe: transcriber.transcribe, speech: createSpeech({ keys, windowsVoice, request }), model,
+    makeNotes: saveNotes,
     onUpdate: value => send('fluffy:meeting-assistant', value) });
-  const setup = () => ({ user: saved().user || '', others: saved().others || '', brief: saved().brief || '', agreed: saved().agreed === destination().id, destination: destination(), session: assistant.status() });
+  const active = () => !['idle', 'ended', 'failed'].includes(assistant.status().state);
+  const setup = () => ({ user: saved().user || '', others: saved().others || '', brief: saved().brief || '', agreed: saved().agreed === destination().id, destination: destination(), session: assistant.status(), unwritten: active() ? '' : readDraft()?.title || '' });
   const handlers = {
     setup,
     status: () => assistant.status(),
@@ -74,9 +82,15 @@ function registerMeetingAssistant(ipcMain, { keys, readSettings, modelKey, agent
       agentState.save();
       return result;
     },
+    async 'write-notes'() {
+      const draft = readDraft(); if (!draft || active()) throw new Error('There is nothing left to write up.');
+      const note = await saveNotes(draft); keep(null); return note;
+    },
+    'drop-notes': () => { if (!active()) keep(null); return true; },
+    answer: value => assistant.answer(value), 'catch-up': () => assistant.catchUp(),
     leave: () => assistant.leave(), mute: on => assistant.mute(on), say: text => assistant.say(text)
   };
   for (const [name, run] of Object.entries(handlers)) ipcMain.handle('fluffy:meeting-assistant:' + name, (_event, value) => run(value));
-  return { handlers, active: () => !['idle', 'ended', 'failed'].includes(assistant.status().state), stop: () => { void assistant.leave().catch(() => {}); window.stop(); } };
+  return { handlers, active, stop: () => { void assistant.leave().catch(() => {}); window.stop(); } };
 }
 module.exports = { registerMeetingAssistant, createSpeech, geminiSpeech, writeNotes };

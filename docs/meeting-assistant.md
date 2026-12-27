@@ -10,12 +10,16 @@ Scold can attend a Google Meet, Microsoft Teams or Zoom meeting for you. It join
 2. Enter your name and what Scold may tell people, for example "the report comes on Thursday". Scold answers only from this and from what was said in the meeting.
 3. Tick the notice about how the meeting is processed, then press **Join for me**.
 4. Follow the conversation in the same window. **Only listen** stops it answering, **Say it** speaks a message from you, and **Leave meeting** ends it. Closing Scold also leaves.
+5. When a question needs you, it appears under **Waiting for your answer**, and Windows shows a notice if you are in another app. Type your answer there and Scold says it as yours.
+6. **Catch me up** sums up the meeting so far.
 
 When you ask by chat or voice, Scold joins at once only if you agreed to the notice before and there is nothing under **What Scold may tell people**. Otherwise it opens the window so that you can check the text first.
 
 If only signed-in people can join, open **Sign in and other names** and sign in to Google, Microsoft or Zoom once. You type your password yourself on that company's own page. Scold does not see it. The sign-in stays in a browser profile used only for meetings, on this PC.
 
-When the meeting ends, the notes appear under **Meeting notes** with a summary, decisions, tasks and the questions waiting for you.
+If the connection drops, Scold joins again, up to twice, and introduces itself again.
+
+When the meeting ends, the notes appear in the window, with **Copy notes**, and stay under **Meeting notes** with a summary, decisions, tasks and the questions waiting for you. If the notes cannot be written, or Scold closes during the call, open **Meeting** and press **Write the notes**.
 
 ## What it will not do
 
@@ -23,6 +27,7 @@ When the meeting ends, the notes appear under **Meeting notes** with a summary, 
 - **Agree to anything for you.** Prices, dates, contracts and promises are refused and passed on. This is checked by code after the model answers, not only requested in the prompt. The check looks for English wording, so in other languages it rests on the model's instructions.
 - **Speak for you without a label.** Text you type is spoken as "A message from" and your name.
 - **Use your real microphone or camera.** The meeting page gets a computer-made voice and a still picture.
+- **Stay when people object.** Anyone can say "Scold, please leave" or "Scold, stop recording" and it goes. "Scold, be quiet" makes it only listen; questions for you still reach you. These work in English.
 - **Get around a host.** If the host refuses it or a passcode is missing, it stops and tells you. It does not solve robot checks.
 - **Take phone, WhatsApp, Discord or Slack calls.**
 

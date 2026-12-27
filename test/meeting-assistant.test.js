@@ -58,11 +58,11 @@ test('a refused promise is passed on to the user', async () => {
   assert.deepEqual(result, { answer: true, say: 'I can’t agree to that for Ahmad. I’ll pass it on.', passOn: 'Scold, will you pay 2000?' });
 });
 
-function room({ heard = [], replies = {}, speech = async () => Buffer.alloc(200), notes = async () => ({ id: 'n1' }), transcribe } = {}) {
+function room({ heard = [], replies = {}, options = {}, onOpen = () => {}, speech = async () => Buffer.alloc(200), notes = async () => ({ id: 'n1' }), transcribe } = {}) {
   let send, screen = page('https://meet.google.com/x', '', button('Leave call')); const spoken = [], pressed = [], queue = [...heard], written = [];
-  const assistant = createMeetingAssistant({ pollMs: 1, speech: async text => { const sound = await speech(text); spoken.push(text); return sound; }, model: async () => ({ settings: {}, key: '' }),
+  const assistant = createMeetingAssistant({ ...options, pollMs: 1, speech: async text => { const sound = await speech(text); spoken.push(text); return sound; }, model: async () => ({ settings: {}, key: '' }),
     transcribe: transcribe || (async () => ({ text: queue.shift() || '' })), reply: async (_s, _k, { heard: text, recent }) => ({ recent, answer: false, say: '', passOn: '', ...replies[text] }), makeNotes: async note => { written.push(note); return notes(note); },
-    openPage: async options => { send = options.onEvent; return { look: async () => { if (!screen) throw Error('closed'); return screen; }, act: async index => { pressed.push(screen.controls[index].name); return true; },
+    openPage: async options => { onOpen(); send = options.onEvent; return { look: async () => { if (!screen) throw Error('closed'); return screen; }, act: async index => { pressed.push(screen.controls[index].name); return true; },
       say: async id => { setTimeout(() => send({ type: 'spoken', id }), 2); return 0.01; }, hush: async () => true, close: async () => {} }; } });
   // A buzzing tone counts as a voice; silence ends the phrase.
   const talk = async () => { const samples = new Float32Array(16000 * 2); for (let i = 0; i < 16000; i++) samples[i] = 0.3 * Math.sign(Math.sin(i * 2 * Math.PI * 150 / 16000)); send({ type: 'audio', data: Buffer.from(wavFile(samples)).subarray(44).toString('base64') }); await settle(); await settle(); };
@@ -112,4 +112,43 @@ test('uses the Windows voice first and Gemini for other scripts', async () => {
   const used = [], keys = { configured: () => true, read: async () => 'k', readAll: async () => ['k'] };
   const speech = createSpeech({ keys, windowsVoice: async () => { used.push('windows'); return Buffer.from('w'); }, request: async () => { used.push('gemini'); return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/l16; rate=24000', data: Buffer.alloc(10).toString('base64') } }] } }] }) }; } });
   await speech('Hello – it’s ready'); const urdu = await speech('رپورٹ تیار ہے'); assert.deepEqual(used, ['windows', 'gemini']); assert.equal(urdu.readUInt32LE(24), 24000);
+});
+
+const { commandFor, lastWords } = require('../meeting-brain');
+test('anyone can quiet Scold or send it away, but talk about leaving does nothing', () => {
+  for (const text of ['Scold, please leave the meeting.', 'Thanks everyone. Please leave now, Scold.', 'Scold, stop recording us', 'Hey Skold, can you leave the call please?']) assert.equal(commandFor(text), 'leave', text);
+  for (const text of ['Scold, be quiet please', 'Scold, stop.', 'Okay Scold, stop talking']) assert.equal(commandFor(text), 'quiet', text);
+  for (const text of ['Scold, when does Ahmad leave the meeting?', 'Scold, should we stop the campaign?', 'Please leave the budget as it is', 'Scold, can you ask Ahmad to leave feedback?', 'Scold, what did we stop recording?']) assert.equal(commandFor(text), '', text);
+  assert.deepEqual(lastWords(['aaaa', 'bb', 'cc'], 6), ['bb', 'cc']);
+});
+test('leaves when it is asked to, and only listens when it is told to be quiet', async () => {
+  const it = room({ heard: ['Scold, be quiet.', 'Scold, can Ahmad come on Friday?', 'Scold, please leave the meeting.'], replies: { 'Scold, can Ahmad come on Friday?': { answer: true, say: 'I will ask.' } } });
+  await it.assistant.join(details); await settle(); await it.talk(); assert.equal(it.assistant.status().muted, true);
+  await it.talk(); assert.equal(it.spoken.length, 1); assert.equal(it.assistant.status().passOn[0].text, 'Scold, can Ahmad come on Friday?', 'the question still reaches the user');
+  await it.talk(); for (let i = 0; i < 100 && it.assistant.status().state !== 'ended'; i++) await settle(); assert.match(it.assistant.status().message, /asked Scold to leave/); assert.match(it.spoken.at(-1), /leaving/);
+});
+test('passes on the user’s answer and closes the question', async () => {
+  const it = room({ heard: ['Scold, is Friday fine?'], replies: { 'Scold, is Friday fine?': { answer: true, say: 'I will ask.', passOn: 'Is Friday fine?' } } });
+  await it.assistant.join(details); await settle(); await it.talk(); const [entry] = it.assistant.status().passOn;
+  await assert.rejects(it.assistant.answer({ id: 'x', text: 'yes' }), /no longer open/); await it.assistant.answer({ id: entry.id, text: 'Friday at 3 works' });
+  assert.match(it.spoken.at(-1), /Is Friday fine\?”, Ahmad Raza answers: Friday at 3 works/); assert.equal(it.assistant.status().passOn.length, 0);
+  await it.assistant.leave(); assert.deepEqual(it.written[0].passOn, []);
+});
+test('joins again after a dropped connection and says who it is again', async () => {
+  let opened = 0; const it = room({ options: { lostLooks: 3 }, onOpen: () => { opened++; } });
+  await it.assistant.join(details); await settle(); it.show(page('https://meet.google.com/x', 'Something went wrong')); for (let i = 0; i < 40 && opened < 2; i++) await settle();
+  assert.equal(opened, 2); it.show(page('https://meet.google.com/x', '', button('Leave call'))); await settle(); await settle();
+  assert.equal(it.assistant.status().state, 'in-call'); assert.equal(it.spoken.filter(text => /AI assistant here for/.test(text)).length, 2);
+  await it.assistant.leave();
+});
+test('keeps what was said until the notes are written', async () => {
+  const kept = [], it = room({ heard: ['The launch is on Monday.'], options: { keep: value => kept.push(value) }, notes: async () => { throw Error('no quota'); } });
+  await it.assistant.join(details); await settle(); await it.talk(); await it.assistant.leave();
+  assert.match(kept.at(-1).transcript, /The launch is on Monday/); assert.match(it.assistant.status().message, /kept on this PC/);
+  const good = [], other = room({ heard: ['Hello all.'], options: { keep: value => good.push(value) } }); await other.assistant.join(details); await settle(); await other.talk(); await other.assistant.leave(); assert.equal(good.at(-1), null);
+});
+test('sums up the meeting while it goes on', async () => {
+  let given; const it = room({ heard: ['We chose blue.'], options: { summarize: async (_s, _k, value) => { given = value; return 'Blue was chosen.'; } } });
+  await it.assistant.join(details); await settle(); await assert.rejects(it.assistant.catchUp(), /Nothing has been said/); await it.talk();
+  assert.equal(await it.assistant.catchUp(), 'Blue was chosen.'); assert.match(given.lines.join(), /We chose blue/); await it.assistant.leave();
 });

@@ -33,10 +33,28 @@ artwork.addEventListener('error',()=>{
 reducedMotion.addEventListener('change',updateMotion);
 window.fluffy.onCompanionAppearance(applyAppearance);
 window.fluffy.getCompanionAppearance().then(applyAppearance).catch(()=>{});
-document.querySelector('#open').addEventListener('click',()=>window.fluffy.openFromMascot());
+// Press and move to drag the cloud; press without moving to open the chat.
+const cloud=document.querySelector('#open'); let grip=null, dragged=false;
+cloud.addEventListener('pointerdown',event=>{
+  if(event.button!==0) return;
+  grip={x:event.screenX,y:event.screenY}; dragged=false; cloud.setPointerCapture(event.pointerId);
+});
+cloud.addEventListener('pointermove',event=>{
+  if(!grip) return;
+  if(!dragged){
+    if(Math.hypot(event.screenX-grip.x,event.screenY-grip.y)<5) return;
+    dragged=true; root.classList.add('is-dragging'); window.fluffy.dragMascot('start'); return;
+  }
+  window.fluffy.dragMascot('move');
+});
+const drop=()=>{ if(grip && dragged) window.fluffy.dragMascot('end'); grip=null; root.classList.remove('is-dragging'); };
+cloud.addEventListener('pointerup',drop);
+cloud.addEventListener('pointercancel',drop);
+cloud.addEventListener('lostpointercapture',drop);
+cloud.addEventListener('click',()=>{ if(dragged){ dragged=false; return; } window.fluffy.openFromMascot(); });
 document.querySelector('#hide').addEventListener('click',()=>window.fluffy.hideMascot());
 window.fluffy.onMascotState(({mood,label:nextLabel}={})=>{
   const allowed=['idle','thinking','working','analyzing','planning','researching','reading','writing','waiting','paused','happy','sad','listening'];
-  root.className='mood-'+(allowed.includes(mood)?mood:'idle');
+  root.className='mood-'+(allowed.includes(mood)?mood:'idle')+(root.classList.contains('is-dragging')?' is-dragging':'');
   label.textContent=String(nextLabel||'Here when you need me').slice(0,60);
 });

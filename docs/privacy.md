@@ -40,7 +40,11 @@ On Windows, password manager windows are left out of the window list, cannot be 
 
 ## Meetings that Scold attends
 
-When you send Scold to a meeting, the sound of everyone in it goes to your speech service (Gemini or Groq), and recent text goes to your main model. Scold shows both names and asks you to agree first. It announces itself to the people in the call. Sound is not saved; notes are, on this PC. Your real microphone and camera are not used. Sign-ins you make for meetings stay in a separate browser profile on this PC, and Scold does not read passwords. See [Meeting assistant](meeting-assistant.md).
+When you send Scold to a meeting, the sound of everyone in it goes to your speech service (Gemini or Groq), and recent text goes to your main model. Scold shows both names and asks you to agree first. It announces itself to the people in the call. Sound is not saved; notes are, on this PC. During the call the written-down words are also kept in a file on this PC, so that a crash does not lose them. It is deleted once the notes are written, or when you choose **Delete it**. **Catch me up** sends the recent transcript to your main model. Your real microphone and camera are not used. Sign-ins you make for meetings stay in a separate browser profile on this PC, and Scold does not read passwords. See [Meeting assistant](meeting-assistant.md).
+
+## Tidying and freeing space
+
+When you ask Scold to tidy the desktop or Downloads, the names of the loose files and folders there go to your main model. Their contents and location do not. The list of moves for undo is kept on this PC. When you free up space, the scan and its list stay on this PC. See [Tidying and freeing space](tidy-and-clean-up.md).
 
 ## Reporting an AI answer
 

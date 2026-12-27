@@ -18,35 +18,24 @@ if (!process.versions.electron) {
     win.webContents.on('did-fail-load', (_event, code, description) => errors.push(description + ' ' + code));
     await win.loadFile(process.argv[2] || path.join(__dirname, '..', 'docs', 'site', 'index.html'));
     const result = await win.webContents.executeJavaScript(`(async () => {
+      document.querySelectorAll('img').forEach(img => { img.loading = 'eager'; });
       await Promise.all([...document.images].map(img => img.decode().catch(() => {})));
-      const click = selector => { const el = document.querySelector(selector); if (!el) return false; el.click(); return true; };
+      const get = id => document.getElementById(id), wait = ms => new Promise(done => setTimeout(done, ms));
       const images = [...document.images].every(img => img.naturalWidth > 0);
-      const cloudSrc = document.querySelector('#companion-image').getAttribute('src');
-      const cloud = cloudSrc === 'cloud.gif' || cloudSrc.startsWith('data:image/gif;base64,');
-      click('[data-demo-tab="youtube"]');
-      const demo = document.querySelector('[data-demo-tab="youtube"]').getAttribute('aria-selected') === 'true';
-      click('[data-mode="drive"]');
-      const mode = document.querySelector('#mode-caption').textContent.includes('Review');
-      click('[data-mood="mood-thinking"]');
-      const mood = document.querySelector('#companion').classList.contains('mood-thinking');
-      const brand = document.querySelector('.brand-lockup #companion') &&
-        document.querySelectorAll('#companion').length === 1 &&
-        getComputedStyle(document.querySelector('#companion')).position === 'relative';
-      click('#open');
-      const chat = !document.querySelector('#companion-chat').classList.contains('hidden');
-      click('#close-chat');
-      click('[data-uc="1"]');
-      const use = document.querySelector('#uc-voice-prompt').textContent.includes('workbook');
-      click('[data-install-tab="clone"]');
-      const install = document.querySelector('#install-code').textContent.includes('npm ci');
-      click('.faq-btn');
-      return { images, cloud, demo, mode, mood, brand, chat, use, install };
+      get('demo-no').click(); const refuse = get('demo-answer').textContent.includes('Not sent');
+      get('demo-tabs').children[5].click(); await wait(3600); const demo = get('demo-answer').textContent.includes('85 minutes');
+      get('demo-tabs').children[2].click(); await wait(2800); const tidy = get('demo-play').textContent === 'Tidy 22 items' && get('demo-no').textContent === 'Leave it';
+      get('find').value = 'excel'; get('find').dispatchEvent(new Event('input')); const search = get('tasks').children.length === 1;
+      get('find').value = 'zzz'; get('find').dispatchEvent(new Event('input')); const empty = !get('none').hidden;
+      get('find').value = ''; get('chips').children[2].click(); const filter = [...get('tasks').children].every(row => row.textContent.includes('Email'));
+      const links = [...document.querySelectorAll('a[href^="#"]')].every(link => document.querySelector(link.getAttribute('href')));
+      return { images, refuse, demo, tidy, search, empty, filter, links };
     })()`);
     if (!Object.values(result).every(Boolean) || errors.length) throw Error(JSON.stringify({ result, errors }));
     win.setSize(500, 700);
     const mobile = await win.webContents.executeJavaScript(`(() => {
-      const btn = document.querySelector('#mobile-menu-btn'); btn.click();
-      return btn.getAttribute('aria-expanded') === 'true' && !document.querySelector('#mobile-menu').classList.contains('hidden');
+      const button = document.querySelector('#menu'); button.click();
+      return button.getAttribute('aria-expanded') === 'true' && getComputedStyle(document.querySelector('#nav')).display !== 'none' && document.documentElement.scrollWidth <= innerWidth;
     })()`);
     if (!mobile) throw Error('Mobile navigation failed');
     console.log('SCOLD_SITE_OK ' + JSON.stringify({ ...result, mobile }));

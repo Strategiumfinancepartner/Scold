@@ -19,6 +19,7 @@ for (const [name, references] of [
   ['FluffyVoice', [speech]],
   ['FluffyDesktop', ['System.Web.Extensions.dll', 'System.Drawing.dll', path.join(wpf, 'UIAutomationClient.dll'), path.join(wpf, 'UIAutomationTypes.dll'), path.join(wpf, 'WindowsBase.dll')]],
   ['FluffyGuard', []],
+  ['FluffyCare', []],
   ['FluffyWatch', ['System.Web.Extensions.dll', path.join(wpf, 'UIAutomationClient.dll'), path.join(wpf, 'UIAutomationTypes.dll'), path.join(wpf, 'WindowsBase.dll')]],
   ['FluffyOffice', ['System.Web.Extensions.dll', 'Microsoft.CSharp.dll']]
 ]) {

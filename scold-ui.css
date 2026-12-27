@@ -250,3 +250,31 @@ body.app-body { background: linear-gradient(180deg, #fbfaff 0%, #f1ecff 100%); }
 #report-answer { max-height: 110px; overflow: auto; margin: 0; padding: 8px 12px; border-left: 3px solid var(--line); font-size: 13px; overflow-wrap: anywhere; }
 #report-floating { position: fixed; z-index: 5; padding: 3px 10px; border: 1px solid var(--line); border-radius: 99px; background: #fff; color: var(--muted); font-size: 11px; cursor: pointer; }
 #report-floating[hidden] { display: none; }
+
+/* Meeting: questions to answer, catch-up and notes */
+#attend-lines time { margin-right: 7px; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+#attend-waiting #attend-questions { padding: 0; list-style: none; }
+#attend-questions li { margin-bottom: 8px; padding: 10px; border: 1px solid #efc476; border-radius: 12px; background: #fff9ec; }
+#attend-questions p { margin: 0; }
+#attend-dialog #attend-questions form { display: flex; flex-direction: row; gap: 8px; margin-top: 8px; }
+#attend-questions input { flex: 1; min-width: 0; }
+#attend-questions form button { flex: none; width: auto; }
+#attend-summary { margin: 12px 0 0; padding: 12px; border-radius: 12px; background: var(--accent-soft); font-size: 13px; line-height: 1.5; white-space: pre-wrap; }
+#attend-finished h3 { margin: 14px 0 4px; font-size: 14px; }
+#attend-notes h4 { margin: 10px 0 2px; font-size: 13px; }
+#attend-notes p { margin: 0 0 4px; font-size: 13px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+#attend-unwritten { margin-top: 12px; padding: 12px; border: 1px solid #efc476; border-radius: 12px; background: #fff9ec; font-size: 13px; }
+#attend-unwritten p { margin: 0 0 8px; }
+
+/* Tidying and freeing space, shown inside an answer */
+.care-panel { display: grid; gap: 8px; margin: 12px 0; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.care-panel h3, .care-panel h4, .care-panel p { margin: 0; }
+.care-panel h3 { font-size: 15px; } .care-panel h4 { font-size: 13px; }
+.care-panel .care-note, .care-panel small { color: var(--muted); font-size: 12px; font-weight: 400; }
+.care-panel summary { min-height: 32px; cursor: pointer; font-size: 13px; font-weight: 600; line-height: 32px; }
+.care-row { display: flex; align-items: flex-start; gap: 9px; padding: 6px 0; font-size: 13px; cursor: pointer; }
+.care-row input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--accent); }
+.care-row span { min-width: 0; overflow-wrap: anywhere; } .care-row small { display: block; }
+.care-panel details { max-height: 280px; overflow: auto; }
+.care-panel > button { justify-self: start; }
+.care-panel button { min-height: 34px; padding: 6px 14px; border-radius: 99px; font-size: 13px; }

@@ -32,7 +32,7 @@ For requests such as “the second result,” Scold can suggest a visible contro
 
 The task metrics panel reports median and p95 time to the first tool-step start or desktop action dispatch when available. This measures from task start, including any review time before that point. A tool step can still require review before it acts. Dispatch alone does not prove that the action succeeded. Completion timing and independent outcome checks are recorded separately.
 
-For app-window tasks, **Use background app controls when supported** is on by default. When the selected window exposes standard native edit and button controls, Scold sends the control message directly and verifies that the foreground window did not change. It pauses if focus changes. Turn the option off when the target needs ordinary keyboard or pointer input. This mode does not provide background input for arbitrary application frameworks, custom canvases, protected screens, or a full display.
+For app-window tasks, **Use background app controls when supported** is on by default. Scold uses a window's own controls where it can, and otherwise brings the window to the front and uses ordinary keyboard and pointer input. It pauses when you use the mouse or keyboard yourself. Turn on **Only work in the background** to keep your own window in front at all times. Scold then works only with standard native edit and button controls, and stops when a window does not allow it, which includes most modern apps.
 
 ## Limits
 

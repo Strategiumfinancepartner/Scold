@@ -774,13 +774,24 @@ internal static class FluffyDesktop
         // Chromium controls may expose accessible bounds without ValuePattern.
         // Click only the verified field, then replace its contents in the
         // selected window. This may bring that window to the foreground.
-        if (element.Current.ControlType != ControlType.Edit)
+        // Notepad and similar editors report their page as a document. What is already
+        // written there stays, so new text goes at the end.
+        bool page = element.Current.ControlType == ControlType.Document && IsNativeEditor(element.Current.NativeWindowHandle);
+        if (element.Current.ControlType != ControlType.Edit && !page)
             throw new InvalidOperationException("The selected control is not an editable text field.");
         Point point = AccessiblePreviewPoint(element);
         Run(new DesktopAction { type = "click", x = point.X, y = point.Y });
-        PressKey("CTRL+A");
+        PressKey(page ? "CTRL+END" : "CTRL+A");
         TypeText(action.text);
         Thread.Sleep(35);
+    }
+    private static bool IsNativeEditor(int handle)
+    {
+        if (handle == 0) return false;
+        StringBuilder className = new StringBuilder(256);
+        GetClassName(new IntPtr(handle), className, className.Capacity);
+        string name = className.ToString().ToLowerInvariant();
+        return name == "edit" || name.StartsWith("richedit");
     }
     private static void SelectAccessibleText(DesktopAction action)
     {

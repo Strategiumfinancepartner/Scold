@@ -26,6 +26,11 @@ function geminiTuning(model, effort) {
   if (major < 3) return minor >= 5 ? { thinks: false, body: { thinkingConfig: { thinkingBudget: 0 } } } : { thinks, body: {} };
   return { thinks, body: { thinkingConfig: { thinkingLevel: 'low' } } };
 }
+// Groq's GPT-OSS always reasons. Room for that is small, because Groq counts it against the limit per minute.
+function groqTuning(model, effort) {
+  if (!/^openai\/gpt-oss-/.test(model)) return null;
+  return { thinks: true, headroom: 700, body: { reasoning_effort: ['medium', 'high'].includes(effort) ? effort : 'low', include_reasoning: false } };
+}
 function openaiTuning(model, effort) {
   if (!/^(?:gpt-(?:[5-9]|\d{2})|o\d)/.test(model) || /chat/.test(model)) return null;
   return { thinks: true, body: effort ? { reasoning: { effort: effort === 'none' ? 'low' : effort } } : {} };
@@ -35,12 +40,13 @@ function tuningFor(provider, model, effort, official = true) {
   const level = ['none', 'low', 'medium', 'high'].includes(effort) ? effort : null;
   const tuning = provider === 'anthropic' ? anthropicTuning(name, level)
     : provider === 'gemini' ? geminiTuning(name, level)
-      : provider === 'openai' && official ? openaiTuning(name, level) : null;
+      : provider === 'groq' ? groqTuning(name, level)
+        : provider === 'openai' && official ? openaiTuning(name, level) : null;
   if (!tuning) return { thinks: false, body: {}, key: '' };
   const key = provider + ':' + name;
   return refused.has(key) ? { thinks: tuning.thinks || !!Object.keys(tuning.body).length, body: {}, key } : { ...tuning, key };
 }
-const outputLimit = (tuning, limit) => limit && tuning.thinks ? limit + HEADROOM : limit;
+const outputLimit = (tuning, limit) => limit && tuning.thinks ? limit + (tuning.headroom || HEADROOM) : limit;
 const mentionsTuning = message => /effort|thinking|reasoning|output_config/i.test(String(message || ''));
 
 module.exports = { tuningFor, outputLimit, mentionsTuning, refuseTuning: key => key && refused.add(key), HEADROOM };

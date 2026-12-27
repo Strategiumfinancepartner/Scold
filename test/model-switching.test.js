@@ -73,6 +73,24 @@ test('with three services a long request moves on and is shortened for Groq', as
   calls.length = 0; assert.equal(await ask(), 'paid'); assert.equal(calls.length, 1);
 });
 
+test('small checks use the small model, plans keep the main one', async t => {
+  const { calls, ask } = await scenario(t, () => gemini('{}'));
+  await ask({}, { task: 'tool-verification' }); await ask({}, { task: 'planning' }); await ask({ model: 'gemini-own' }, { task: 'risk-decision' });
+  assert.deepEqual(calls.map(call => call.model), ['gemini-3.1-flash-lite', 'gemini-3.8-flash', 'gemini-own']);
+});
+
+test('meeting notes move to another model of the same service only', async t => {
+  const { calls } = await scenario(t, () => quota.clone());
+  await assert.rejects(draftMeetingNote(settings, 'gemini-key', { consent: true, provider: client.providerDestination(settings), title: 'T', transcript: 'Hi' }));
+  assert.deepEqual(calls.map(call => call.model), ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.1-flash-lite']);
+});
+
+test('GPT-OSS on Groq gets room to think, and thinks little', async t => {
+  const { calls, ask } = await scenario(t, () => json(200, { choices: [{ message: { content: 'ok' } }] }), ['groq']);
+  await ask({ provider: 'groq', model: 'openai/gpt-oss-120b' }, { maxOutputTokens: 384, reasoningEffort: 'none' });
+  const { reasoning_effort, include_reasoning, max_tokens } = calls[0].body; assert.deepEqual([reasoning_effort, include_reasoning, max_tokens], ['low', false, 1084]);
+});
+
 test('models return after their limit resets', () => {
   let now = 0; const switcher = new ModelSwitcher({ now: () => now }), config = client.providerConfig(settings);
   const first = () => switcher.routes(settings, config, client.presets, ['gemini'])[0];

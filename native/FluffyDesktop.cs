@@ -924,13 +924,20 @@ internal static class FluffyDesktop
         if (info.HasKeyboardFocus) words.Add("focused");
         return String.Join(" ", words.ToArray());
     }
+    private static bool HoldsText(IntPtr window)
+    {
+        StringBuilder name = new StringBuilder(128);
+        GetClassName(window, name, name.Capacity);
+        string kind = name.ToString().ToLowerInvariant();
+        return kind.Contains("combobox") || kind.Contains("edit");
+    }
     private static string ValueOf(AutomationElement element, AutomationElement.AutomationElementInformation info, string name)
     {
-        if (info.IsPassword || info.ControlType != ControlType.Edit && info.ControlType != ControlType.ComboBox && info.ControlType != ControlType.Spinner) return "";
+        if (info.IsPassword || info.ControlType != ControlType.Edit && info.ControlType != ControlType.ComboBox && info.ControlType != ControlType.Spinner && info.ControlType != ControlType.Document) return "";
         if (SensitiveWorkflowLabel.IsMatch(name)) return "";
         string value = (element.GetCachedPropertyValue(ValuePattern.ValueProperty, true) as string ?? "").Trim();
-        // Older lists tell their chosen line only as window text.
-        if (value.Length == 0 && info.ControlType == ControlType.ComboBox && info.NativeWindowHandle != 0)
+        // Older lists and large text boxes tell what they hold only as window text.
+        if (value.Length == 0 && info.NativeWindowHandle != 0 && HoldsText(new IntPtr(info.NativeWindowHandle)))
         {
             StringBuilder chosen = new StringBuilder(200);
             IntPtr length;

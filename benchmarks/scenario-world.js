@@ -3,7 +3,7 @@
 // whole task can be scored by what is true at the end and not by how the plan reads.
 const { matchWindows } = require('../pc-control');
 const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
-const refuse = text => Error(text + ' No action was run. Correct the target or arguments using the visible controls.');
+const refuse = text => Error(text + ' No action was run.');
 function createWorld({ pages = {}, search = null, files = {}, mail = [], events = [], sources = [], apps = [], start = '', state = {}, pc = {} } = {}) {
   const world = { state: { ...state }, url: start, files: { ...files }, mail, events: [...events], sent: [], opened: [], artifacts: [], clipboard: '', typed: [], calls: [],
     pc: { volume: 50, muted: false, brightness: 80, battery: 64, plugged: false, dark: false, windows: [], ...pc } };

@@ -20,13 +20,32 @@ These run at once, by voice or text, without an AI model. The words are fixed an
 | Say | What happens |
 | --- | --- |
 | "Volume up", "turn it down", "set the volume to 40", "mute the sound" | Changes the sound |
+| "Brightness up", "set the brightness to 60" | Changes a laptop screen. Most separate monitors do not allow it |
+| "Minimise Chrome", "maximise this window", "close Notepad", "switch to Word" | Controls open windows |
+| "Put Spotify on the left", "move this to the other screen" | Arranges windows |
+| "Switch to dark mode", "open wifi settings" | Changes colours or opens a Windows Settings page |
+| "How much battery do I have", "what windows are open" | Tells you |
+| "Put my computer to sleep" | Does just that |
 | "Next song", "previous track" | Controls the player |
 | "Set a timer for 10 minutes", "remind me in an hour to call Ali" | Starts a timer. Scold speaks when it is over |
 | "How long is left on the timer", "cancel the timer" | Checks or stops timers |
 | "Show the desktop", "lock my computer" | Does just that |
 | "Open Calculator", "go to example.com", "scroll down" | Opens or moves |
 
+Closing works like the X button, so an app can still ask about unsaved work. When several windows match, Scold lists them and closes none. Shutting down or restarting is never instant: Scold always asks first, and you can say when, for example "shut down in 30 minutes".
+
+These also work inside longer requests, such as "put Chrome on the left and Word on the right" or "if my battery is under 30 percent, dim the screen".
+
 Timers run while Scold is open and are lost when you quit it. Sound, desktop and lock commands need **Act and report** and Windows. There are also [commands for a meeting](meeting-assistant.md#commands-during-a-meeting).
+
+## Scold in Windows
+
+Under **Settings › Look** in the installed app:
+
+- **Start Scold when I sign in.** Only the cloud appears.
+- **Add "Ask Scold" when I right-click a document.** Works for Word, Excel, PowerPoint, PDF and text files. On Windows 11 it is under **Show more options**. The file is attached to your next message, and nothing is sent until you press send.
+
+Right-click the taskbar icon to talk, tidy the desktop or ask what you missed. These are not in the Microsoft Store copy. Uninstalling Scold removes them.
 
 ## Customize the companion
 

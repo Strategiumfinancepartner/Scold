@@ -26,6 +26,7 @@ Say what you want. Scold opens the apps, clicks, types and tells you when it is 
 
 - **Uses your apps.** Works in Windows apps, your browser, and Word, Excel and PowerPoint.
 - **Listens and talks.** Press the cloud and speak. It starts when you stop talking, and you can interrupt it. “Volume down”, “next song” or “remind me in an hour to call Ali” run [at once](docs/workflows.md#quick-voice-commands).
+- **Runs your PC.** Arranges and closes windows, sets the volume, brightness and dark mode, opens the right Settings page, and tells you the battery level. Right-click a document and choose [Ask Scold](docs/workflows.md#scold-in-windows).
 - **Helps with assignments.** Reads your Google Classroom work, does it with you in Word, an app or an Ubuntu [virtual machine](docs/classroom-and-virtual-machines.md), and leaves a draft to check. It always asks before handing in. *New: tried on a practice class page, not yet on a live Classroom account.*
 - **Tidies your desktop.** Sorts loose files into folders by what belongs together. One click puts everything back.
 - **Frees up space.** Finds leftovers, duplicates and large files, and removes only what you tick.

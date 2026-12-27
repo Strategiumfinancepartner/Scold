@@ -63,6 +63,7 @@ The optional cloud runner is a separate Apps Script project and execution enviro
 | Windows Office helper | Uses the desktop Office object models to read and modify the selected Word, Excel, or PowerPoint file. |
 | Artifact exporters | Turn editable conversation artifacts into Word, PDF, text, Markdown, PowerPoint, or Excel files. |
 | Voice helper | Uses Windows System.Speech for local dictation and reports interim and final text to the agent. |
+| Early start | `early-start.js` reads unfinished speech with fixed rules and names a first step only if it opens an app or a Settings page. `early-actions.js` opens it, hands it to the task so it is not opened twice, or closes the window that appeared because of it. |
 | Voice conversation | Debounces final speech into requests, optionally prepares a read-only plan from stable interim text, and routes spoken directions to the active task. Local speech synthesis reads replies and throttled progress. |
 | Meeting assistant foundation | `meeting-calendar.js` discovers accessible Google and Outlook calendars; `meeting-monitor.js` checks the chosen calendars, keeps meeting links in memory until the user opens one, and avoids leaking them in status results. It can open a due link but cannot join or handle live call media; see [Meeting assistant](meeting-assistant.md). |
 | Sessions | Store a separate conversation per Space and up to ten local archives in renderer storage. |

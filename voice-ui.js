@@ -10,7 +10,7 @@ function voiceUiState() {
 }
 const voiceUiText = {
   off: ['Talk to Scold', 'Press the cloud and say what you want done.'],
-  listening: ['I’m listening', 'Just say it. Scold starts when you stop talking.'],
+  listening: ['I’m listening', 'Just say it. Scold starts while you talk.'],
   hearing: ['I’m listening', 'Go on…'],
   speaking: ['Scold is talking', 'Talk over it at any time.'],
   working: ['Working on it', 'Say “stop”, or tell Scold what to change.'],

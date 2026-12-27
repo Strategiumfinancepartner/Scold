@@ -30,7 +30,7 @@ For help, see [Support](../SUPPORT.md).
 
 While a task runs on Windows, a small helper (`FluffyGuard.exe`) watches for Escape pressed twice and for mouse or keyboard use. It reports only that input happened, never which key or where the pointer is, saves nothing, and closes shortly after the task ends.
 
-During a voice conversation Scold measures microphone loudness so you can talk over a reply. That audio is not recorded or sent. Recognition audio stays on this PC with Windows speech or a local Whisper server, goes to Groq with Groq, and streams continuously to OpenAI while OpenAI Live is on.
+During a voice conversation Scold measures microphone loudness so you can talk over a reply. That audio is not recorded or sent. With Groq or Gemini, the words so far can be sent at a short pause or once during a long sentence, so the same speech may be sent twice. Recognition audio stays on this PC with Windows speech or a local Whisper server, goes to Groq or Google with those engines, and streams continuously to OpenAI while OpenAI Live is on.
 
 When a task could send, delete or pay and a button's name is unclear, the request and the button's name go to your configured model to decide whether to ask you.
 

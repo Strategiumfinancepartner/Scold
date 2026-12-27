@@ -76,7 +76,7 @@ test('the app opens during the sentence and the task still gets the full request
   const voice = talk();
   voice.hear('partial', 'open notepad and write'); assert.deepEqual(voice.calls, [], 'one guess is not enough');
   voice.hear('partial', 'open notepad and write a'); assert.deepEqual(voice.calls, ['start notepad']);
-  voice.hear('partial', 'open not pad and right a'); voice.hear('partial', 'open notepad and write a list'); await flush(); assert.deepEqual(voice.calls, ['start notepad'], 'one odd guess changes nothing');
+  assert.equal(voice.status.textContent, 'Listening · open notepad and write a'); voice.hear('partial', 'open not pad and right a'); voice.hear('partial', 'open notepad and write a list'); await flush(); assert.deepEqual(voice.calls, ['start notepad'], 'one odd guess changes nothing');
   voice.hear('final', 'open Notepad and write a list'); await voice.finish(); assert.deepEqual(voice.calls, ['start notepad', 'task open Notepad and write a list']);
 });
 test('a corrected word is taken back and the right app starts', async () => {
@@ -89,6 +89,7 @@ test('a corrected word is taken back and the right app starts', async () => {
 });
 test('nothing starts early in Ask first, when switched off, during a task or on unclear words', async () => {
   for (const options of [{ mode: 'ask' }, { mode: 'plan' }, { enabled: false }, { busy: true }]) { const voice = talk(options); voice.hear('partial', 'open Notepad and write a list', { paused: true }); assert.deepEqual(voice.calls.filter(call => call.startsWith('start')), [], JSON.stringify(options)); }
+  const once = talk(); once.hear('partial', 'open Notepad and write a', { steady: true, confidence: 0.95 }); assert.deepEqual(once.calls, ['start Notepad']);
   const unclear = talk(); unclear.hear('partial', 'open Notepad and write a list', { paused: true, confidence: 0.5 }); assert.deepEqual(unclear.calls, []);
 });
 
@@ -97,6 +98,9 @@ test('the first pause is listened to at once and reused when nothing follows', (
   const run = on => { const segments = createSegmenter(), found = []; for (let i = 0; i + FRAME <= RATE * 6; i += FRAME) { const frame = Float32Array.from({ length: FRAME }, (_, n) => { const t = (i + n) / RATE; return on(t) ? [1, 2, 3].reduce((sum, h) => sum + Math.sin(2 * Math.PI * 140 * h * t) / h, 0) * 0.15 : 0.0002 * Math.sin(n); });
     const result = segments.feed(frame); if (result.pause) found.push(['pause', i / RATE, result.pause]); if (result.phrase) found.push(['phrase', i / RATE, result.phrase]); } return found; };
   const once = run(voice(1, 2.4)); assert.deepEqual(once.map(item => item[0]), ['pause', 'phrase']); assert.equal(once[1][2].same, true); assert.ok(once[1][1] - once[0][1] > 0.25, 'a quarter of a second sooner');
+  // Four seconds without a stop: one look on the way, at a gap between words.
+  const segments = createSegmenter(), peeks = []; for (let i = 0; i + FRAME <= RATE * 6; i += FRAME) { const frame = Float32Array.from({ length: FRAME }, (_, n) => { const t = (i + n) / RATE; return t > 1 && t < 5 && (t * 5) % 1 < 0.5 ? [1, 2, 3].reduce((sum, h) => sum + Math.sin(2 * Math.PI * 140 * h * t) / h, 0) * 0.15 : 0.0002 * Math.sin(n); }); if (segments.feed(frame).peek) peeks.push(i / RATE); }
+  assert.equal(peeks.length, 1); assert.ok(peeks[0] > 2.2 && peeks[0] < 3.2, String(peeks[0]));
   const a = voice(1, 2.4), b = voice(2.75, 4), twice = run(t => a(t) || b(t)); assert.deepEqual(twice.map(item => item[0]), ['pause', 'pause', 'phrase']); assert.equal(twice[2][2].same, true);
 });
 test('an old app list answers at once and is renewed behind the scenes', async () => {

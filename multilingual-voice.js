@@ -84,17 +84,27 @@ async function startGroqVoice({ id, language, engine = 'groq' }) {
   }
   // Words are worked out from the first short pause on. If nothing more is said, that answer is used
   // and the usual wait is gone. If the person goes on, it shows what they want so far.
-  let early = null, earlyCount = 0, earlyRest = 0; const wasted = [];
+  let early = null, earlyCount = 0, earlyPhrases = 0, earlyRest = 0; const wasted = [];
   const dropEarly = session.dropEarly = () => {
     if (!early) return;
     if (!early.settled) void window.fluffy.cancelVoiceTranscription(early.id).catch(() => {});
     early = null;
   };
-  function hearEarly(pause) {
-    const now = Date.now();
+  // Free keys allow few requests a minute, so guesses that come to nothing are limited.
+  function mayGuess(now = Date.now()) {
     while (wasted.length && now - wasted[0] > 60000) wasted.shift();
-    // Free keys allow few requests a minute, so guesses that come to nothing are limited.
-    if (session.pending || now < earlyRest || !local && wasted.length >= 5) return;
+    return !session.pending && now >= earlyRest && (local || wasted.length < 5);
+  }
+  // Only for starting a step early, so it is skipped when no step could start.
+  function peekAt(peek) {
+    if (!id.startsWith('conversation-') || !mayGuess() || typeof mayStartEarly !== 'function' || !mayStartEarly()) return;
+    wasted.push(Date.now());
+    const talk = conversationVoice, phrases = earlyPhrases, peekId = id + '-early-' + ++earlyCount;
+    window.fluffy.transcribeVoice(encodeWav(peek.samples, ScoldVoiceSegments.RATE), language || 'auto', peekId, engine)
+      .then(result => { if (!session.stopped && conversationVoice === talk && phrases === earlyPhrases && result?.text) emit({ type: 'partial', ...result, steady: true }); }, () => { earlyRest = Date.now() + 60000; });
+  }
+  function hearEarly(pause) {
+    if (!mayGuess()) return;
     dropEarly();
     const mine = early = { id: id + '-early-' + ++earlyCount, settled: false };
     mine.answer = window.fluffy.transcribeVoice(encodeWav(pause.samples, ScoldVoiceSegments.RATE), language || 'auto', mine.id, engine)
@@ -102,6 +112,7 @@ async function startGroqVoice({ id, language, engine = 'groq' }) {
     void mine.answer.then(({ result }) => { if (early === mine && !session.stopped && result?.text) emit({ type: 'partial', ...result, paused: true }); });
   }
   function transcribe(phrase) {
+    earlyPhrases++;
     const ready = phrase.same && early ? early.answer : null;
     if (ready) early = null;
     else if (early) { wasted.push(Date.now()); dropEarly(); }
@@ -138,6 +149,7 @@ async function startGroqVoice({ id, language, engine = 'groq' }) {
       if (!sound && ++frames === 95) emit({ type: 'notice', message: 'no sound from “' + capture.label + '”. Unmute it, or choose another in More voice options.' });
       session.level = ignore ? 0 : result.level;
       if (result.started) { window.fluffy.warmModel?.(); emit({ type: 'notice', message: 'hearing you…' }); }
+      if (result.peek) peekAt(result.peek);
       if (result.pause) hearEarly(result.pause);
       if (result.phrase) transcribe(result.phrase);
       else if (result.phrase === null) emit({ type: 'notice', message: 'speak or type at any time' });

@@ -99,6 +99,7 @@ Where to find things. The app has no bundler: files in the root folder are loade
 | --- | --- |
 | `agent-voice.js`, `voice-conversation.js`, `voice-turns.js`, `barge-in.js` | Conversation, turns and interruptions |
 | `multilingual-voice.js`, `voice-segments.js`, `voice-worklet.js`, `groq-transcription.js` | Microphone, phrases, and recognition with Groq, Gemini or Whisper |
+| `early-start.js`, `early-actions.js` | Opening an app before the sentence ends, and closing it again |
 | `voice.js`, `voice-supervisor.js` | Windows recognition and speech |
 | `realtime-voice.js`, `realtime-connect.js` | OpenAI Live |
 | `voice-ui.js`, `voice-test.js` | The voice screen and **Test microphone** |

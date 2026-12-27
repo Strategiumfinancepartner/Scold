@@ -81,7 +81,11 @@ function stopVoiceConversation(reason = '') {
   if (status) { status.hidden = !reason; status.textContent = reason; }
 }
 // Starts the first step while the person is still talking, if that step can be undone.
-function hearEarlyStep(session, text, { paused = false, confidence } = {}) {
+function mayStartEarly() {
+  return !!globalThis.ScoldEarly && !!window.fluffy.earlyStart && document.querySelector('#voice-early')?.checked !== false && $('#task-mode').value === 'act' &&
+    globalThis.scoldInMeeting !== true && !isSubmittingTask && !activeAgentRun && !activeScreenTask;
+}
+function hearEarlyStep(session, text, { paused = false, steady: complete = false, confidence } = {}) {
   const early = globalThis.ScoldEarly;
   if (!early || !window.fluffy.earlyStart) return;
   if (session.early) {
@@ -90,11 +94,10 @@ function hearEarlyStep(session, text, { paused = false, confidence } = {}) {
     if (wanted) session.earlyDoubt = 0;
     else if (paused || (session.earlyDoubt = (session.earlyDoubt || 0) + 1) >= 2) takeBackEarlyStep(session);
   }
-  if (session.early || (session.earlyTries || 0) >= 3 || confidence < 0.72 || document.querySelector('#voice-early')?.checked === false) return;
-  if ($('#task-mode').value !== 'act' || globalThis.scoldInMeeting === true || isSubmittingTask || activeAgentRun || activeScreenTask) return;
+  if (session.early || (session.earlyTries || 0) >= 3 || confidence < 0.72 || !mayStartEarly()) return;
   const step = early.readEarly(text, { paused }), key = step ? step.kind + ':' + step.name.toLowerCase() : '';
   // Words that are still being recognised can change, so they must be heard the same way twice.
-  const steady = paused || session.earlyKey === key;
+  const steady = paused || complete || session.earlyKey === key;
   session.earlyKey = key;
   if (!step || !steady) return;
   session.earlyTries = (session.earlyTries || 0) + 1;
@@ -300,9 +303,9 @@ function receiveConversationVoice(event) {
     routeVoiceDirection(text); return;
   }
   const combined = [...session.parts, text].join(' ').trim();
-  hearEarlyStep(session, combined, { paused: event.type === 'final' || event.paused === true, confidence: event.confidence });
+  hearEarlyStep(session, combined, { paused: event.type === 'final' || event.paused === true, steady: event.steady === true, confidence: event.confidence });
   status.textContent = 'Listening · ' + combined;
-  if (event.type === 'partial') { window.fluffy.warmModel?.(); if (!event.paused) prepareVoicePreview(session, combined); return; }
+  if (event.type === 'partial') { window.fluffy.warmModel?.(); if (!event.paused && !event.steady) prepareVoicePreview(session, combined); return; }
   session.parts.push(text);
   // The words are final, so plan during the pause that follows them.
   prepareVoicePreview(session, globalThis.ScoldEarly?.corrected(session.parts.join(' ')) ?? session.parts.join(' '), 60);

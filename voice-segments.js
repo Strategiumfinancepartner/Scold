@@ -23,10 +23,10 @@ function normalise(samples) {
   const gain = peak > 0 ? Math.min(30, 0.6 / peak) : 1;
   return gain > 1 ? samples.map(value => value * gain) : samples;
 }
-function createSegmenter({ silenceMs = 500, pauseMs = 224, prerollMs = 600, maxMs = 20000 } = {}) {
+function createSegmenter({ silenceMs = 500, pauseMs = 224, peekMs = 1500, prerollMs = 600, maxMs = 20000 } = {}) {
   const levels = [], preroll = [], recent = [];
-  let phrase = null, voiced = 0, quiet = 0, paused = false, heardBefore = 0;
-  const reset = () => { phrase = null; voiced = quiet = heardBefore = 0; paused = false; recent.length = 0; };
+  let phrase = null, voiced = 0, quiet = 0, paused = false, heardBefore = 0, peeked = false;
+  const reset = () => { phrase = null; voiced = quiet = heardBefore = 0; paused = peeked = false; recent.length = 0; };
   function join(frames) { const samples = new Float32Array(frames.length * FRAME); frames.forEach((frame, index) => samples.set(frame, index * FRAME)); return normalise(samples); }
   function finish() {
     const frames = phrase, enough = voiced >= 4, extra = Math.max(0, Math.floor((quiet - 300) / FRAME_MS)), quietMs = quiet, same = paused;
@@ -61,6 +61,11 @@ function createSegmenter({ silenceMs = 500, pauseMs = 224, prerollMs = 600, maxM
       if (!paused && quiet >= pauseMs && voiced >= 4 && (!heardBefore || voiced - heardBefore >= 8)) {
         paused = true; heardBefore = voiced;
         return { level, pause: { samples: join(phrase), quietMs: quiet } };
+      }
+      // Somebody who talks without stopping is heard once along the way, at a gap between two words if there is one.
+      if (!peeked && !heardBefore && phrase.length * FRAME_MS >= prerollMs + peekMs + (quiet >= 64 ? 0 : 600)) {
+        peeked = true;
+        return { level, peek: { samples: join(phrase), quietMs: quiet } };
       }
       return { level };
     }

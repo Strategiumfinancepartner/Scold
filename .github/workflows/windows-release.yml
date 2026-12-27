@@ -103,7 +103,12 @@ jobs:
           body: |
             Electron desktop release for Windows.
 
-            New in 0.6.3:
+            New in 0.6.4:
+            - With switching on, small background checks use the provider's small model, so the main model's daily limit goes further.
+            - Meeting notes move to another model of the same service when one is used up, instead of failing.
+            - Groq's second model has room to finish its answers.
+
+            In 0.6.3:
             - Add your Gemini, Groq and OpenAI keys and Scold uses them in turn. When a model reaches its limit, the next one continues the same task. Already have several keys? One press on "Switch automatically" turns it on.
             - Settings shows the order and which models are used up, and until when.
             - Fewer wasted requests: a model that is used up for the day rests until it resets, also after a restart, and requests are shortened to fit Groq's limit.

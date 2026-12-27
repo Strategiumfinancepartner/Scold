@@ -373,7 +373,7 @@ async function requestModel(settings, key, instructions, messages, image = null,
     const own = options.onlyThisKey || !fallbackKeyProvider ? [key] : await keysFor(settings.provider, key);
     // Groq's free limits are small and counted per model, so its second model helps out even when
     // switching is off. The text stays with Groq.
-    const siblings = settings.provider === 'groq' && !settings.roleModels?.[settings.provider]?.deep && providerConfig(settings).base === presets[settings.provider].base;
+    const siblings = (settings.provider === 'groq' || settings.sameService) && !settings.roleModels?.[settings.provider]?.deep && providerConfig(settings).base === presets[settings.provider].base;
     if ((settings.autoSwitch || siblings && !canFallback) && fallbackKeyProvider && !options.onlyThisKey) {
       const result = await requestWithSwitching(settings, own, instructions, messages, image, signal, options, trace);
       success = true;
@@ -414,6 +414,8 @@ async function requestModel(settings, key, instructions, messages, image = null,
       inputTokens: trace.inputTokens, outputTokens: trace.outputTokens }); } catch {}
   }
 }
+// Short yes-or-no checks. A provider's small model does them well, which saves the main model's daily limit for plans.
+const lightTasks = new Set(['risk-decision', 'tool-verification']);
 // The key the caller read comes first, then the others saved for that provider.
 async function keysFor(provider, first) {
   let saved = [];
@@ -429,7 +431,7 @@ async function requestWithSwitching(settings, own, instructions, messages, image
     }
     keys[provider] = list.map(value => ({ id: value && keyId(value), value }));
   }
-  const routes = switcher.routes(settings.autoSwitch ? settings : { ...settings, siblings: true }, config, presets, configured, keys, { image: !!image }), failures = [], skip = new Set();
+  const routes = switcher.routes(settings.autoSwitch ? settings : { ...settings, siblings: true }, config, presets, configured, keys, { image: !!image, light: lightTasks.has(options.task) }), failures = [], skip = new Set();
   if (!routes.length) throw new Error('Add an API key for the selected provider in Settings.');
   let shown = false;
   for (const [index, route] of routes.entries()) {
@@ -447,7 +449,7 @@ async function requestWithSwitching(settings, own, instructions, messages, image
     if (route.provider === 'groq' && route.base === presets.groq.base) {
       attempt._onLimits = limits => switcher.learn(route, limits);
       // A long request made for Gemini still has to fit Groq's small limit.
-      const fixed = tokensIn(instructions) + (attempt.maxOutputTokens || 0) + 300;
+      const fixed = tokensIn(instructions) + (attempt.maxOutputTokens || 0) + (tuningFor('groq', route.model).headroom || 0) + 300;
       sent = fitMessages(messages, groqTokenLimit() - fixed);
       const wait = switcher.waitFor(route, Math.min(groqTokenLimit(), fixed + sent.reduce((sum, item) => sum + tokensIn(item.content), 0)));
       if (wait && !last) {

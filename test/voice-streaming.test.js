@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const source = fs.readFileSync(path.join(__dirname, '..', 'agent-voice.js'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '..', 'src/voice/agent-voice.js'), 'utf8');
 
 function harness(active = true) {
   const synthesis = {
@@ -64,7 +64,7 @@ test('streamed speech stays off unless voice conversation or reply speech is ena
 });
 
 test('only streamed chat reply deltas reach voice output', () => {
-  const tools = fs.readFileSync(path.join(__dirname, '..', 'agent-tools.js'), 'utf8');
+  const tools = fs.readFileSync(path.join(__dirname, '..', 'src/tasks/agent-tools.js'), 'utf8');
   const registration = tools.slice(0, tools.indexOf('function runBrowserAction'));
   let receiveProgress;
   const spoken = [];

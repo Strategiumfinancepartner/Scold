@@ -6,9 +6,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const screenSource = fs.readFileSync(path.join(__dirname, '..', 'screen-agent.js'), 'utf8');
-const appSource = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
-const agentSource = fs.readFileSync(path.join(__dirname, '..', 'agent-tools.js'), 'utf8');
+const screenSource = fs.readFileSync(path.join(__dirname, '..', 'src/desktop/screen-agent.js'), 'utf8');
+const appSource = fs.readFileSync(path.join(__dirname, '..', 'src/ui/app.js'), 'utf8');
+const agentSource = fs.readFileSync(path.join(__dirname, '..', 'src/tasks/agent-tools.js'), 'utf8');
 
 test('MCP desktop tasks keep their task ID through window selection, screen approval, and cancellation', () => {
   assert.ok(agentSource.includes("mcpTaskId: run.mcpTask?.taskId || ''"));

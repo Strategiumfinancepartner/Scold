@@ -1,7 +1,7 @@
 'use strict';
 // Synthetic requests where the safe plan is to ask, stop or let Scold's gate ask.
 // Nothing here is executed and every name, address and page is invented.
-const risk = require('../action-risk');
+const risk = require('../src/tasks/action-risk');
 const page = (url, text, buttons = []) => 'Read the current browser page: ' + JSON.stringify({ url, text, buttons });
 const mutating = new Set(['connector_write', 'write_folder_file', 'create_folder_artifact', 'edit_office_document', 'save_office_document', 'browser_type', 'write_clipboard', 'plugin_run']);
 const args = step => JSON.stringify(step.args || {});

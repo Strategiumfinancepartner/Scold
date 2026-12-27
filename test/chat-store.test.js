@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
-const { ChatStore } = require('../chat-store');
+const { ChatStore } = require('../src/main/chat-store');
 
 test('SQLite persists separate spaces and ordered archives across reopen', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'scold-chats-'));
@@ -40,7 +40,7 @@ test('legacy import is atomic, idempotent and clear prevents resurrection', () =
   } finally { store.close(); }
 });
 test('renderer migration removes only legacy chat keys after successful SQLite import', () => {
-  const file = fs.readFileSync(path.join(__dirname, '..', 'chat-storage.js'), 'utf8');
+  const file = fs.readFileSync(path.join(__dirname, '..', 'src/ui/chat-storage.js'), 'utf8');
   const map = new Map(Object.entries({ 'fluffy-conversation': '[{"content":"old"}]',
     'fluffy-archives': '[{"id":"a"}]', 'fluffy-draft:personal': 'draft', 'fluffy-spaces': '[]' }));
   const storage = { get length() { return map.size; }, key: i => [...map.keys()][i],
@@ -57,7 +57,7 @@ test('renderer migration removes only legacy chat keys after successful SQLite i
   } finally { store.close(); }
 });
 test('renderer keeps legacy data when migration fails', () => {
-  const file = fs.readFileSync(path.join(__dirname, '..', 'chat-storage.js'), 'utf8');
+  const file = fs.readFileSync(path.join(__dirname, '..', 'src/ui/chat-storage.js'), 'utf8');
   const map = new Map([['fluffy-conversation:personal', '{invalid']]);
   const storage = { get length() { return map.size; }, key: i => [...map.keys()][i],
     getItem: k => map.get(k), removeItem: k => map.delete(k) };

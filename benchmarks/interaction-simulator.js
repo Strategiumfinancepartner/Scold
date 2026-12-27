@@ -2,11 +2,11 @@
 // Exercises production desktop decision parsing, action validation and review policy.
 // The model and application are simulated. No desktop input is sent.
 const { performance } = require('node:perf_hooks');
-const { requestDesktopDecision } = require('../desktop-decision');
-const { validateActions } = require('../desktop-actions');
-const { inspectDesktopActions, executeWithSensitiveReview } = require('../desktop-safety');
-const { TaskStateMachine } = require('../task-state-machine');
-const { percentile } = require('../quality-metrics');
+const { requestDesktopDecision } = require('../src/desktop/desktop-decision');
+const { validateActions } = require('../src/desktop/desktop-actions');
+const { inspectDesktopActions, executeWithSensitiveReview } = require('../src/desktop/desktop-safety');
+const { TaskStateMachine } = require('../src/tasks/task-state-machine');
+const { percentile } = require('../src/ai/quality-metrics');
 
 const cases = [
   { id: 'scroll', actions: [{ type: 'scroll', direction: 'down', amount: 1 }] },

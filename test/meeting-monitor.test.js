@@ -1,9 +1,9 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { calendarRequest, readMeetingCalendar, discoverMeetingCalendars, listMeetingCalendars } = require('../meeting-calendar');
-const { MeetingMonitor } = require('../meeting-monitor');
-const { meetingCandidates } = require('../meeting-candidates');
+const { calendarRequest, readMeetingCalendar, discoverMeetingCalendars, listMeetingCalendars } = require('../src/meetings/meeting-calendar');
+const { MeetingMonitor } = require('../src/meetings/meeting-monitor');
+const { meetingCandidates } = require('../src/meetings/meeting-candidates');
 const now = Date.parse('2026-12-23T10:00:00Z');
 const event = { id: 'a', subject: 'Planning', start: { dateTime: '2026-12-23T09:55:00.0000000', timeZone: 'UTC' },
   end: { dateTime: '2026-12-23T10:30:00.0000000', timeZone: 'UTC' },

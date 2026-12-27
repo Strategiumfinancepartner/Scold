@@ -24,7 +24,7 @@ The Google Meet connector retrieves transcript entries from conference records a
 
 Use **Settings → Local conversation data → Manage history** to clear chats and archives. Other task records, memories, settings, connector credentials and files remain. Review and remove those records separately in the relevant controls. To remove the entire local profile, quit Scold and remove its application data folder after backing up anything you need. Removing the profile also removes locally saved keys. External services retain their own copies under their own policies.
 
-For help, see [Support](../SUPPORT.md).
+For help, see [Support](../.github/SUPPORT.md).
 
 ## Input monitoring and voice options
 

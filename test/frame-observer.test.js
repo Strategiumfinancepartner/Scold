@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { frameDifference, meaningfulFrameChange, maskFrameSignature, watchSelectedFrame } = require('../frame-observer');
+const { frameDifference, meaningfulFrameChange, maskFrameSignature, watchSelectedFrame } = require('../src/desktop/frame-observer');
 
 test('local frame comparison ignores masked agent windows and small changes', () => {
   const frame = Array(640).fill(10);

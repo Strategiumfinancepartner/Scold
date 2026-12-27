@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { validateSchema, resolveInputs } = require('../skill-inputs');
+const { validateSchema, resolveInputs } = require('../src/tasks/skill-inputs');
 const fields = ['count','enabled','date','region','note'].map(name => ({ name, label:name }));
 const schema = { count:{type:'number',default:2}, enabled:{type:'boolean'}, date:{type:'date'},
   region:{type:'choice',choices:['East','West']}, note:{type:'text',required:false} };

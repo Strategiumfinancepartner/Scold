@@ -7,7 +7,7 @@
 | | Scold | Freefall | Skydive |
 | --- | --- | --- | --- |
 | Published speed | 0.9 s median to choose a step (own test, one Gemini model) | 3.4 to 3.8 s median for a whole small task with its best models (own test) | About 2 minutes a task, against 11 for OpenAI's older interface (OpenAI's own test) |
-| Published accuracy | See [BENCHMARKS.md](../BENCHMARKS.md): 26 of 27 longer tasks on a pretend computer (0.4.7) | 26 of 30 runs with its best models, on small practice tasks | "Similar" to the older interface; no score given |
+| Published accuracy | See [the benchmarks](../benchmarks/README.md): 26 of 27 longer tasks on a pretend computer (0.4.7) | 26 of 30 runs with its best models, on small practice tasks | "Similar" to the older interface; no score given |
 | Sees the screen | Notices changes at once, then takes a new picture; control names | Sends a new picture whenever the screen changes; control names | Live video |
 | Acts before you finish speaking | Opens the app or Settings page you name | Yes, and with more kinds of steps | Live |
 | Takes that back when you correct yourself mid-sentence | Yes, closes the window it opened | Not found in its README | Not found |

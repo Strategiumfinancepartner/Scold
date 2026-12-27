@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { meetingProvider, meetingCandidates, isMeetingJoinDue } = require('../meeting-candidates');
+const { meetingProvider, meetingCandidates, isMeetingJoinDue } = require('../src/meetings/meeting-candidates');
 
 const now = Date.parse('2026-12-23T10:00:00Z');
 const base = {

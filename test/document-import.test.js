@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Document, Paragraph, Packer } = require('docx');
 const ExcelJS = require('exceljs');
-const { extractDocumentText } = require('../documents');
+const { extractDocumentText } = require('../src/main/documents');
 
 test('document and spreadsheet imports still work with lazy parsers', async () => {
   const document = new Document({ sections: [{ children: [new Paragraph('Scold import fixture')] }] });

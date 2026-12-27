@@ -4,8 +4,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { ProviderKeys } = require('../provider-keys');
-const { resetLocalData } = require('../reset-local-data');
+const { ProviderKeys } = require('../src/main/provider-keys');
+const { resetLocalData } = require('../src/main/reset-local-data');
 
 test('provider keys persist across instances and concurrent saves retain the latest key', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'scold-keys-'));

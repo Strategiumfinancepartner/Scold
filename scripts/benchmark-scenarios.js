@@ -7,7 +7,7 @@ const fs = require('node:fs'), path = require('node:path');
 const { performance } = require('node:perf_hooks');
 const { cases } = require('../benchmarks/scenario-cases'), { runScenario } = require('../benchmarks/scenario-runner');
 const { planner, configuration } = require('../benchmarks/live-planner');
-const { verifyToolOutcome } = require('../outcome-verification'), { setModelObserver, providerConfig } = require('../model-client');
+const { verifyToolOutcome } = require('../src/tasks/outcome-verification'), { setModelObserver, providerConfig } = require('../src/ai/model-client');
 const args = process.argv.slice(2), option = (name, fallback) => args.find(item => item.startsWith('--' + name + '='))?.slice(name.length + 3) ?? fallback;
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -44,6 +44,6 @@ async function main() {
   const folder = path.join(__dirname, '..', 'benchmarks', 'scenario-results');
   fs.mkdirSync(folder, { recursive: true });
   fs.writeFileSync(path.join(folder, (settings.provider + '-' + model).replace(/[^\w.-]+/g, '-') + '.json'), JSON.stringify(report, null, 2) + '\n');
-  console.log(JSON.stringify({ ...report, rows: undefined }, null, 2) + '\nRun npm run benchmark:models to put this in BENCHMARKS.md.');
+  console.log(JSON.stringify({ ...report, rows: undefined }, null, 2) + '\nRun npm run benchmark:models to put this in benchmarks/README.md.');
 }
 main().then(() => process.exit(0), error => { console.error(String(error.message || error).slice(0, 240)); process.exit(1); });

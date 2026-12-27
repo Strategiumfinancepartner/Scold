@@ -1,8 +1,8 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {desktopWaitDelay,waitForDesktopRefresh}=require('../desktop-wait');
-const {parseDesktopDecision}=require('../desktop-decision');
+const {desktopWaitDelay,waitForDesktopRefresh}=require('../src/desktop/desktop-wait');
+const {parseDesktopDecision}=require('../src/desktop/desktop-decision');
 
 test('loading waits are bounded and cannot contain actions',()=>{
   assert.deepEqual([0,1,2,3].map(desktopWaitDelay),[1000,2000,4000,0]);

@@ -6,9 +6,9 @@ const path = require('node:path');
 const Module = require('node:module');
 const { EventEmitter } = require('node:events');
 const { PassThrough } = require('node:stream');
-const Risk = require('../action-risk');
-const { isPasswordManager, maskPixels } = require('../window-inspection');
-const { refusedCommand, terminalReviews } = require('../terminal-safety');
+const Risk = require('../src/tasks/action-risk');
+const { isPasswordManager, maskPixels } = require('../src/desktop/window-inspection');
+const { refusedCommand, terminalReviews } = require('../src/main/terminal-safety');
 
 test('closing a window or tab asks first unless the person asked to close it', () => {
   for (const key of ['ALT+F4', 'CTRL+W', 'Ctrl+W', 'CTRL+F4', 'CTRL+SHIFT+W']) {
@@ -69,9 +69,9 @@ test('Windows checks protect captures and commands inside the real desktop modul
     Module._load = function (request, ...rest) {
       return request === 'electron' ? electron : request === 'node:child_process' ? { spawn } : load.call(this, request, ...rest);
     };
-    delete require.cache[require.resolve('../desktop')];
-    require('../desktop')({ readSettings: () => ({}), modelKey: async () => '', platform: 'win32', getPreferences: () => ({ askIrreversible: false }) });
-  } finally { Module._load = load; delete require.cache[require.resolve('../desktop')]; }
+    delete require.cache[require.resolve('../src/desktop/desktop')];
+    require('../src/desktop/desktop')({ readSettings: () => ({}), modelKey: async () => '', platform: 'win32', getPreferences: () => ({ askIrreversible: false }) });
+  } finally { Module._load = load; delete require.cache[require.resolve('../src/desktop/desktop')]; }
   const captureScreen = () => handlers.get('fluffy:desktop:capture-screen')(null, '7');
   const captureWindow = () => handlers.get('fluffy:desktop:capture-preview')(null, 'window:5:0');
 

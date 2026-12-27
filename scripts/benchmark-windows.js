@@ -9,8 +9,8 @@ const exec = promisify(execFile);
 const { performance } = require('node:perf_hooks');
 const { windowsCases } = require('../benchmarks/windows-cases');
 const { waitForJsonLine } = require('../benchmarks/fixture-results');
-const workflow = require('../desktop-workflow');
-const { percentile } = require('../quality-metrics');
+const workflow = require('../src/tasks/desktop-workflow');
+const { percentile } = require('../src/ai/quality-metrics');
 const root = path.resolve(__dirname,'..'), work = path.join(root,'work');
 function sourceRevision() {
   try {

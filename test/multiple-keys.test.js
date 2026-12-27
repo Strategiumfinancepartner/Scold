@@ -2,8 +2,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), Module = require('node:module');
-const client = require('../model-client');
-const { ProviderKeys, keyId } = require('../provider-keys');
+const client = require('../src/ai/model-client');
+const { ProviderKeys, keyId } = require('../src/main/provider-keys');
 
 const storage = { encryptStringAsync: async value => Buffer.from('x' + value), decryptStringAsync: async bytes => ({ result: bytes.toString().slice(1) }) };
 const json = (status, data) => new Response(JSON.stringify(data), { status });
@@ -55,7 +55,7 @@ test('when every key is used up the reply says so without naming a key', async t
 });
 
 test('voice moves to the next key and remembers the one that ran out', async () => {
-  const file = path.resolve(__dirname, '../groq-transcription.js'), mod = new Module(file, module); mod.filename = file; mod.paths = module.paths;
+  const file = path.resolve(__dirname, '../src/voice/groq-transcription.js'), mod = new Module(file, module); mod.filename = file; mod.paths = module.paths;
   const original = mod.require.bind(mod); mod.require = name => name === 'electron' ? { ipcMain: {} } : original(name); mod._compile(fs.readFileSync(file, 'utf8'), file);
   const tried = [], keys = { readAll: async () => ['v1', 'v2'] };
   const hear = async key => { tried.push(key); if (key === 'v1') throw Object.assign(Error('limit'), { nextKey: true }); return 'heard'; };

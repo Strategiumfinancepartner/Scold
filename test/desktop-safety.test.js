@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { inspectDesktopActions, executeWithSensitiveReview, sameTarget } = require('../desktop-safety');
+const { inspectDesktopActions, executeWithSensitiveReview, sameTarget } = require('../src/desktop/desktop-safety');
 
 const controls = [
   { id: 0, role: 'Button', name: 'Send message', x: 400, y: 300, width: 120, height: 40 },

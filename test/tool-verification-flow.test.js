@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const source = fs.readFileSync(path.join(__dirname, '..', 'agent-tools.js'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '..', 'src/tasks/agent-tools.js'), 'utf8');
 const runTask = source.match(/async function runAgentTask\([\s\S]*?\n\}/)[0];
 
 function element() {
@@ -32,7 +32,7 @@ test('a tool completion claim is checked and an unsupported claim is retried', a
       }
     } },
     document: { createElement: element, createTextNode: text => ({ textContent: text }) },
-    ScoldTaskStateMachine: require('../task-state-machine'),
+    ScoldTaskStateMachine: require('../src/tasks/task-state-machine'),
     activeAgentRun: null, reconcileEarlySteps: async () => {}, MAX_TASK_ROUNDS: 24, isLocalOfficeCommand: () => false,
     parseAgentPlan: x => x, describeAgentStep: step => step.tool,
     setAgentMood() {}, setMoodForTool() {}, saveAgentTaskCheckpoint() {},
@@ -59,7 +59,7 @@ test('an app whose window is seen finishes without asking the model again', asyn
       verifyTask: async () => { checks++; return { complete: true, evidence: 'x', missing: [] }; }
     } },
     document: { createElement: element, createTextNode: text => ({ textContent: text }) },
-    ScoldTaskStateMachine: require('../task-state-machine'), ScoldEvidence: require('../outcome-evidence'), ScoldWindowTargets: { suggestWindow: () => 'w1' },
+    ScoldTaskStateMachine: require('../src/tasks/task-state-machine'), ScoldEvidence: require('../src/tasks/outcome-evidence'), ScoldWindowTargets: { suggestWindow: () => 'w1' },
     activeAgentRun: null, reconcileEarlySteps: async () => {}, MAX_TASK_ROUNDS: 24, isLocalOfficeCommand: () => false,
     parseAgentPlan: x => x, describeAgentStep: step => step.tool, setAgentMood() {}, setMoodForTool() {}, saveAgentTaskCheckpoint() {},
     clearAgentTaskCheckpoint() {}, persistAgentThread() {}, stopAgentRun() {}, summarizeBrowserResult: () => '', speakAgentReply: text => spoken.push(text), $: () => ({ value: 'tools' })

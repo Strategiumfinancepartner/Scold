@@ -1,9 +1,9 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const client = require('../model-client');
-const { ModelSwitcher } = require('../model-switching');
-const { draftMeetingNote } = require('../meeting-notes');
+const client = require('../src/ai/model-client');
+const { ModelSwitcher } = require('../src/ai/model-switching');
+const { draftMeetingNote } = require('../src/meetings/meeting-notes');
 
 const settings = { provider: 'gemini', model: 'gemini-3.8-flash', autoSwitch: true, modelUse: 'best' };
 const json = (status, data, headers = {}) => new Response(JSON.stringify(data), { status, headers });
@@ -48,7 +48,7 @@ test('a refused key skips that provider, and a faulty request is not sent around
 });
 
 test('a daily limit rests until it resets, also after a restart', () => {
-  const { isDailyLimit } = require('../model-switching'); let saved = {}, now = Date.parse('2026-12-27T20:00:00Z');
+  const { isDailyLimit } = require('../src/ai/model-switching'); let saved = {}, now = Date.parse('2026-12-27T20:00:00Z');
   const store = { read: () => saved, write: value => { saved = value; } }, route = { provider: 'gemini', model: 'gemini-3.8-flash', keyId: 'k' };
   assert.equal(isDailyLimit({ error: { details: [{ violations: [{ quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier' }] }] } }), true);
   assert.equal(isDailyLimit({ error: { message: 'tokens per minute (TPM)' } }), false);

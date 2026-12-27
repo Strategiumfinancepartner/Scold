@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn, execFileSync } = require('node:child_process');
-const { inspectWindow } = require('../window-inspection');
+const { inspectWindow } = require('../src/desktop/window-inspection');
 const root = path.resolve(__dirname, '..'), helper = path.join(root, 'native', 'FluffyDesktop.exe');
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -133,7 +133,7 @@ async function main() {
     await passed('Windows colours, power and sound report what is really set', async () => {
       const power = JSON.parse(query(['--power'])); assert.equal(typeof power.plugged, 'boolean');
       assert.equal(JSON.parse(query(['--theme', power.dark ? 'light' : 'dark'])).dark, !power.dark); assert.equal(JSON.parse(query(['--power'])).dark, !power.dark); query(['--theme', power.dark ? 'dark' : 'light']);
-      const { createPcControl } = require('../pc-control'), pc = createPcControl({ helperPath: () => helper, quick: require('../quick-actions').createQuickActions(), own: 'Fluffy Scold' });
+      const { createPcControl } = require('../src/main/pc-control'), pc = createPcControl({ helperPath: () => helper, quick: require('../src/main/quick-actions').createQuickActions(), own: 'Fluffy Scold' });
       assert.match((await pc.run({ action: 'status' })).message, /memory/i); assert.match((await pc.run({ action: 'maximize', target: 'control fixture' })).message, /fills the screen/); await pc.run({ action: 'restore', target: 'control fixture' });
       let sound = null; try { sound = JSON.parse(query(['--sound', 'get'])); } catch { console.log('   this machine has no sound device, so the level was not checked'); }
       if (sound) { assert.equal(JSON.parse(query(['--sound', '35'])).volume, 35); assert.equal(JSON.parse(query(['--sound', '+10'])).volume, 45); assert.equal(JSON.parse(query(['--sound', 'mute'])).muted, true); query(['--sound', String(sound.volume)]); }
@@ -153,7 +153,7 @@ async function main() {
       await delay(500); assert.equal(fs.readFileSync(file, 'utf8').replace(/\r/g, ''), 'Kept line\nMilk');
     });
     await passed('an app opened mid-sentence is used by the task, or closed again on a change of mind', async () => {
-      const { createEarlyActions } = require('../early-actions'), { createPcControl } = require('../pc-control'), pc = createPcControl({ helperPath: () => helper });
+      const { createEarlyActions } = require('../src/voice/early-actions'), { createPcControl } = require('../src/main/pc-control'), pc = createPcControl({ helperPath: () => helper });
       const early = createEarlyActions({ find: async name => ({ key: name, name }), windows: pc.list, control: pc.window, settings: async () => {},
         open: async name => { running.push(spawn('notepad.exe', [], { stdio: 'ignore' })); return { opened: name, launchRequested: true }; } });
       const pads = async () => (await pc.list()).filter(item => /^notepad$/i.test(item.program)), before = (await pads()).length;
@@ -163,7 +163,7 @@ async function main() {
       for (let i = 0; i < 20 && (await pads()).length === before; i++) await delay(200); assert.equal((await pads()).length, before + 1, 'it opened once');
     });
     await passed('spoken volume and desktop commands are accepted by Windows', async () => {
-      const quick = require('../quick-actions').createQuickActions();
+      const quick = require('../src/main/quick-actions').createQuickActions();
       for (const [name, value] of [['volume-up'], ['volume-down'], ['volume-set', 30], ['desktop']]) assert.equal(await quick.pc(name, value), true);
     });
     await passed('terminals need a review before typing', async () => {

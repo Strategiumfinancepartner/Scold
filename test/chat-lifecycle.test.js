@@ -5,9 +5,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
-const app = read('app.js');
-const sessions = read('sessions.js');
-const html = read('index.html');
+const app = read('src/ui/app.js');
+const sessions = read('src/ui/sessions.js');
+const html = read('src/ui/index.html');
 
 function element() {
   const classes = new Set();

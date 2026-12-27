@@ -1,8 +1,8 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { BrowserController, validateWebUrl, normalizeKey, scoreYouTubeResult, normalizeYouTubeCandidates, browserCandidates } = require('../browser');
-const DesktopActions = require('../desktop-actions');
+const { BrowserController, validateWebUrl, normalizeKey, scoreYouTubeResult, normalizeYouTubeCandidates, browserCandidates } = require('../src/main/browser');
+const DesktopActions = require('../src/desktop/desktop-actions');
 
 test('accepts only ordinary HTTP and HTTPS browser URLs', () => {
   assert.equal(validateWebUrl('https://example.com/path'), 'https://example.com/path');

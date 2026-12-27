@@ -4,12 +4,12 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const Module = require('node:module');
-const { requestModel } = require('../model-client');
-const { validatePlan, validStep } = require('../plan-validation');
-const { selectMediaResult } = require('../media-selection');
+const { requestModel } = require('../src/ai/model-client');
+const { validatePlan, validStep } = require('../src/ai/plan-validation');
+const { selectMediaResult } = require('../src/main/media-selection');
 
 function planner(provider = 'groq') {
-  const handlers = new Map(), file = path.resolve(__dirname, '..', 'planner.js');
+  const handlers = new Map(), file = path.resolve(__dirname, '..', 'src/ai/planner.js');
   const mod = new Module(file, module); mod.filename = file; mod.paths = Module._nodeModulePaths(path.dirname(file));
   const original = mod.require.bind(mod);
   mod.require = name => name === 'electron' ? { ipcMain: { on: (k, v) => handlers.set(k, v), handle: (k, v) => handlers.set(k, v) } } : original(name);

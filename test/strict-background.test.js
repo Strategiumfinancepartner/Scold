@@ -1,8 +1,8 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { strictBackgroundIssue } = require('../desktop-actions');
-const { actionFor } = require('../desktop-workflow');
+const { strictBackgroundIssue } = require('../src/desktop/desktop-actions');
+const { actionFor } = require('../src/tasks/desktop-workflow');
 
 test('strict background plans require a matching supported control', () => {
   const action = {type:'uia_type',elementId:2,expectedName:'Search',text:'test'};

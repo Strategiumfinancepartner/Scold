@@ -5,7 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { performance } = require('node:perf_hooks');
 const root = path.resolve(__dirname, '..');
-const source = fs.readFileSync(path.join(root, 'agent-tools.js'), 'utf8');
+const source = fs.readFileSync(path.join(root, 'src/tasks/agent-tools.js'), 'utf8');
 const previous = source.replace('plan.continue === false && terminalOutcome)', 'plan.continue === false && false && terminalOutcome)');
 if (previous === source) throw Error('Could not locate the terminal evidence shortcut.');
 const runs = Math.max(1, Math.min(50, Number(process.argv.find(x => x.startsWith('--runs='))?.slice(7)) || 10));

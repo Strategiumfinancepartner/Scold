@@ -3,8 +3,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { cleanName, connectFirstKey } = require('../first-run');
-const { presets } = require('../model-client');
+const { cleanName, connectFirstKey } = require('../src/main/first-run');
+const { presets } = require('../src/ai/model-client');
 const read = name => fs.readFileSync(path.join(__dirname, '..', name), 'utf8');
 function run(options, failure) {
   const saved = [], tested = [];
@@ -46,7 +46,7 @@ test('an unfamiliar key asks which service it is from', async () => {
   assert.equal((await run({ key: '  ' })).result.ok, false);
 });
 test('the first screen asks for a name, then a key, and cannot be skipped with Escape', () => {
-  const html = read('index.html'), source = read('welcome.js');
+  const html = read('src/ui/index.html'), source = read('src/ui/welcome.js');
   assert.ok(html.indexOf('id="welcome-name-step"') < html.indexOf('id="welcome-key-step"'));
   assert.match(html, /id="welcome-key" type="password"/);
   assert.match(source, /addEventListener\('cancel', event => event\.preventDefault\(\)\)/);

@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { makeCases, verifyOutput, summarizeComparison } = require('../benchmarks/comparison-corpus');
-const { renderArtifact } = require('../artifacts');
+const { renderArtifact } = require('../src/office/artifacts');
 
 test('Office comparison verifies saved edits and rejects unchanged inputs', async () => {
   const cases = makeCases(2);

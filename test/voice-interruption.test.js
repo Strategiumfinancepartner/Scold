@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const source = fs.readFileSync(path.join(__dirname, '..', 'voice-conversation.js'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '..', 'src/voice/voice-conversation.js'), 'utf8');
 
 function harness() {
   let now = 0, id = 0;
@@ -29,7 +29,7 @@ function harness() {
     $$: () => [], $: selector => selector === '#voice-conversation-status' ? status : ({ value: '' }), messageText: () => '',
     getActiveSpaceContext: () => ''
   });
-  const screenAgent = fs.readFileSync(path.join(__dirname, '..', 'screen-agent.js'), 'utf8');
+  const screenAgent = fs.readFileSync(path.join(__dirname, '..', 'src/desktop/screen-agent.js'), 'utf8');
   vm.runInContext(screenAgent.match(/function queueScreenDirection[\s\S]*?(?=\n\/\/ Sorts out)/)[0], context);
   vm.runInContext(source, context);
   const run = code => vm.runInContext(code, context);
@@ -178,7 +178,7 @@ test('desktop redirects cancel analysis and preserve the new direction', () => {
 
 test('real stop handler cancels the active plan and saves a paused checkpoint', () => {
   const h = harness();
-  const tools = fs.readFileSync(path.join(__dirname, '..', 'agent-tools.js'), 'utf8');
+  const tools = fs.readFileSync(path.join(__dirname, '..', 'src/tasks/agent-tools.js'), 'utf8');
   const stop = tools.match(/function stopAgentRun\(\) \{[\s\S]*?\n\}/)[0];
   h.context.saveAgentTaskCheckpoint = (...args) => {
     h.calls.checkpoints.push(args);
@@ -194,7 +194,7 @@ test('real stop handler cancels the active plan and saves a paused checkpoint', 
 });
 
 test('a stop while waiting for submission context prevents planning', async () => {
-  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'src/ui/app.js'), 'utf8');
   const send = app.match(/async function sendTask\(text, voicePlan = null, resumeCheckpoint = null\) \{[\s\S]*?\n\}/)[0];
   let release, planned = false, stopped = false;
   const element = { textContent: '' };
@@ -218,7 +218,7 @@ test('a stop while waiting for submission context prevents planning', async () =
 });
 
 test('sendTask resumes a redirect checkpoint in its saved mode without re-reading Office context', async () => {
-  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'src/ui/app.js'), 'utf8');
   const send = app.match(/async function sendTask\(text, voicePlan = null, resumeCheckpoint = null\) \{[\s\S]*?\n\}/)[0];
   let runArgs, officeReads = 0;
   const element = { textContent: '' };

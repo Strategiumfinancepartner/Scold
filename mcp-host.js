@@ -1,9 +1,9 @@
 'use strict';
 
 const { spawn } = require('node:child_process');
-const { McpBridgeClient, resolveMcpEndpoint } = require('./mcp-bridge');
-const { connectStdioMcp } = require('./mcp-server');
-const { resolveMcpAccessPath, readOrCreateMcpAccess } = require('./mcp-auth');
+const { McpBridgeClient, resolveMcpEndpoint } = require('./src/mcp/mcp-bridge');
+const { connectStdioMcp } = require('./src/mcp/mcp-server');
+const { resolveMcpAccessPath, readOrCreateMcpAccess } = require('./src/mcp/mcp-auth');
 
 const appRoot = process.env.SCOLD_APP_PATH || __dirname;
 const endpoint = resolveMcpEndpoint();

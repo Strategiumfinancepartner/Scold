@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {cleanTaskMetric,summarizeTasks,taskModelUsage,taskDurationSeries}=require('../quality-metrics');
+const {cleanTaskMetric,summarizeTasks,taskModelUsage,taskDurationSeries}=require('../src/ai/quality-metrics');
 test('first action metrics exclude missing values and paused tasks',()=>{
   const metric=cleanTaskMetric({id:'a',status:'completed',elapsedMs:100,firstActionMs:25});
   const old=cleanTaskMetric({id:'b',status:'failed',elapsedMs:200});

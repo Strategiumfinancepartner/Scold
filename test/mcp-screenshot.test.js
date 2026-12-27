@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { captureApprovedMcpWindow } = require('../mcp-screenshot');
+const { captureApprovedMcpWindow } = require('../src/mcp/mcp-screenshot');
 
 function fixture({ approved = true, secondName = 'Notepad' } = {}) {
   const calls = [];

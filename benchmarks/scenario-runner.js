@@ -1,11 +1,11 @@
 'use strict';
 // Runs a whole task the way agent-tools.js does: plan, act, observe, recover, check.
 // Uses Scold's own planner, action ledger, recovery advice and independent check.
-const { validatePlan } = require('../plan-validation');
-const policy = require('../decision-policy');
-const { recoveryAdvice } = require('../recovery-policy');
-const { outcomeEvidence } = require('../outcome-evidence');
-const { isHandoff, readPageFirst, keepGoing, sameAgain, wayIsClear, refusedPlan } = require('../task-handoff');
+const { validatePlan } = require('../src/ai/plan-validation');
+const policy = require('../src/ai/decision-policy');
+const { recoveryAdvice } = require('../src/ai/recovery-policy');
+const { outcomeEvidence } = require('../src/tasks/outcome-evidence');
+const { isHandoff, readPageFirst, keepGoing, sameAgain, wayIsClear, refusedPlan } = require('../src/tasks/task-handoff');
 async function runScenario({ plan, verify, scenario, maxRounds = 12 }) {
   const world = scenario.world(), observations = [], ledger = [];
   let verifying = false, recovering = false, failedInRow = 0, failed = 0, unverified = 0, reply = '', outcome = 'rounds';

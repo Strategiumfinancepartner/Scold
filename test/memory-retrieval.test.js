@@ -4,8 +4,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { memoryFields, relevantMemories, expiredMemory } = require('../memory-policy');
-const { AgentState } = require('../agent-state');
+const { memoryFields, relevantMemories, expiredMemory } = require('../src/tasks/memory-policy');
+const { AgentState } = require('../src/main/agent-state');
 const now = 100 * 86400000;
 
 test('retrieval includes global and matching scoped memories only', () => {

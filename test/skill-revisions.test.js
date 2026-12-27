@@ -1,8 +1,8 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { reviseSkill, restoreSkill, MAX_REVISIONS } = require('../skill-revisions');
-const { suggestSkill } = require('../skill-discovery');
+const { reviseSkill, restoreSkill, MAX_REVISIONS } = require('../src/tasks/skill-revisions');
+const { suggestSkill } = require('../src/tasks/skill-discovery');
 
 test('skill edits preserve revisions and restoration creates a new version', () => {
   const first = reviseSkill(null, { name: 'Weekly report', prompt: 'Prepare report', workflow: [{ type: 'click' }] }, 10);

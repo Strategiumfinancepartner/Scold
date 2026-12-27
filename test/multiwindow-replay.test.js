@@ -3,7 +3,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
-const workflow=require('../desktop-workflow');
+const workflow=require('../src/tasks/desktop-workflow');
 
 test('replay dispatches each step to its chosen window and verifies the final window',async()=>{
   class Element {
@@ -36,9 +36,9 @@ test('replay dispatches each step to its chosen window and verifies the final wi
       selects[0].value='w';selects[1].value='x';form.onsubmit({preventDefault(){}});
     });
   };
-  const context=vm.createContext({document,Option,window:{fluffy},ScoldDesktopWorkflow:workflow,ScoldSkillInputs:require('../skill-inputs'),
+  const context=vm.createContext({document,Option,window:{fluffy},ScoldDesktopWorkflow:workflow,ScoldSkillInputs:require('../src/tasks/skill-inputs'),
     chooseRunAction:async()=>true,queueMicrotask,console,setTimeout});
-  vm.runInContext(fs.readFileSync(require.resolve('../desktop-workflow-ui'),'utf8'),context);
+  vm.runInContext(fs.readFileSync(require.resolve('../src/ui/desktop-workflow-ui'),'utf8'),context);
   const w=workflow.appendWorkflow(
     {kind:'windows',version:1,windowTitle:'Word',steps:[{type:'click',name:'Next',role:'Button'}]},
     {kind:'windows',version:1,windowTitle:'Excel',steps:[{type:'click',name:'Next',role:'Button'}]});

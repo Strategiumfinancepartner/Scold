@@ -1,7 +1,7 @@
 'use strict';
 const { app, BrowserWindow, screen } = require('electron');
 const assert = require('node:assert/strict');
-const { createCursorOverlay } = require('../cursor-overlay');
+const { createCursorOverlay } = require('../src/main/cursor-overlay');
 app.whenReady().then(async () => {
   const overlay = createCursorOverlay({ app, BrowserWindow, screen, enabled: () => true });
   try {

@@ -4,8 +4,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const policy = require('../decision-policy');
-const source = fs.readFileSync(path.join(__dirname,'..','agent-tools.js'),'utf8');
+const policy = require('../src/ai/decision-policy');
+const source = fs.readFileSync(path.join(__dirname,'..','src/tasks/agent-tools.js'),'utf8');
 const restore = source.match(/async function restoreAgentTaskCheckpoint\(\)[\s\S]*?\n\}/)[0];
 function harness(checkpoint, fromDisk = false) {
   const calls = [], thread = { querySelector: () => null, append: () => {} };

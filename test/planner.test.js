@@ -1,10 +1,10 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parseAgentPlan, describeAgentStep, summarizeBrowserResult } = require('../agent-tools');
+const { parseAgentPlan, describeAgentStep, summarizeBrowserResult } = require('../src/tasks/agent-tools');
 
 test('long-running task rounds are capped per resume session', () => {
-  const { MAX_TASK_ROUNDS } = require('../agent-tools');
+  const { MAX_TASK_ROUNDS } = require('../src/tasks/agent-tools');
   assert.equal(MAX_TASK_ROUNDS, 24);
 });
 

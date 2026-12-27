@@ -1,6 +1,6 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert/strict');
-const { requestModel } = require('../model-client');
+const { requestModel } = require('../src/ai/model-client');
 const settings = { provider: 'gemini', model: 'gemini-3.8-flash' };
 test('a model that stays silent on a quick request is asked once more', async t => {
   const original = globalThis.fetch; t.after(() => { globalThis.fetch = original; });

@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { preparePreview, captureWindowPreview, PREVIEW_JPEG_QUALITY } = require('../window-preview');
+const { preparePreview, captureWindowPreview, PREVIEW_JPEG_QUALITY } = require('../src/main/window-preview');
 
 function image(width, height, calls = []) {
   return { getSize: () => ({ width, height }), resize: size => {

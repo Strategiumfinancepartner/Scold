@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { ReadableStream } = require('node:stream/web');
-const { readModelStream, partialChatReply } = require('../model-stream');
+const { readModelStream, partialChatReply } = require('../src/ai/model-stream');
 
 function bodyFromBytes(bytes, chunkSize = 1) {
   return new ReadableStream({ start(controller) {

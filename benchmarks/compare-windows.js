@@ -1,5 +1,5 @@
 'use strict';
-const { percentile } = require('../quality-metrics');
+const { percentile } = require('../src/ai/quality-metrics');
 
 function compareWindowsReports(reports) {
   if (!Array.isArray(reports) || !reports.length || !reports[0]) throw Error('Provide at least one Windows report.');

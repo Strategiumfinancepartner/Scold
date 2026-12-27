@@ -54,8 +54,8 @@ test('window capture retries incomplete labels and compares frames from the same
       };
       return original.call(this, name, parent, isMain);
     };
-    delete require.cache[require.resolve('../desktop')];
-    register = require('../desktop');
+    delete require.cache[require.resolve('../src/desktop/desktop')];
+    register = require('../src/desktop/desktop');
   } finally { Module._load = original; }
   register({ readSettings: () => ({ provider: 'groq' }), modelKey: async () => 'test' });
   const capture = await handlers.get('fluffy:desktop:capture-preview')(null, 'window:123:0');

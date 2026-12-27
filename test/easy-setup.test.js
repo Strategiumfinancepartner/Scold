@@ -1,8 +1,8 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert/strict'), vm = require('node:vm'), fs = require('node:fs'), path = require('node:path');
-const { findLocalModels } = require('../local-models');
-const { explainConnection } = require('../connection-diagnosis');
-const { noteSession, describeTrials, checkMeeting } = require('../meeting-readiness');
+const { findLocalModels } = require('../src/ai/local-models');
+const { explainConnection } = require('../src/ai/connection-diagnosis');
+const { noteSession, describeTrials, checkMeeting } = require('../src/meetings/meeting-readiness');
 const answer = value => ({ ok: true, status: 200, json: async () => value });
 
 test('a running Ollama is found on this PC only and a model that reads pictures is recommended', async () => {
@@ -49,7 +49,7 @@ test('a service counts as tried only for what really happened in a call', async 
 });
 
 test('independent reads run side by side while browser steps take turns', async () => {
-  const source = fs.readFileSync(path.join(__dirname, '..', 'agent-tools.js'), 'utf8');
+  const source = fs.readFileSync(path.join(__dirname, '..', 'src/tasks/agent-tools.js'), 'utf8');
   const part = source.match(/const browserActionTypes[\s\S]*?(?=\/\/ "Act and report" still)/)[0], log = [];
   const slow = name => async () => { log.push('+' + name); await new Promise(resolve => setTimeout(resolve, 20)); log.push('-' + name); if (name === 'file') throw Error('missing'); return name; };
   const context = vm.createContext({ describeAgentStep: () => '', window: { fluffy: { findApps: slow('apps'), readFolderFile: slow('file'), connectors: slow('mail') } }, runBrowserAction: action => slow(action.type)() });

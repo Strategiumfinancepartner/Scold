@@ -7,8 +7,8 @@ const { randomUUID } = require('node:crypto');
 const http = require('node:http');
 const { spawn } = require('node:child_process');
 const { LATEST_PROTOCOL_VERSION } = require('@modelcontextprotocol/server');
-const { McpBridgeClient } = require('../mcp-bridge');
-const { resolveMcpAccessPath, readOrCreateMcpAccess } = require('../mcp-auth');
+const { McpBridgeClient } = require('../src/mcp/mcp-bridge');
+const { resolveMcpAccessPath, readOrCreateMcpAccess } = require('../src/mcp/mcp-auth');
 
 const root = path.resolve(__dirname, '..');
 const work = path.join(root, 'work');

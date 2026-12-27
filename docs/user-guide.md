@@ -121,7 +121,7 @@ If the Windows recognizer stops unexpectedly, continuous voice tries to reconnec
 - **Voice you can interrupt.** Talk over a reply to stop it, and answer yes or no when Scold asks. Choose Windows, a Whisper server on this PC, Gemini, Groq, or OpenAI Live.
 - **Something wrong?** **Settings > Check my setup** lists what needs fixing.
 
-Model results are in [BENCHMARKS.md](../BENCHMARKS.md). Mac and Linux builds are previews: chat, files, connected services and browser tasks only.
+Model results are in [the benchmarks](../benchmarks/README.md). Mac and Linux builds are previews: chat, files, connected services and browser tasks only.
 
 ## Try a task
 
@@ -332,7 +332,7 @@ This reduces image size compared with the previous 1280 × 800, quality 88 previ
 | A Windows skill cannot replay | Open the recorded windows, choose matching targets and check whether the controls or final indicator changed. |
 | Cloud work does not start | Confirm the separate Apps Script deployment and Google authorization. Windows actions still require the local PC. |
 
-For a reproducible issue, follow [Support](../SUPPORT.md). Remove API keys, connector tokens and private document content before posting logs or screenshots.
+For a reproducible issue, follow [Support](../.github/SUPPORT.md). Remove API keys, connector tokens and private document content before posting logs or screenshots.
 
 ## Architecture at a glance
 

@@ -7,7 +7,7 @@
 **Get more done on Windows by just saying it.**<br>
 A free, open-source AI agent that works in your apps, browser and files while you watch.
 
-[![Download for Windows](https://img.shields.io/badge/Download_for_Windows-6c4ce5?style=for-the-badge)](https://github.com/realahmad07/Scold/releases/latest/download/Scold-Setup.exe)
+[![Download for Windows](docs/media/download.svg)](https://github.com/realahmad07/Scold/releases/latest/download/Scold-Setup.exe)
 [![Latest release](https://img.shields.io/github/v/release/realahmad07/Scold?style=for-the-badge&label=Latest%20release&labelColor=2b2440&color=6c4ce5)](https://github.com/realahmad07/Scold/releases/latest)
 [![GitHub stars](https://img.shields.io/github/stars/realahmad07/Scold?style=for-the-badge&logo=github&label=Star&labelColor=2b2440&color=6c4ce5)](https://github.com/realahmad07/Scold)
 
@@ -15,7 +15,7 @@ A free, open-source AI agent that works in your apps, browser and files while yo
 [![Windows checks](https://github.com/realahmad07/Scold/actions/workflows/windows-ci.yml/badge.svg)](https://github.com/realahmad07/Scold/actions/workflows/windows-ci.yml)
 [![MIT license](https://img.shields.io/badge/license-MIT-2ea44f)](LICENSE)
 
-[Website](https://realahmad07.github.io/Scold/) · [Install](#install) · [Features](#features) · [Safety](#you-stay-in-control) · [User guide](docs/user-guide.md) · [Benchmarks](BENCHMARKS.md)
+[Website](https://realahmad07.github.io/Scold/) · [Install](#install) · [Features](#features) · [Safety](#you-stay-in-control) · [User guide](docs/user-guide.md) · [Benchmarks](benchmarks/README.md)
 
 <img src="docs/media/demo.gif" width="860" alt="Scold on Windows: it asks for a name and an API key, sorts a messy desktop into folders, then opens Notepad and writes a shopping list">
 
@@ -122,7 +122,7 @@ flowchart LR
   I[You step in at any time] -.-> E
 ```
 
-The Windows checks run the same steps in a classic, a WPF and an Electron app on every change. With Gemini 3.5 Flash-Lite, Scold 0.4.7 finished 26 of 27 test tasks on a pretend computer. Those tasks also guided fixes, so they are not an unseen test. [Method and results](BENCHMARKS.md).
+The Windows checks run the same steps in a classic, a WPF and an Electron app on every change. With Gemini 3.5 Flash-Lite, Scold 0.4.7 finished 26 of 27 test tasks on a pretend computer. Those tasks also guided fixes, so they are not an unseen test. [Method and results](benchmarks/README.md).
 
 ## Build from source
 

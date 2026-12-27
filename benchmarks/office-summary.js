@@ -1,5 +1,5 @@
 'use strict';
-const { percentile } = require('../quality-metrics');
+const { percentile } = require('../src/ai/quality-metrics');
 
 function summarizeOffice(rows) {
   const kinds = ['word','excel','powerpoint'];

@@ -33,26 +33,26 @@ test('Electron main confirms an exact sensitive control and rejects a stale targ
         }));
         return child;
       } };
-      if (request === './model-client') return { providerDestination: () => 'fixture', requestModel: async () => '' };
+      if (request === '../ai/model-client') return { providerDestination: () => 'fixture', requestModel: async () => '' };
       if (request === './desktop-decision') return { requestCheckedDecision: async () =>
         JSON.stringify({ status: 'continue', actions: [{ type: 'click', x: 510, y: 310 }], summary: 'Click the visible control.' }) };
-      if (request === './decision-models') return { parseDecision: raw => JSON.parse(raw) };
-      if (request === './outcome-verification') return { verifyDesktopOutcome: async () => ({ complete: true }) };
+      if (request === '../ai/decision-models') return { parseDecision: raw => JSON.parse(raw) };
+      if (request === '../tasks/outcome-verification') return { verifyDesktopOutcome: async () => ({ complete: true }) };
       if (request === './desktop-context') return { rankVisibleControls: () => [], useDeliberateDecision: () => false };
-      if (request === './desktop-workflow') return { sensitive: /delete|password/i };
+      if (request === '../tasks/desktop-workflow') return { sensitive: /delete|password/i };
       if (request === './frame-observer') return { frameSignature: () => frame,
         frameDifference: (before, after) => before === after ? 0 : 0.5,
         meaningfulFrameChange: (before, after) => before !== after, maskFrameSignature: value => value,
         watchSelectedFrame: () => () => {} };
-      if (request === './window-preview') return {
+      if (request === '../main/window-preview') return {
         captureWindowPreview: async () => ({ source, thumbnail: image, frameSource: 'thumbnail' }),
         preparePreview: () => ({ width: 1000, height: 800, dataUrl: 'data:image/jpeg;base64,AA==' }),
         PREVIEW_MAX_WIDTH: 1024, PREVIEW_MAX_HEIGHT: 640
       };
       return originalLoad.call(this, request, parent, isMain);
     };
-    delete require.cache[require.resolve('../desktop')];
-    const registerDesktop = require('../desktop');
+    delete require.cache[require.resolve('../src/desktop/desktop')];
+    const registerDesktop = require('../src/desktop/desktop');
     registerDesktop({ readSettings: () => ({ provider: 'fixture' }), modelKey: async () => 'unused',
       getWindows: () => ({ agentWindow: {} }), platform: 'linux' });
 
@@ -97,6 +97,6 @@ test('Electron main confirms an exact sensitive control and rejects a stale targ
     assert.equal(nativeActions, 1);
   } finally {
     Module._load = originalLoad;
-    delete require.cache[require.resolve('../desktop')];
+    delete require.cache[require.resolve('../src/desktop/desktop')];
   }
 });

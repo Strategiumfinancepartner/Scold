@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { normalizeMeetingNote, draftMeetingNote, registerMeetingNotes } = require('../meeting-notes');
+const { normalizeMeetingNote, draftMeetingNote, registerMeetingNotes } = require('../src/meetings/meeting-notes');
 const settings = { provider: 'groq', fallbackProvider: 'gemini' };
 const payload = { title: 'Planning', transcript: 'Alex will send the report Friday.', provider: 'api.groq.com', consent: true, source: 'teams' };
 

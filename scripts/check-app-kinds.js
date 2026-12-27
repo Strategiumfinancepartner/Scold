@@ -3,7 +3,7 @@
 // dialog stops the rest of the steps, and that changes are noticed as they happen.
 const assert = require('node:assert/strict'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const { spawn, execFileSync } = require('node:child_process');
-const { inspectWindow } = require('../window-inspection'), { createWindowWatcher } = require('../window-watcher'), { describeChanges } = require('../screen-awareness'), { diagnose } = require('../desktop-diagnosis');
+const { inspectWindow } = require('../src/desktop/window-inspection'), { createWindowWatcher } = require('../src/desktop/window-watcher'), { describeChanges } = require('../src/desktop/screen-awareness'), { diagnose } = require('../src/desktop/desktop-diagnosis');
 const root = path.resolve(__dirname, '..'), helper = path.join(root, 'native', 'FluffyDesktop.exe');
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function until(check, ms = 5000) { for (let end = Date.now() + ms; Date.now() < end; await delay(60)) if (check()) return true; return false; }
@@ -18,7 +18,9 @@ async function main() {
   const failures = [];
   const check = async (name, work) => { try { await work(); console.log('ok - ' + name); } catch (error) { failures.push(name); console.log('not ok - ' + name + '\n   ' + String(error.message).split('\n').slice(0, 12).join('\n   ')); } };
   for (const [kind, program, args, wanted] of [['classic', exe, ['classic'], /WinForm|Win32/], ['WPF', exe, ['wpf'], /WPF/], ['Electron', require('electron'), [path.join(root, 'benchmarks', 'app-kinds-electron.js')], /Chrome/]]) {
-    const file = path.join(dir, kind + '.json'), title = 'Scold ' + kind + ' check', state = () => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
+    const file = path.join(dir, kind + '.json'), title = 'Scold ' + kind + ' check', 
+      // The app may be writing this file at the same moment, so half a file is read again.
+      state = () => { for (let turn = 0; turn < 40 && fs.existsSync(file); turn++) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25); } } return null; };
     const child = spawn(program, [...args, file, title], { stdio: 'ignore' }); running.push(child);
     if (!await until(state, 25000)) { failures.push(kind + ' did not open'); console.log('not ok - ' + kind + ' did not open'); continue; }
     await delay(600);

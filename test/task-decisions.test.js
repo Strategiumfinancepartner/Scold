@@ -1,8 +1,8 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert/strict');
-const policy = require('../decision-policy'), { isHandoff, readPageFirst, keepGoing } = require('../task-handoff'), { validatePlan } = require('../plan-validation');
+const policy = require('../src/ai/decision-policy'), { isHandoff, readPageFirst, keepGoing } = require('../src/tasks/task-handoff'), { validatePlan } = require('../src/ai/plan-validation');
 const { cases } = require('../benchmarks/scenario-cases'), { runScenario } = require('../benchmarks/scenario-runner');
-const { reportAddress } = require('../report-answer'), { storeConfig, storeVersion } = require('../scripts/build-store');
+const { reportAddress } = require('../src/ui/report-answer'), { storeConfig, storeVersion } = require('../scripts/build-store');
 const event = title => ({ tool: 'connector_write', args: { name: 'gcalendar', title, start: '2027-01-01T07:00:00Z', end: '2027-01-01T08:00:00Z' } });
 
 test('a finished write does not block the next one to the same service', () => {
@@ -60,7 +60,7 @@ test('the Store package has a Store identity and version', () => {
 });
 
 test('the outcome check tests the answer but never uses it as proof', async () => {
-  const { verifyToolOutcome } = require('../outcome-verification'), seen = [], goal = 'Which is cheaper?', results = ['A costs 42.99', 'B costs 39.50'];
+  const { verifyToolOutcome } = require('../src/tasks/outcome-verification'), seen = [], goal = 'Which is cheaper?', results = ['A costs 42.99', 'B costs 39.50'];
   const reply = quote => async (_s, _k, instructions, messages) => { seen.push(instructions + messages[0].content); return JSON.stringify({ complete: true, checks: [{ criterion: 'Cheaper one', goalQuote: 'Which is cheaper', satisfied: true, evidence: 'B costs 39.50 only', observationIndex: 1, quote }] }); };
   assert.equal((await verifyToolOutcome({}, '', goal, results, undefined, reply('B costs 39.50'), 't', 'B is cheaper')).complete, true);
   assert.match(seen[0], /unproven claim/); assert.match(seen[0], /"proposedAnswer":"B is cheaper"/);

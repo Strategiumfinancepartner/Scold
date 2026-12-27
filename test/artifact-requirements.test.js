@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { validatePlan } = require('../plan-validation');
+const { validatePlan } = require('../src/ai/plan-validation');
 
 function deck(slides) {
   return JSON.stringify({ route: 'tools', reply: 'Creating the deck.', continue: false,

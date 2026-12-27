@@ -5,10 +5,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
-const app = read('app.js');
-const sessions = read('sessions.js');
-const html = read('index.html');
-const css = read('styles.css');
+const app = read('src/ui/app.js');
+const sessions = read('src/ui/sessions.js');
+const html = read('src/ui/index.html');
+const css = read('src/ui/styles.css');
 
 test('New chat starts from the original sidebar control and keyboard shortcut', () => {
   const chrome = app.match(/function initializeChatChrome\(\) \{[\s\S]*?\n\}/)?.[0] || '';

@@ -2,8 +2,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
-const { hostOf, imitates, isMoneySite, isWebMail, promisesAttachment } = require('../guard-rules');
-const { createScoldGuard } = require('../scold-guard');
+const { hostOf, imitates, isMoneySite, isWebMail, promisesAttachment } = require('../src/care/guard-rules');
+const { createScoldGuard } = require('../src/care/scold-guard');
 
 test('fake sign-in addresses are recognised by the name they pretend to be', () => {
   const fake = { 'paypa1.com': 'PayPal', 'paypal-login.com': 'PayPal', 'securepaypal.net': 'PayPal', 'www.paypal.com.account-check.ru': 'PayPal', 'arnazon.com': 'Amazon',

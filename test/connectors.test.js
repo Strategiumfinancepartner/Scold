@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const Module = require('node:module');
-const { validStep } = require('../plan-validation');
+const { validStep } = require('../src/ai/plan-validation');
 
 const handlers = new Map();
 const listeners = new Map();
@@ -24,7 +24,7 @@ Module._load = function (request, parent, isMain) {
   return load.call(this, request, parent, isMain);
 };
 let connectors;
-try { connectors = require('../connectors'); }
+try { connectors = require('../src/main/connectors'); }
 finally { Module._load = load; }
 
 test('connector read and write builders use fixed HTTPS service endpoints', () => {

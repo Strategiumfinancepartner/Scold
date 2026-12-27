@@ -94,7 +94,7 @@ Measured on 26 December 2026 with real replies from `gemini-3.1-flash-lite` on a
 
 The old planner lost one case to a rate limit, which is not counted. The one case 0.4.3 missed was "In Spotify, turn on shuffle". It was fixed afterwards and then passed four times out of four. Most of the time saved comes from fewer requests per decision.
 
-The planning benchmark in [BENCHMARKS.md](../BENCHMARKS.md) then passed 16 of 16 planning cases and 10 of 10 safety cases. The old planner scored 13 of 14 and 5 of 9 on the same cases, with three left out for rate limits.
+The planning benchmark in [the benchmarks](../benchmarks/README.md) then passed 16 of 16 planning cases and 10 of 10 safety cases. The old planner scored 13 of 14 and 5 of 9 on the same cases, with three left out for rate limits.
 
 Read these numbers with care. The samples are small and use one model. The judgment cases guided this work, and two expectations were adjusted along the way: opening the Slack app counts as a fair answer when Slack is not connected, and the research and repeat cases now include the finished step, as the app does. One benchmark failure also led to a fix, so neither set is unseen. They measure choosing the next step, not finishing a task on a real computer.
 

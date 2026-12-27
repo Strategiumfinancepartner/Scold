@@ -1,8 +1,8 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {selectedOfficePlan}=require('../office-fast-plan');
-const {validatePlan}=require('../plan-validation');
+const {selectedOfficePlan}=require('../src/office/office-fast-plan');
+const {validatePlan}=require('../src/ai/plan-validation');
 test('fully specified selected Office edits produce valid direct plans',()=>{
   const cases=[
     ['word','In the selected document, change "Status: Pending" to "Status: Ready".',{type:'replace_text',find:'Status: Pending',replacement:'Status: Ready'}],

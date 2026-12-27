@@ -4,10 +4,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
-const planner = ['planner.js', 'planner-instructions.js'].map(name => fs.readFileSync(path.join(__dirname, '..', name), 'utf8')).join('\n');
-const agentTools = fs.readFileSync(path.join(__dirname, '..', 'agent-tools.js'), 'utf8');
-const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const app = fs.readFileSync(path.join(__dirname, '..', 'src/ui/app.js'), 'utf8');
+const planner = ['src/ai/planner.js', 'src/ai/planner-instructions.js'].map(name => fs.readFileSync(path.join(__dirname, '..', name), 'utf8')).join('\n');
+const agentTools = fs.readFileSync(path.join(__dirname, '..', 'src/tasks/agent-tools.js'), 'utf8');
+const html = fs.readFileSync(path.join(__dirname, '..', 'src/ui/index.html'), 'utf8');
 
 test('every user prompt enters the model-led task runner without local keyword routing', () => {
   const send = app.match(/async function sendTask\(text(?:, voicePlan = null)?(?:, resumeCheckpoint = null)?\) \{[\s\S]*?\n\}/)?.[0] || '';
@@ -34,14 +34,14 @@ test('desktop route obtains a selected target before starting the screen agent',
 });
 
 test('only distinct configured models trigger extra decision passes', () => {
-  const { hasSeparateModel } = require('../decision-models');
+  const { hasSeparateModel } = require('../src/ai/decision-models');
   const settings = { provider: 'gemini', roleModels: { gemini: { fast: 'gemini-3.8-flash', vision: 'other' } } };
   assert.equal(hasSeparateModel(settings, 'fast'), false);
   assert.equal(hasSeparateModel(settings, 'vision'), true);
 });
 
 test('clear media matches skip the model only for an unambiguous requested version', async () => {
-  const { selectMediaResult } = require('../media-selection');
+  const { selectMediaResult } = require('../src/main/media-selection');
   const candidates = [{ title: 'Kya Baat Aa Official Video', channel: 'Karan Aujla' }];
   const query = 'Kya Baat Aa';
   let calls = 0;

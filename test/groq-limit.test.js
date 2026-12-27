@@ -1,6 +1,6 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert/strict');
-const path = require.resolve('../model-client');
+const path = require.resolve('../src/ai/model-client');
 const settings = { provider: 'groq', model: 'qwen/qwen3.8-27b', apiBase: 'https://api.groq.com/openai/v1', apiMode: 'chat-completions' };
 const json = (status, value, headers = {}) => new Response(JSON.stringify(value), { status, headers });
 const ok = text => json(200, { choices: [{ message: { content: text } }] }, { 'x-ratelimit-limit-tokens': '12000' });
@@ -8,7 +8,7 @@ function client(t, answer) {
   delete require.cache[path]; const real = globalThis.fetch, calls = [];
   globalThis.fetch = async (url, options) => { const body = JSON.parse(options.body); calls.push(body.model); return answer(body.model, calls.length); };
   t.after(() => { globalThis.fetch = real; });
-  const model = require('../model-client'); model.setFallbackKeyProvider?.(async () => 'k');
+  const model = require('../src/ai/model-client'); model.setFallbackKeyProvider?.(async () => 'k');
   return { model, calls, ask: (options = {}) => model.requestModel(settings, 'k', 'i', [{ role: 'user', content: 'hi' }], null, null, options) };
 }
 test('a request too large for one Groq model goes to its other model, and the limit is remembered', async t => {

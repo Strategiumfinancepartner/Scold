@@ -5,13 +5,13 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const Module = require('node:module');
-const { actionKey, ledgerEntry, assessPlan, cleanLedger } = require('../decision-policy');
-const { percentile, summarizeTasks, usageFromResponse } = require('../quality-metrics');
-const { ProviderHealth, isTemporaryFailure } = require('../provider-health');
-const { PluginRegistry, defineTool, loadBundledPlugins } = require('../plugin-sdk');
-const { AgentState } = require('../agent-state');
+const { actionKey, ledgerEntry, assessPlan, cleanLedger } = require('../src/ai/decision-policy');
+const { percentile, summarizeTasks, usageFromResponse } = require('../src/ai/quality-metrics');
+const { ProviderHealth, isTemporaryFailure } = require('../src/ai/provider-health');
+const { PluginRegistry, defineTool, loadBundledPlugins } = require('../src/main/plugin-sdk');
+const { AgentState } = require('../src/main/agent-state');
 const { taskCases, policyCases } = require('../benchmarks/task-cases');
-const { validatePlan } = require('../plan-validation');
+const { validatePlan } = require('../src/ai/plan-validation');
 
 test('held-out plans and recovery decisions conform to expected outcomes', () => {
   assert.ok(taskCases.length >= 12);
@@ -65,7 +65,7 @@ test('bundled plugins validate arguments and execute reusable tools', async () =
   assert.throws(() => new PluginRegistry([tool,tool]), /Duplicate/);
 });
 test('model fallback skips a repeatedly unavailable provider and reports actual calls and cost', async () => {
-  const client = require('../model-client'), old = global.fetch, metrics = [];
+  const client = require('../src/ai/model-client'), old = global.fetch, metrics = [];
   let primary = 0, secondary = 0;
   client.setFallbackKeyProvider(async () => 'fixture');
   client.setModelObserver(m => metrics.push(m));
@@ -101,7 +101,7 @@ test('measurements are buffered and persisted with checkpoints', () => {
   } finally { fs.rmSync(dir,{recursive:true,force:true}); }
 });
 test('planner repairs a duplicate action before returning a plan', async () => {
-  const handlers = new Map(), file = path.resolve(__dirname,'..','planner.js');
+  const handlers = new Map(), file = path.resolve(__dirname,'..','src/ai/planner.js');
   const mod = new Module(file,module); mod.filename=file; mod.paths=Module._nodeModulePaths(path.dirname(file));
   const originalRequire=mod.require.bind(mod);
   mod.require = name => name === 'electron' ? {ipcMain:{on:()=>{},handle:(id,fn)=>handlers.set(id,fn)}} : originalRequire(name);

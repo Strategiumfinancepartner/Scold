@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {waitForControl}=require('../desktop-workflow');
+const {waitForControl}=require('../src/tasks/desktop-workflow');
 test('workflow waits for a newly rendered control without repeating an action',async()=>{
   const step={role:'Button',name:'Next'}; let elements=[], refreshes=0;
   const found=await waitForControl(step,()=>elements,async()=>{if (++refreshes===2) elements=[{id:1,role:'Button',name:'Next'}];},()=>false,async()=>{});

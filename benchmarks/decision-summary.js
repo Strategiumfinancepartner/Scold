@@ -1,6 +1,6 @@
 'use strict';
 
-const { percentile } = require('../quality-metrics');
+const { percentile } = require('../src/ai/quality-metrics');
 
 function summarizeDecisionRows(rows) {
   const completed = rows.filter(row => !row.error);

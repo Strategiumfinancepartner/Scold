@@ -1,9 +1,9 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert/strict');
-const { browserAddress, nextMove } = require('../meeting-join');
-const { addressed, safeReply, isEcho, decideReply } = require('../meeting-brain');
-const { createMeetingAssistant, wavFile } = require('../meeting-assistant');
-const { writeNotes, createSpeech } = require('../meeting-service');
+const { browserAddress, nextMove } = require('../src/meetings/meeting-join');
+const { addressed, safeReply, isEcho, decideReply } = require('../src/meetings/meeting-brain');
+const { createMeetingAssistant, wavFile } = require('../src/meetings/meeting-assistant');
+const { writeNotes, createSpeech } = require('../src/meetings/meeting-service');
 const button = (name, more = {}) => ({ name, id: '', tid: '', field: false, value: '', ...more }), field = (name, more = {}) => button(name, { field: true, ...more });
 const page = (url, text, ...controls) => ({ url, text, controls });
 const settle = () => new Promise(resolve => setTimeout(resolve, 15));
@@ -114,7 +114,7 @@ test('uses the Windows voice first and Gemini for other scripts', async () => {
   await speech('Hello – it’s ready'); const urdu = await speech('رپورٹ تیار ہے'); assert.deepEqual(used, ['windows', 'gemini']); assert.equal(urdu.readUInt32LE(24), 24000);
 });
 
-const { commandFor, lastWords } = require('../meeting-brain');
+const { commandFor, lastWords } = require('../src/meetings/meeting-brain');
 test('anyone can quiet Scold or send it away, but talk about leaving does nothing', () => {
   for (const text of ['Scold, please leave the meeting.', 'Thanks everyone. Please leave now, Scold.', 'Scold, stop recording us', 'Hey Skold, can you leave the call please?']) assert.equal(commandFor(text), 'leave', text);
   for (const text of ['Scold, be quiet please', 'Scold, stop.', 'Okay Scold, stop talking']) assert.equal(commandFor(text), 'quiet', text);

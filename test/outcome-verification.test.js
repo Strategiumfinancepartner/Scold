@@ -1,8 +1,8 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parseDesktopVerification, verifyDesktopOutcome, verifyToolOutcome } = require('../outcome-verification');
-const { rankVisibleControls, useDeliberateDecision } = require('../desktop-context');
+const { parseDesktopVerification, verifyDesktopOutcome, verifyToolOutcome } = require('../src/tasks/outcome-verification');
+const { rankVisibleControls, useDeliberateDecision } = require('../src/desktop/desktop-context');
 
 const report = (satisfied, evidence, complete = true) => JSON.stringify({
   complete, checks: [{ criterion: 'Save the document', satisfied, evidence }]

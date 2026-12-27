@@ -15,7 +15,7 @@ async function main() {
     const cases = makeCases(Number(option('count','10')));
     if (fs.existsSync(directory) && fs.readdirSync(directory).length) throw Error('Choose an empty or new corpus directory.');
     fs.mkdirSync(path.join(directory,'inputs'),{recursive:true});
-    const { renderArtifact } = require('../artifacts');
+    const { renderArtifact } = require('../src/office/artifacts');
     for (const item of cases) {
       const bytes = await renderArtifact(item.artifact,item.ext);
       fs.writeFileSync(path.join(directory,'inputs',item.id + '.' + item.ext),bytes,{flag:'wx'});

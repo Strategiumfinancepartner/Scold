@@ -34,8 +34,8 @@ test('Windows demonstration recorder is scoped to a selected app and returns no 
       if (name === 'node:child_process') return { spawn };
       return original.call(this,name,parent,isMain);
     };
-    delete require.cache[require.resolve('../desktop')];
-    register = require('../desktop');
+    delete require.cache[require.resolve('../src/desktop/desktop')];
+    register = require('../src/desktop/desktop');
   } finally { Module._load = original; }
   register({ readSettings:()=>({provider:'groq'}), modelKey:async()=> 'test' });
   const sender = new EventEmitter(); sender.id = 7;

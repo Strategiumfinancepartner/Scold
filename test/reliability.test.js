@@ -8,9 +8,9 @@ const vm = require('node:vm');
 const Module = require('node:module');
 const root = path.join(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
-const policy = require('../decision-policy');
-const { validatePlan } = require('../plan-validation');
-const { compactPageObservation } = require('../page-observation');
+const policy = require('../src/ai/decision-policy');
+const { validatePlan } = require('../src/ai/plan-validation');
+const { compactPageObservation } = require('../src/main/page-observation');
 
 function loadWithElectron(file, electron) {
   const full = path.join(root, file), mod = new Module(full, module);
@@ -28,8 +28,8 @@ function element() {
 async function runTask(plans, browserAction, verifyTask) {
   const calls = { plans: [], browser: [], metrics: [], mcp: [] };
   const context = vm.createContext({
-    ScoldTaskStateMachine: require('../task-state-machine'), ScoldEvidence: require('../outcome-evidence'),
-    ScoldDecisionPolicy: policy, ScoldRecovery: require('../recovery-policy'), setTimeout,
+    ScoldTaskStateMachine: require('../src/tasks/task-state-machine'), ScoldEvidence: require('../src/tasks/outcome-evidence'),
+    ScoldDecisionPolicy: policy, ScoldRecovery: require('../src/ai/recovery-policy'), setTimeout,
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
     document: { createElement: element, createTextNode: text => ({ textContent: text }) },
     window: { crypto: { randomUUID: () => 'test-task' }, fluffy: {
@@ -47,7 +47,7 @@ async function runTask(plans, browserAction, verifyTask) {
     $: () => ({ value: 'tools' }), activeSpaceId: 'personal', isLocalOfficeCommand: () => false,
     getActiveSpaceContext: () => '', setAgentMood() {}, persistAgentThread() {}, speakAgentReply() {}
   });
-  vm.runInContext(read('agent-tools.js'), context);
+  vm.runInContext(read('src/tasks/agent-tools.js'), context);
   context.answer = element();
   await vm.runInContext("runAgentTask('Do the web task', [], answer, 'act', null, null, null, {taskId:'mcp'})", context);
   return calls;
@@ -140,8 +140,8 @@ test('every tool the planner advertises for meetings, tabs and scrolling validat
 test('non-Groq providers get one plan repair before the task fails', async () => {
   for (const provider of ['openai', 'anthropic', 'gemini']) {
     const handlers = new Map(), original = global.fetch, bodies = [];
-    loadWithElectron('planner.js', { ipcMain: { on: (k, v) => handlers.set(k, v), handle: (k, v) => handlers.set(k, v) } })
-      .registerPlanner({ readSettings: () => ({ provider, roleModels: { [provider]: { fast: require('../model-client').presets[provider].model } } }), modelKey: async () => 'test-key' });
+    loadWithElectron('src/ai/planner.js', { ipcMain: { on: (k, v) => handlers.set(k, v), handle: (k, v) => handlers.set(k, v) } })
+      .registerPlanner({ readSettings: () => ({ provider, roleModels: { [provider]: { fast: require('../src/ai/model-client').presets[provider].model } } }), modelKey: async () => 'test-key' });
     const outputs = ['Sure! I will do that.', '{"route":"chat","reply":"Repaired","steps":[],"continue":false}'];
     global.fetch = async (_url, options) => {
       bodies.push(options.body);
@@ -160,7 +160,7 @@ test('non-Groq providers get one plan repair before the task fails', async () =>
 });
 
 test('a compatible server that ignores streaming still returns its answer', async () => {
-  const { requestModel } = require('../model-client');
+  const { requestModel } = require('../src/ai/model-client');
   const original = global.fetch, bodies = [];
   global.fetch = async (_url, options) => {
     bodies.push(JSON.parse(options.body));
@@ -193,13 +193,13 @@ test('the desktop loop compares frames with frames and actions with actions', as
   const context = vm.createContext({ console, performance, setTimeout, activeSpaceId: 'personal', task,
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, $: () => null,
     document: { createElement: makeNode, createTextNode: text => ({ text }) },
-    DesktopActions: require('../desktop-actions'), DesktopSafety: require('../desktop-safety'),
-    ScoldFrames: { previewSignature: async () => frame.slice(), frameDifference: require('../frame-observer').frameDifference },
+    DesktopActions: require('../src/desktop/desktop-actions'), DesktopSafety: require('../src/desktop/desktop-safety'),
+    ScoldFrames: { previewSignature: async () => frame.slice(), frameDifference: require('../src/desktop/frame-observer').frameDifference },
     parseLocalScreenCommand: () => null, setAgentMood() {}, persistAgentThread() {},
     window: { fluffy: { captureDesktopWindow: async () => ({ captureId: 'c', image: 'image-' + ++captures, name: 'App', provider: 'test', sourceId: 'window:3', width: 640, height: 480, elements: [], timings: {} }),
       analyzeDesktopWindow: async payload => { analyses.push(payload); return { output: JSON.stringify({ status: 'continue', summary: 'Open it', actions: [{ type: 'click', x: 20, y: 20 }] }), sourceId: 'window:3', width: 640, height: 480, timings: {} }; },
       discardDesktopPreview() {}, showAgentWindow() {}, agentState: async () => {} } } });
-  vm.runInContext(read('screen-agent.js'), context);
+  vm.runInContext(read('src/desktop/screen-agent.js'), context);
   const finished = new Promise(resolve => { context.pauseForManualControl = (_task, reason) => { paused = reason; resolve(); }; });
   context.executeInterruptibleScreenActions = async (_task, _capture, actions) => { executed.push(actions); return actions.length; };
   vm.runInContext('activeScreenTask = task; void previewScreenRound(task)', context);
@@ -210,7 +210,7 @@ test('the desktop loop compares frames with frames and actions with actions', as
 });
 
 test('damaged agent state is set aside and unreadable state is preserved', () => {
-  const { AgentState } = loadWithElectron('agent-state.js', { ipcMain: { handle() {} } });
+  const { AgentState } = loadWithElectron('src/main/agent-state.js', { ipcMain: { handle() {} } });
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'scold-state-'));
   try {
     for (const [index, content] of ['{"memory":[{"te', '\0\0\0\0', 'null', ''].entries()) {
@@ -233,6 +233,6 @@ test('failed calls show their reason without the internal channel name', async (
   let api;
   const context = vm.createContext({ require: () => ({ contextBridge: { exposeInMainWorld: (_name, value) => { api = value; } },
     ipcRenderer: { invoke: async () => { throw new Error("Error invoking remote method 'fluffy:agent:plan': Error: Add an API key."); }, on() {}, send() {} } }) });
-  vm.runInContext(read('preload.js'), context);
+  vm.runInContext(read('src/main/preload.js'), context);
   await assert.rejects(api.planTask({}), error => error.message === 'Add an API key.');
 });

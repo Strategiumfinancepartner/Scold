@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { requestDesktopDecision, parseDesktopDecision } = require('../desktop-decision');
+const { requestDesktopDecision, parseDesktopDecision } = require('../src/desktop/desktop-decision');
 
 const valid = '{"status":"continue","summary":"Click the sample button","actions":[{"type":"click","elementId":1}]}';
 test('desktop decisions repair provider JSON validation failures once', async () => {

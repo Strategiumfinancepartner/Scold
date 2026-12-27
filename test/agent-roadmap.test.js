@@ -5,11 +5,11 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
-const { AgentState } = require('../agent-state');
-const { McpTaskManager } = require('../mcp-task-manager');
-const { validateWork, runParallelAnalysis } = require('../parallel-analysis');
-const { frameDifference, watchSelectedFrame } = require('../frame-observer');
-const { recoveryAdvice } = require('../recovery-policy');
+const { AgentState } = require('../src/main/agent-state');
+const { McpTaskManager } = require('../src/mcp/mcp-task-manager');
+const { validateWork, runParallelAnalysis } = require('../src/ai/parallel-analysis');
+const { frameDifference, watchSelectedFrame } = require('../src/desktop/frame-observer');
+const { recoveryAdvice } = require('../src/ai/recovery-policy');
 
 test('memory and task state survive reopening without changing other collections', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'scold-state-test-'));

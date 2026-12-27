@@ -28,7 +28,7 @@ if (typeof document !== 'undefined' && document.querySelector('#attend-dialog'))
     box('mute').textContent = session.muted ? 'Let Scold answer' : 'Only listen'; box('mute').setAttribute('aria-pressed', String(!!session.muted));
     document.querySelector('#attend-open').classList.toggle('in-meeting', busy);
     showNotes(busy ? null : session.notes);
-    if (session.notes && !busy) box('form').hidden = again !== session.id;
+    if (session.notes && !busy) { box('form').hidden = again !== session.id; box('unwritten').hidden = true; }
     if (session.passOn.length > openQuestions && busy && typeof setAgentMood === 'function') setAgentMood('waiting', 'The meeting has a question for you');
     openQuestions = session.passOn.length;
     const key = JSON.stringify([session.id, session.state, session.lines.length, session.lines.at(-1)?.at, session.passOn.map(entry => entry.id)]);
@@ -96,6 +96,6 @@ if (typeof document !== 'undefined' && document.querySelector('#attend-dialog'))
   box('copy').onclick = guarded(async () => { await window.fluffy.writeClipboard(noteText); note('Notes copied.'); });
   // A failed write-up can be tried again at once, without closing the window.
   let last = '';
-  window.fluffy.onMeetingAssistant(session => { showSession(session); if (session.state !== last || /could not be written/.test(session.message || '')) { last = session.state; if (!live(session.state) && !/Writing the notes/.test(session.message || '')) void window.fluffy.meetingAssistant('setup').then(setup => { box('unwritten').hidden = !setup.unwritten; }).catch(() => {}); } });
+  window.fluffy.onMeetingAssistant(session => { showSession(session); if (session.state !== last || /could not be written/.test(session.message || '')) { last = session.state; if (!live(session.state) && !/Writing the notes/.test(session.message || '')) void window.fluffy.meetingAssistant('setup').then(setup => { box('unwritten').hidden = !setup.unwritten || !!setup.session.notes; }).catch(() => {}); } });
   window.fluffy.onOpenMeeting?.(() => { void openAttend().catch(() => {}); });
 }

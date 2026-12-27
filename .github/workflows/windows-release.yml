@@ -103,15 +103,16 @@ jobs:
           body: |
             Electron desktop release for Windows.
 
-            New in 0.4.5:
-            - A simpler start. Scold asks for your name and an AI key, tests the key, and you are ready.
-            - "Tidy up my desktop" sorts loose files into folders by what belongs together. "Put my files back" undoes it.
-            - "Free up space" finds leftovers, duplicates and large files, and removes only what you tick.
-            - Drag the cloud anywhere, or minimize Scold and keep just the cloud.
-            - Meetings by voice: "catch me up", "any questions for me", "my answer is…", "tell them…", "note that…" and "leave the meeting". Anyone in the call can say "Scold, write down that…".
-            - Quick voice commands: volume, next song, timers and reminders, show the desktop, lock the PC.
-            - Fixed: Notepad and Calculator now open on every supported Windows version, Scold can write in Notepad, and it keeps going when a window's title changes.
-            - Desktop tasks finish with a plain answer. The technical steps are folded away.
+            New in 0.4.6:
+            - Help with Google Classroom work. Scold reads the assignment, does it with you in the right app, and leaves a draft to check. It always asks before handing in.
+            - Virtual machines. Scold can start your VirtualBox or Hyper-V machine and work in it, for example for a Linux lab in Ubuntu. It shows each command; you can allow one, or all of them for that task.
+            - More reliable answers from long web pages: a fact far down the page now reaches the final check.
+            - Fixed: "Write the notes" no longer stays on screen after a meeting's notes are ready.
+
+            Since 0.4.4:
+            - A simpler start with your name and one AI key, "Tidy up my desktop", "Free up space", quick voice commands and meeting commands by voice.
+
+            Classroom help has been tried on a practice class page, not yet on a live Classroom account. The virtual machine part is checked with VirtualBox and Ubuntu; Hyper-V has not been tried on a real PC.
 
             Joining meetings has been tested in a pretend meeting, not yet in a live call. Meeting sound goes to your Gemini or Groq speech service. Scold shows this before it joins.
 

@@ -25,7 +25,7 @@ function notepad() {
 // Points at the exact words in Scold's own record that settle the question.
 function proof(messages, pattern) {
   const seen = JSON.parse(messages.at(-1).content).observations;
-  const at = seen.findIndex(item => pattern.test(item));
+  const at = seen.findLastIndex(item => pattern.test(item));
   if (at < 0) throw new Error('The page did not show the fact: ' + JSON.stringify(seen).slice(0, 1500));
   return { observationIndex: at, quote: seen[at].match(pattern)[0] };
 }
@@ -65,7 +65,7 @@ const scenes = {
           const metres = text.match(/\b(3[23]\d)\s*(?:m\b|metres)/)?.[1]; if (!metres) throw new Error('The page did not give a height.');
           return { route: 'chat', reply: 'The Eiffel Tower is ' + metres + ' metres tall, according to Wikipedia.', steps: [], outcome: 'done', continue: false };
         }
-        if (options.task === 'tool-verification') return { complete: true, checks: [check('The height was found', 'how tall the Eiffel Tower is', 'The article gives the height', proof(messages, /\b3[23]\d\s*(?:m\b|metres)/))] };
+        if (options.task === 'tool-verification') return { complete: true, checks: [check('The height was found', 'how tall the Eiffel Tower is', 'The article gives the height', proof(messages, /[^"\\]{12,60}\b3[23]\d\s*(?:m\b|metres)/))] };
         return null;
       },
       async run({ dom, ask, idle, save }) { await dom('document.querySelector("#background-browser").checked = false'); await ask('Search the web for how tall the Eiffel Tower is'); await wait(1500); await idle(); await wait(4500); await save('browser'); }

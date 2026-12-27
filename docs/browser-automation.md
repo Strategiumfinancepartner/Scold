@@ -30,6 +30,8 @@ Example requests:
 - "Pause the video in the browser."
 - "Open a new tab and search for Python asyncio documentation."
 
+For Google Classroom, see [Classroom assignments and virtual machines](classroom-and-virtual-machines.md).
+
 ## Privacy and safety
 
 Browser page text is kept in the local browser controller first. In Ask first mode, Scold displays a page observation and asks the user to approve sharing it before it is sent to the configured model. Act and report sends it without a separate review. This is important for pages that may be signed in or contain private account data.

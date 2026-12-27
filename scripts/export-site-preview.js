@@ -5,6 +5,6 @@ const site = path.join(__dirname, '..', 'docs', 'site'), output = process.argv[2
 if (!output) throw new Error('Pass an output HTML path.');
 const read = file => fs.readFileSync(path.join(site, file), 'utf8');
 let html = read('index.html').replace('<link rel="stylesheet" href="site.css">', () => '<style>' + read('site.css') + '</style>')
-  .replace('<script src="site.js"></script>', () => '<script>' + read('site.js') + '</script>');
+  .replace(/<script src="(site|film)\.js"><\/script>/g, (_all, name) => '<script>' + read(name + '.js') + '</script>');
 html = html.replace(/(src|href)="([\w-]+\.(png|gif|webp))"/g, (_all, name, file, type) => name + '="data:image/' + type + ';base64,' + fs.readFileSync(path.join(site, file)).toString('base64') + '"');
 fs.writeFileSync(path.resolve(output), html);

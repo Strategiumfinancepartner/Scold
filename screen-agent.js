@@ -244,6 +244,9 @@ function requiresHumanReview(plan, capture = null, mode = 'ask') {
 }
 
 function addScreenSteeringControls(answer, task) {
+  // One answer can pass through several stages. Show a single, current set of controls, and keep what was typed.
+  const typed = answer.querySelector?.('.screen-steering-controls input')?.value || '';
+  for (const old of answer.querySelectorAll?.('.screen-steering-controls, .screen-review-control') || []) old.remove();
   const form = document.createElement('form');
   form.className = 'screen-steering-controls';
   const input = document.createElement('input');
@@ -254,6 +257,7 @@ function addScreenSteeringControls(answer, task) {
   const button = document.createElement('button');
   button.type = 'submit';
   button.textContent = 'Send direction';
+  input.value = typed;
   form.append(input, button);
   form.onsubmit = event => {
     event.preventDefault();
@@ -275,7 +279,7 @@ function addScreenSteeringControls(answer, task) {
   answer.append(form);
   if (task.shareSession) {
     const revoke = document.createElement('button');
-    revoke.type = 'button'; revoke.className = 'secondary-button';
+    revoke.type = 'button'; revoke.className = 'secondary-button screen-review-control';
     revoke.textContent = 'Require review for each preview';
     revoke.onclick = () => {
       task.shareSession = false;

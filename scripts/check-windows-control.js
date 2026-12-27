@@ -24,7 +24,12 @@ async function main() {
     running.push(spawn(program, [file, title, String(left)], { stdio: 'ignore' }));
     for (let i = 0; i < 150 && !read(file); i++) await delay(100);
     assert.ok(read(file), title + ' did not open');
-    return { state: () => read(file), handle: read(file).handle };
+    // The test window rewrites this file as it changes, so a read can land halfway through a write.
+    const state = () => {
+      for (let i = 0; i < 40; i++) { const seen = read(file); if (seen) return seen; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50); }
+      throw new Error(title + ' stopped reporting its state');
+    };
+    return { state, handle: read(file).handle };
   }
   const query = args => execFileSync(helper, args.map(String), { encoding: 'utf8', timeout: 20000 }).trim();
   async function act(app, actions, options = {}) {

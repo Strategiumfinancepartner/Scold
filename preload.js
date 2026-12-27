@@ -29,6 +29,7 @@ contextBridge.exposeInMainWorld('fluffy', {
   connectors: (action, ...args) => invoke('connectors:' + action, ...args),
   meetings: (action, ...args) => invoke('meetings:' + action, ...args),
   quickAction: (action, value) => invoke('quick:' + action, value),
+  virtualMachines: () => invoke('machines:list'), startVirtualMachine: name => invoke('machines:start', name),
   onTimer: callback => listen('quick:timer', callback),
   meetingAssistant: (action, value) => invoke('meeting-assistant:' + action, value),
   care: (action, value) => invoke('care:' + action, value),

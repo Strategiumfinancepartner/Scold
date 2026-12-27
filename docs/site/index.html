@@ -22,19 +22,22 @@
   <div class="text"><h1>Talk. It&nbsp;clicks.</h1>
     <p class="lead">Fluffy Scold is a free assistant that uses your Windows PC for you. Say what you need, and it works in your apps, browser and files while you watch.</p>
     <div class="row"><a class="btn" href="https://github.com/realahmad07/Scold/releases/latest/download/Scold-Setup.exe">Download for Windows</a><a class="btn line" href="#demo">Play the demo</a></div>
-    <small>Version 0.4.5 · Windows 10 and 11, 64-bit · 150 MB · Open source under MIT</small></div>
+    <small>Version 0.4.6 · Windows 10 and 11, 64-bit · 150 MB · Open source under MIT</small></div>
   <div class="show"><div id="film" class="film" role="img" aria-label="Animation: Scold sorts a desktop into folders, sends an email after asking, and takes notes in a meeting"><div class="screen"><div class="top"><b>Scold</b></div><div class="scene"></div></div></div>
     <div class="under"><div id="film-tabs" role="group" aria-label="Scenes"><button type="button">Tidy up<i></i></button><button type="button">Email<i></i></button><button type="button">Meeting<i></i></button></div><button id="film-pause" type="button">Pause</button></div>
     <p class="note">Illustration with made-up data, shown faster than real use.</p></div>
 </div></section>
-<section class="band" id="app"><div class="in"><h2>Watch it work on Windows</h2><p class="lead">Give it your name and a key, then ask. Here it sorts a messy desktop and writes a shopping list in Notepad.</p>
-  <video class="real" src="demo.mp4" poster="demo.webp" width="1280" height="720" autoplay muted loop playsinline controls preload="metadata" aria-label="Screen recording: Scold asks for a name and key, sorts a messy desktop into folders, then opens Notepad and writes a shopping list"></video>
-  <p class="note mid">Recorded on Windows. The app, files and windows are real; the AI’s answers were prepared for the recording.</p>
+<section class="band" id="app"><div class="in"><h2>Watch it work on Windows</h2><p class="lead">Five short recordings of the real app. Voice and Meeting have sound.</p>
+  <div class="chips" id="reel" role="group" aria-label="Recordings">
+    <button type="button" aria-pressed="true" data-clip="demo">Tidy up</button><button type="button" aria-pressed="false" data-clip="voice">Voice</button><button type="button" aria-pressed="false" data-clip="meeting">Meeting</button><button type="button" aria-pressed="false" data-clip="browser">Web search</button><button type="button" aria-pressed="false" data-clip="classroom">Classroom and Ubuntu</button></div>
+  <video class="real" id="clip" src="demo.mp4" poster="demo.webp" width="1280" height="720" autoplay muted loop playsinline controls preload="metadata" aria-describedby="clip-note"></video>
+  <p class="clip-title" id="clip-title" aria-live="polite">It asks for your name and a key, sorts a messy desktop, then writes a shopping list in Notepad.</p>
+  <p class="note mid" id="clip-note">The app, files and windows are real. The AI’s answers were prepared for the recording.</p>
   <ul class="facts">
   <li><b>Speak or type</b><span>Press the cloud and talk. It knows when you have finished.</span></li>
   <li><b>Use your own AI key</b><span>Groq, Gemini, OpenAI, Anthropic, OpenRouter or a local model.</span></li>
   <li><b>Stops at once</b><span>Press Esc twice, in any app, while a task runs.</span></li>
-  <li><b>Asks first</b><span>Before it sends, deletes or pays.</span></li>
+  <li><b>Asks first</b><span>Before it sends, deletes, pays or hands in your work.</span></li>
 </ul></div></section>
 <section class="band pale" id="demo"><div class="in"><h2>See how a task goes</h2><p class="lead">Pick a request and play it. This is an illustration with made-up data; nothing touches your computer.</p>
   <div class="play"><div class="tabs" id="demo-tabs" role="tablist" aria-label="Example tasks"></div>
@@ -71,9 +74,13 @@
   <div><h3>Scheduled cloud tasks</h3><p>Optional jobs that run on Google Apps Script while your PC is off. These need a separate setup.</p><a href="https://github.com/realahmad07/Scold/blob/main/docs/cloud-agents.md">Cloud guide</a></div>
   <div><h3>Developer tools</h3><p>Start Scold tasks from Claude Code, Codex, Cursor or another MCP client, or write a plugin.</p><a href="https://github.com/realahmad07/Scold/blob/main/docs/mcp.md">MCP guide</a></div>
 </div></div></section>
-<section class="band pale" id="results"><div class="in two result"><div><h2>Better at finishing longer tasks</h2><p class="lead">Version 0.4.4 finished 20 of 22 test tasks correctly. Version 0.4.3 finished 13.</p><p class="note">One run each in December 2026 with Gemini 3.5 Flash-Lite, on a pretend computer. The tasks guided the improvements, so results on your PC will differ. <a href="https://github.com/realahmad07/Scold/blob/main/docs/performance.md">See the method</a>.</p></div>
+<section class="band pale" id="school"><div class="in"><h2>Help with assignments</h2><p class="lead" style="color:inherit">Scold reads your Google Classroom work, does it with you in the right app, and leaves a draft for you to check.</p>
+<div class="cards"><div><h3>“What is due this week?”</h3><ul class="ticks"><li><b>Reads it first</b>The instructions, due date and points, before it starts.</li><li><b>Works in the right place</b>Word, a Windows app or the browser.</li><li><b>You hand it in</b>Or ask Scold to. It always asks you once more.</li></ul></div>
+<div><h3>“Do my Linux lab in Ubuntu”</h3><ul class="ticks"><li><b>Uses your virtual machine</b>It starts VirtualBox or Hyper-V machines you already have.</li><li><b>Shows every command</b>Allow one, or all of them for this task.</li><li><b>Real results only</b>It is told to use what it saw, and never to invent output.</li></ul></div></div>
+<p class="note" style="color:inherit">New. Tried with a practice class page and a real Ubuntu machine, but not yet with a live Classroom account. Sign in yourself, check the draft, and follow your school’s rules on AI. <a href="https://github.com/realahmad07/Scold/blob/main/docs/classroom-and-virtual-machines.md">Read the guide</a></p></div></section>
+<section class="band" id="results"><div class="in two result"><div><h2>Better at finishing longer tasks</h2><p class="lead">Version 0.4.4 finished 20 of 22 test tasks correctly. Version 0.4.3 finished 13.</p><p class="note">One run each in December 2026 with Gemini 3.5 Flash-Lite, on a pretend computer. The tasks guided the improvements, so results on your PC will differ. <a href="https://github.com/realahmad07/Scold/blob/main/docs/performance.md">See the method</a>.</p></div>
   <div class="bars" id="bars"></div></div></section>
-<section class="band" id="compare"><div class="in"><h2>How it compares</h2><p class="lead">No one has tested these on the same tasks and PC, so this shows what each one offers, not which is faster or more accurate.</p>
+<section class="band pale" id="compare"><div class="in"><h2>How it compares</h2><p class="lead">No one has tested these on the same tasks and PC, so this shows what each one offers, not which is faster or more accurate.</p>
 <div class="scroll"><table id="table"><thead><tr><td></td><th>Fluffy Scold</th><th>Freefall</th><th>OpenAI Skydive</th></tr></thead><tbody>
 <tr><th>Cost</th><td>Free app; your AI service may charge</td><td>Free app; your AI service may charge</td><td>Part of eligible ChatGPT plans</td></tr>
 <tr><th>AI model</th><td>Your choice, including local</td><td>Your choice, including local</td><td>OpenAI’s</td></tr>
@@ -83,15 +90,15 @@
 <tr><th>Warns you while you work</th><td>Yes, Scold Guard</td><td>Not found</td><td>Not found</td></tr>
 <tr><th>Source code</th><td>Open</td><td>Open</td><td>Closed</td></tr></tbody></table></div>
 <p class="note">Checked December 26, 2026. “Not found” means we did not find it, not that it doesn’t exist. Sources: <a href="https://openai.com/index/meet-skydive/">OpenAI</a>, <a href="https://github.com/walidboulanouar/freefall">Freefall</a>, <a href="https://github.com/realahmad07/Scold/blob/main/docs/competitive-review.md">full comparison</a>.</p></div></section>
-<section class="band pale" id="setup"><div class="in"><h2>Ready in four steps</h2><ol class="steps">
+<section class="band" id="setup"><div class="in"><h2>Ready in four steps</h2><ol class="steps">
   <li><h3>Install</h3><p>Run Scold-Setup.exe. Windows may warn about an unknown publisher; choose More info, then Run anyway.</p></li>
   <li><h3>Say your name, add a key</h3><p>Scold asks for both when it first opens. Paste a <a href="https://console.groq.com/keys">Groq</a> or <a href="https://aistudio.google.com/apikey">Gemini</a> key. Both offer free use with limits.</p></li>
   <li><h3>Check</h3><p>Open Settings, then Help, and choose Check my setup. It tests your model, voice and browser.</p></li>
   <li><h3>Say hello</h3><p>Press the cloud and try “Open Notepad and write a shopping list”.</p></li></ol>
   <div class="row mid"><a class="btn" href="https://github.com/realahmad07/Scold/releases/latest/download/Scold-Setup.exe">Download for Windows</a><a class="btn line" href="https://github.com/realahmad07/Scold/releases/latest">Release notes and checksums</a></div></div></section>
-<section class="band"><div class="in"><h2>You stay in control</h2><div class="cards"><div><h3>Shortcuts</h3><ul class="keys"><li>Talk to Scold <kbd>Ctrl+Shift+D</kbd></li><li>Open the chat <kbd>Ctrl+Shift+Space</kbd></li><li>New chat <kbd>Ctrl+K</kbd></li><li>Stop everything <kbd>Esc twice</kbd></li><li>Stop the task <kbd>Ctrl+Shift+Backspace</kbd></li></ul></div>
+<section class="band pale"><div class="in"><h2>You stay in control</h2><div class="cards"><div><h3>Shortcuts</h3><ul class="keys"><li>Talk to Scold <kbd>Ctrl+Shift+D</kbd></li><li>Open the chat <kbd>Ctrl+Shift+Space</kbd></li><li>New chat <kbd>Ctrl+K</kbd></li><li>Stop everything <kbd>Esc twice</kbd></li><li>Stop the task <kbd>Ctrl+Shift+Backspace</kbd></li></ul></div>
   <div><h3>How much it does alone</h3><ul class="ticks"><li><b>Act and report</b>Does the work and tells you. Still asks before sending, deleting or paying.</li><li><b>Ask first</b>Shows you each action for approval.</li><li><b>Plan only</b>Writes a plan and changes nothing.</li></ul></div></div></div></section>
-<section class="band pale" id="help"><div class="in"><h2>Questions and fixes</h2><div class="faq">
+<section class="band" id="help"><div class="in"><h2>Questions and fixes</h2><div class="faq">
 <details open><summary>Is it really free?</summary><div>Yes. Scold is free and open source, with no account. It needs an AI service to think, using your own key. Groq and Gemini offer free use with limits; other services charge you directly.</div></details>
 <details><summary>What leaves my PC?</summary><div>Your request and what it needs, such as a picture of the window, a page or a file, go to the AI service you chose. With Groq or Gemini voice, your speech goes there too. Chats, settings and encrypted keys stay on your PC, and Scold has no server of its own. <a href="https://github.com/realahmad07/Scold/blob/main/docs/privacy.md">Read the privacy guide</a>.</div></details>
 <details><summary>I updated, but I still see the old version</summary><div><ol><li>Quit Scold from its icon near the clock. Closing the window only hides it.</li><li>In Windows Settings, open Installed apps and remove every Fluffy Scold.</li><li>Install the latest download and open Fluffy Scold from the Start menu.</li></ol><p style="margin-top:12px">Version 0.4.4 has a Meeting button on the left. If you start Scold with npm start, run git pull and npm install in that folder instead.</p></div></details>

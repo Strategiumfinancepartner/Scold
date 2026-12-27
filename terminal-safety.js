@@ -21,7 +21,8 @@ function refusedCommand(text) {
 const typed = action => ['type', 'uia_type'].includes(action.type);
 const oneLine = text => String(text).replace(/[\r\n]+/g, ' ⏎ ').trim();
 // Typing alone runs nothing. Enter, a line break or a paste does.
-function terminalReviews(actions) {
+// In a virtual machine a right click opens a menu, and only a paste key pastes.
+function terminalReviews(actions, machine = false) {
   const reviews = [];
   let pending = '';
   actions.forEach((action, index) => {
@@ -33,10 +34,10 @@ function terminalReviews(actions) {
     }
     const key = action.type === 'key' ? action.key : '';
     const runs = /(?:^|\+)ENTER$|^CTRL\+(?:SHIFT\+)?[MJ]$/.test(key) || typed(action) && /[\r\n]/.test(action.text);
-    const pastes = /^CTRL\+(?:SHIFT\+)?V$/.test(key) || action.type === 'right_click';
+    const pastes = /^CTRL\+(?:SHIFT\+)?V$/.test(key) || !machine && action.type === 'right_click';
     if (!runs && !pastes) return;
-    reviews.push({ index, kind: 'confirm', keyOnly: true, risk: 'command', target: null, targetName: 'Terminal',
-      command: pastes ? 'Paste the clipboard into the terminal' : oneLine(pending) || 'Whatever is typed in the terminal now', actionType: action.type, action });
+    reviews.push({ index, kind: 'confirm', keyOnly: true, risk: 'command', target: null, targetName: machine ? 'Virtual machine' : 'Terminal',
+      command: pastes ? 'Paste the clipboard into the terminal' : oneLine(pending) || (machine ? 'Press Enter in the virtual machine' : 'Whatever is typed in the terminal now'), actionType: action.type, action });
     if (runs) pending = '';
   });
   return reviews;

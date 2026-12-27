@@ -7,6 +7,7 @@
 // Decides which actions still need a person in "Act and report" mode: sending,
 // deleting and paying. Entering credentials is always refused elsewhere.
 const words = {
+  handin: String.raw`turn (?:it )?in|hand (?:it )?in|mark as done|submit (?:assignment|quiz|test)` + '|entregar|rendre|abgeben|consegna',
   pay: String.raw`buy|buy now|purchase|pay|pay now|(?:make|submit|confirm) payment|place (?:your |my |the )?order|order now|(?:confirm|complete) (?:order|purchase)|subscribe|donate|transfer|send money|withdraw|place bid` +
     '|comprar|pagar|realizar pedido|acheter|payer|commander|kaufen|bezahlen|zahlungspflichtig bestellen|finalizar compra' +
     '|خریدیں|ادائیگی کریں|شراء|دفع|ادفع|खरीदें|भुगतान करें',
@@ -17,10 +18,11 @@ const words = {
 };
 const bounded = source => new RegExp(String.raw`(?<![\p{L}\p{N}])(?:${source})(?![\p{L}\p{N}])`, 'iu');
 const leading = source => new RegExp(String.raw`^[^\p{L}\p{N}]*(?:yes,? |confirm (?:and )?|click to )?(?:${source})(?![\p{L}\p{N}])`, 'iu');
-const order = ['pay', 'delete', 'send'];
+const order = ['handin', 'pay', 'delete', 'send'];
 const inLabel = Object.fromEntries(order.map(kind => [kind, bounded(words[kind])]));
 const startsLabel = Object.fromEntries(order.map(kind => [kind, leading(words[kind])]));
 const goals = {
+  handin: /\b(?:turn|hand)(?:ing)?\b.{0,40}\bin\b(?=\s*(?:$|[.!?,]|on classroom|for me|now))/i,
   pay: /\b(?:buy|purchase|pay|order|checkout|check out|subscribe|donate|transfer|send (?:\$|£|€|money))\b/i,
   delete: /\b(?:delete|remove|erase|uninstall|wipe|empty|clear|cancel my|close my)\b/i,
   send: /\b(?:send|submit|publish|post|tweet|reply|message|email|e-mail|text|whatsapp|book|reserve|invite|share|rsvp|apply|(?:tell|answer) (?:them|everyone|the (?:meeting|call|question)))\b/i
@@ -67,9 +69,9 @@ function classifyKey({ key = '', goal = '', submitLabel = '', label = '', inForm
 }
 // Drafts, notes and files can be reviewed later. Slack and Teams deliver at once.
 function connectorRisk(name) { return ['slack', 'teams'].includes(String(name || '').toLowerCase()) ? 'send' : null; }
-// Payments and terminal commands always ask. The person can turn the other questions off.
-function mustAsk(kind, preferences = {}) { return !!kind && (['pay', 'command'].includes(kind) || preferences?.askIrreversible !== false); }
-const phrases = { pay: 'spend money or place an order', delete: 'delete or remove something', send: 'send, submit or publish something',
+// Payments, terminal commands and handing in school work always ask. The person can turn the other questions off.
+function mustAsk(kind, preferences = {}) { return !!kind && (['pay', 'command', 'handin'].includes(kind) || preferences?.askIrreversible !== false); }
+const phrases = { handin: 'hand in your work to the teacher', pay: 'spend money or place an order', delete: 'delete or remove something', send: 'send, submit or publish something',
   close: 'close a window or tab and lose unsaved work', command: 'change this computer by running a command' };
 function describeRisk(kind) { return phrases[kind] || 'do something that may not be undoable'; }
 return { asksToClose, goalRisk, labelRisk, classifyControl, classifyKey, connectorRisk, mustAsk, describeRisk };

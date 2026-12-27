@@ -8,6 +8,22 @@ const copy = async (button, text) => { try { await navigator.clipboard.writeText
 $('menu').onclick = () => { const open = $('top').classList.toggle('open'); $('menu').setAttribute('aria-expanded', String(open)); };
 $('nav').onclick = () => { $('top').classList.remove('open'); $('menu').setAttribute('aria-expanded', 'false'); };
 
+// One player for every recording. Changing it keeps the sound setting.
+const clips = {
+  demo: ['It asks for your name and a key, sorts a messy desktop, then writes a shopping list in Notepad.', 'The app, files and windows are real. The AI’s answers were prepared for the recording.'],
+  voice: ['Say it out loud. Scold sets a timer, then opens Notepad and writes the list, and talks back.', 'The app is real. A computer voice speaks for the user, and the speech recognition and AI answers were prepared.'],
+  meeting: ['Scold joins a call, answers what it was told, passes the budget question on, and writes the notes.', 'A practice call on one PC, not Google Meet. The call and voices are real; the speech recognition and AI answers were prepared.'],
+  browser: ['Scold searches the web, opens the article and reads the answer from the page.', 'The browser, search and page are real. The AI’s choices were prepared for the recording.'],
+  classroom: ['Scold reads the assignment, does the lab in Ubuntu, and writes a draft to check. It does not hand it in.', 'A practice class page stands in for Google Classroom. The Ubuntu virtual machine and its results are real; the AI’s steps were prepared.']
+};
+for (const button of $('reel').children) button.onclick = () => {
+  const name = button.dataset.clip, video = $('clip');
+  for (const other of $('reel').children) other.setAttribute('aria-pressed', String(other === button));
+  [$('clip-title').textContent, $('clip-note').textContent] = clips[name];
+  video.poster = globalThis.scoldMedia?.[name + '.webp'] || name + '.webp'; video.src = globalThis.scoldMedia?.[name + '.mp4'] || name + '.mp4';
+  if (!calm) void video.play().catch(() => {});
+};
+
 const demos = [
   { name: 'Answer an email', you: 'Reply to Grace that Thursday at 15:30 works.', steps: ['Found the email from Grace', 'Wrote the reply'], ask: 'Send this to Grace? “Thursday at 15:30 works well. See you then.”', end: 'Sent. Your reply to Grace is in Sent mail.', no: 'Not sent. The reply is saved as a draft.' },
   { name: 'Make a spreadsheet', you: 'Find the price of both bikes on this site and put them in a spreadsheet with a total.', steps: ['Opened both product pages', 'Read the prices: $640 and $915', 'Made “Bike prices” with a total', 'Checked the sum'], end: 'Done. Bike prices.xlsx shows a total of $1,555.' },
@@ -46,6 +62,7 @@ const tasks = {
   Calendar: ['Add gym tomorrow from 7 to 8 am and lunch with Omar at 1 pm.', 'What is on my calendar this week?', 'Book an hour with Lena at the first free time tomorrow after 2 pm.'],
   Meetings: ['Join this meeting for me and take notes.', 'Catch me up.', 'Tell them I will be five minutes late.', 'Turn this transcript into decisions and tasks.', 'Write a follow-up message from my last meeting notes.'],
   Office: ['Create a Word report about our project with a summary and action items.', 'Make a five-slide presentation about healthy sleep.', 'Make a weekly budget spreadsheet with totals.', 'Create a chart from the selected range in Excel.', 'Create a PivotTable of sales by region.', 'In the selected Word file, replace “draft” with “final”.', 'Export this report as a PDF.'],
+  School: ['What is due this week in Google Classroom?', 'Do my Linux lab from Classroom in my Ubuntu machine.', 'Read my history assignment and draft an outline in Word.', 'Start my Ubuntu virtual machine.'],
   Files: ['Read budget.txt and tell me the rent.', 'Look through these files and tell me which mention the contract.', 'Create a CSV checklist for moving house in this folder.', 'Summarise the text on my clipboard.'],
   Windows: ['Open Notepad and write a shopping list.', 'Set a timer for 10 minutes.', 'Volume down.', 'In this window, click Save.', 'Find the setting for dark mode and turn it on.', 'Switch to the calculator and work out 18 percent of 240.', 'Scroll down until you see Contact.'],
   'Tidy up': ['Tidy my desktop.', 'Sort my Downloads folder, but leave the photos.', 'Put my files back.', 'Free up space on my PC.', 'Delete the temp files and browser cache.', 'Find duplicate files.', 'Remove holiday-video.mp4.'],

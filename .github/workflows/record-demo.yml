@@ -5,8 +5,12 @@ permissions:
   contents: write
 jobs:
   record:
+    strategy:
+      fail-fast: false
+      matrix:
+        scene: [main, browser, voice, meeting, classroom]
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,27 +27,22 @@ jobs:
           try { Set-DisplayResolution -Width 1280 -Height 720 -Force } catch { "Resolution unchanged: $_" }
           Remove-Item "$env:PUBLIC\Desktop\*.lnk", "$env:USERPROFILE\Desktop\*.lnk" -ErrorAction SilentlyContinue
           (New-Object -ComObject Shell.Application).MinimizeAll()
-      - name: Keep Notepad beside Scold
+      - name: Prepare an Ubuntu virtual machine
+        if: matrix.scene == 'classroom'
         shell: pwsh
-        run: |
-          @'
-          Add-Type 'using System;using System.Runtime.InteropServices;public class W{[DllImport("user32.dll")]public static extern bool MoveWindow(IntPtr h,int x,int y,int w,int t,bool r);[DllImport("user32.dll",CharSet=CharSet.Unicode)]public static extern IntPtr FindWindow(string c,string n);[DllImport("user32.dll")]public static extern bool PostMessage(IntPtr h,uint m,IntPtr w,IntPtr l);}'
-          # Build machines show a paging-file notice at sign-in.
-          for ($i = 0; $i -lt 1500; $i++) {
-            foreach ($title in 'System Properties', 'Performance Options') { $h = [W]::FindWindow([NullString]::Value, $title); if ($h -ne [IntPtr]::Zero) { [void][W]::PostMessage($h, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) } }
-            $p = Get-Process notepad -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1
-            if ($p) { [W]::MoveWindow($p.MainWindowHandle, 150, 70, 540, 500, $true); break }
-            Start-Sleep -Milliseconds 80
-          }
-          '@ | Set-Content "$env:RUNNER_TEMP\place.ps1"
-          Start-Process pwsh -WindowStyle Hidden -ArgumentList '-File', "$env:RUNNER_TEMP\place.ps1"
+        run: ./scripts/demo/ubuntu-vm.ps1 -Boot
+      - name: Keep other windows beside Scold
+        shell: pwsh
+        run: Start-Process pwsh -WindowStyle Hidden -ArgumentList '-File', "$pwd\scripts\demo\place-windows.ps1"
       - name: Record
         shell: pwsh
+        env:
+          DEMO_SCENE: ${{ matrix.scene }}
         run: |
           New-Item -ItemType Directory -Force work\demo | Out-Null
           node_modules\electron\dist\electron.exe scripts\record-demo.js 2>&1 | Tee-Object -FilePath work\demo.log
           exit $LASTEXITCODE
-        timeout-minutes: 5
+        timeout-minutes: 7
       - name: Hand over the recording
         if: always()
         shell: pwsh
@@ -56,5 +55,5 @@ jobs:
             $body = @{ encoding = 'base64'; content = [Convert]::ToBase64String([IO.File]::ReadAllBytes($file.FullName)) } | ConvertTo-Json
             $body | Set-Content "$env:RUNNER_TEMP\blob.json"
             $sha = gh api "repos/$env:GITHUB_REPOSITORY/git/blobs" --input "$env:RUNNER_TEMP\blob.json" --jq .sha
-            "::notice title=demo::$($file.Name) $sha"
+            "::notice title=demo::${{ matrix.scene }}/$($file.Name) $sha"
           }

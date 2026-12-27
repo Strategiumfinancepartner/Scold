@@ -44,6 +44,7 @@ const { renameSyncWithRetry } = require('./rename-retry');
 const { resetLocalData } = require('./reset-local-data');
 const { registerAgentState } = require('./agent-state');
 const { createQuickActions } = require('./quick-actions');
+const { createVirtualMachines } = require('./virtual-machines');
 const { registerMeetingNotes } = require('./meeting-notes');
 const { registerMeetingAssistant } = require('./meeting-service');
 const { registerPcCare } = require('./pc-care-service');
@@ -146,6 +147,9 @@ const quickActions = createQuickActions({ onTimer: item => {
   if (!Notification.isSupported() || agentWindow?.isFocused()) return;
   const notice = new Notification({ title: item.text ? 'Reminder' : 'Your timer is over', body: item.text || 'Time is up.' }); notice.on('click', () => showAgent()); notice.show();
 } });
+const virtualMachines = createVirtualMachines();
+ipcMain.handle('fluffy:machines:list', () => virtualMachines.list());
+ipcMain.handle('fluffy:machines:start', (_event, name) => virtualMachines.start(name));
 ipcMain.handle('fluffy:quick:pc', (_event, { name, value } = {}) => quickActions.pc(name, value));
 ipcMain.handle('fluffy:quick:timer-start', (_event, value) => quickActions.startTimer(value));
 ipcMain.handle('fluffy:quick:timer-list', () => quickActions.timers());

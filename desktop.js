@@ -190,6 +190,7 @@ module.exports = function registerDesktop({ readSettings, modelKey, getWindows =
     if (platform === 'win32' && typeof screen.dipToScreenRect === 'function') return screen.dipToScreenRect(null, b);
     return { x: Math.round(b.x * scale), y: Math.round(b.y * scale), width: Math.round(b.width * scale), height: Math.round(b.height * scale) };
   }
+  let allowedMachineTask = '';
   // Only Windows can answer. Elsewhere Scold cannot control apps, so titles are enough.
   async function inspect(handle, display) {
     if (platform === 'win32') return inspectWindow({ executable: desktopExecutable(), handle, display, spawn });
@@ -663,7 +664,7 @@ module.exports = function registerDesktop({ readSettings, modelKey, getWindows =
     requireSafe(found, capture.scope === 'screen' ? 'The app in front' : 'This app');
     const allowTerminal = found.terminal;
     // Commands are always reviewed as commands, whatever the task mode is.
-    const commands = allowTerminal ? terminalReviews(actions) : [];
+    const commands = allowTerminal ? terminalReviews(actions, found.machine) : [];
     const checked = inspectDesktopActions(actions, capture.elements).filter(item => item.kind === 'blocked' || !commands.some(command => command.index === item.index));
     const reviews = withKeyReviews(actions, [...checked, ...commands], act, goal, capture.elements).sort((a, b) => a.index - b.index);
     let tookOver = false;
@@ -707,6 +708,9 @@ module.exports = function registerDesktop({ readSettings, modelKey, getWindows =
         const risk = review.risk || ActionRisk.classifyControl({ label: review.targetName, goal });
         const passive = risk !== 'command' && ['uia_type', 'type', 'uia_select_text', 'uia_scroll', 'scroll'].includes(review.actionType);
         if (act && (passive || !ActionRisk.mustAsk(risk, getPreferences()))) return true;
+        // A virtual machine is separate from this PC, so its commands may be allowed for one whole task.
+        const machineTask = found.machine && risk === 'command' && capture.scope !== 'screen' ? capture.sourceId + '\n' + goal : '';
+        if (machineTask && machineTask === allowedMachineTask) return true;
         const owner = (getWindows() || {}).agentWindow;
         const result = await dialog.showMessageBox(owner, {
           type: 'warning', title: risk === 'command' ? 'Run this command?' : 'Confirm this desktop action',
@@ -718,8 +722,9 @@ module.exports = function registerDesktop({ readSettings, modelKey, getWindows =
               review.actionType === 'key' ? 'press ' + review.action.key :
               review.actionType === 'uia_scroll' ? 'scroll this control ' + review.action.direction : 'activate this control') +
             '\nThis approval applies to this one action only.',
-          buttons: ['Allow this action once', 'Cancel'], defaultId: 1, cancelId: 1, noLink: true
+          buttons: ['Allow this action once', 'Cancel', ...(machineTask ? ['Allow all commands here for this task'] : [])], defaultId: 1, cancelId: 1, noLink: true
         });
+        if (machineTask && result.response === 2 && !controller.signal.aborted) { allowedMachineTask = machineTask; return true; }
         return result.response === 0 && !controller.signal.aborted;
       },
       revalidate: async review => {

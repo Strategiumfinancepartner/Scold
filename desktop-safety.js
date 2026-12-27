@@ -5,7 +5,7 @@
 })(globalThis, function () {
 'use strict';
 
-const highImpactControl = /\b(send|submit|purchase|buy|checkout|pay|payment|transfer|delete|remove|publish|post|book|booking|share|grant access|revoke access|invite|change password|security setting|permission change|confirm order)\b/i;
+const highImpactControl = /\b(send|submit|turn in|hand in|mark as done|purchase|buy|checkout|pay|payment|transfer|delete|remove|publish|post|book|booking|share|grant access|revoke access|invite|change password|security setting|permission change|confirm order)\b/i;
 const credentialControl = /\b(password|passcode|one.?time.?code|otp|recovery code|private key|secret key|api key|cvv|card number|bank login)\b/i;
 const secretValue = /(?:\b(?:sk-[A-Za-z0-9_-]{16,}|gsk_[A-Za-z0-9_-]{16,}|AIza[A-Za-z0-9_-]{20,})\b|\b(?:api[_ -]?key|secret|token|password)\s*[:=]\s*\S{8,})/i;
 

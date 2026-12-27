@@ -20,15 +20,28 @@ function takeWithin(items, budget) {
   }
   return kept;
 }
+// The start of a long page and the parts that mention what is being checked, numbers first.
+function excerpt(text, focus, room) {
+  if (!focus || text.length <= room) return text;
+  const words = [...new Set(String(focus).toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}.,:]*[\p{L}\p{N}]|\p{N}/gu) || [])]
+    .filter(word => /\p{N}/u.test(word) || word.length > 4).sort((a, b) => /\p{N}/u.test(b) - /\p{N}/u.test(a) || b.length - a.length).slice(0, 8);
+  const lower = text.toLowerCase(), size = 260, head = Math.floor(room * .3), spans = [[0, head]];
+  let left = room - head;
+  for (const word of words) for (let at = lower.indexOf(word, head), seen = 0; at >= 0 && seen < 2 && left > size; at = lower.indexOf(word, at + size), seen++) {
+    if (spans.some(([from, to]) => at >= from && at + word.length <= to)) continue;
+    spans.push([Math.max(0, at - size / 2), at + size / 2]); left -= size;
+  }
+  return spans.sort((a, b) => a[0] - b[0]).map(([from, to]) => text.slice(from, to)).join(' … ');
+}
 // Returns null when the item is not a page result; callers keep their own fallback.
-function compactPageObservation(item, limit) {
+function compactPageObservation(item, limit, focus = '') {
   const source = String(item || '');
   if (source.length <= limit) return source;
   const parsed = parsePageObservation(source);
   if (!parsed || limit < 400) return null;
   const { prefix, value, page, suffix } = parsed;
   const share = part => Math.floor(limit * part);
-  let text = page.text;
+  let text = excerpt(page.text, focus, share(.5));
   const build = () => {
     const short = { ...page, headings: takeWithin(page.headings, share(.08)), fields: takeWithin(page.fields, share(.14)),
       buttons: takeWithin(page.buttons, share(.1)), text, links: takeWithin(page.links, share(.14)) };

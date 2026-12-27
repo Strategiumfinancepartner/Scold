@@ -181,7 +181,9 @@ function registerPlanner({ readSettings, modelKey, getMemoryContext = () => '', 
       }
     }
     const pluginTools = getPluginTools(), connected = getConnectorNames?.() ?? null;
-    const instructions = buildInstructions({ connectors: connected || [], personality: settings.personality, pluginTools });
+    const instructions = buildInstructions({ connectors: connected || [], personality: settings.personality, pluginTools,
+      // What this task is about decides which longer rules are sent.
+      task: [prompt, ...(payload?.history || []).slice(-4).filter(item => item?.role === 'user').map(item => item.content), ...(payload?.ledger || []).map(entry => entry?.tool), ...(payload?.observations || []).map(item => String(item).slice(0, 300))].join('\n').slice(0, 20000) });
     const ledger = cleanLedger(payload?.ledger);
     let history = (Array.isArray(payload?.history) ? payload.history : []).slice(-12).map(item => ({
       role: item.role === 'assistant' ? 'assistant' : 'user',

@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { presets, providerConfig, providerDestination, requestModel, setModelObserver, formatProviderError, MAX_RETRIES, REQUEST_TIMEOUT_MS } = require('../model-client');
+const { presets, providerConfig, providerDestination, requestModel, setModelObserver, formatProviderError, MAX_RETRIES, REQUEST_TIMEOUT_MS } = require('../src/ai/model-client');
 
 test('Groq is configured as an OpenAI-compatible provider', () => {
   assert.equal(presets.groq.base, 'https://api.groq.com/openai/v1');

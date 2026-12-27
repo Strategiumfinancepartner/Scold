@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { transcriptionRequest, parseTranscription, MAX_AUDIO_BYTES } = require('../groq-transcription');
+const { transcriptionRequest, parseTranscription, MAX_AUDIO_BYTES } = require('../src/voice/groq-transcription');
 
 test('multilingual transcription uses original language and automatic detection for mixed speech', () => {
   const audio = new Uint8Array([1, 2, 3]).buffer;
@@ -27,13 +27,13 @@ test('transcriptions preserve Unicode and suppress likely silence', () => {
 });
 
 test('Gemini hears the recording itself and falls back when a model or control is refused', async () => {
-  const { transcribeWithGemini, parseGeminiSpeech } = require('../groq-transcription');
+  const { transcribeWithGemini, parseGeminiSpeech } = require('../src/voice/groq-transcription');
   const calls = [], reply = (status, data) => ({ ok: status === 200, status, json: async () => data });
   const said = text => reply(200, { candidates: [{ content: { parts: [{ text }] } }] });
   const quota = reply(429, { error: { message: 'quota', details: [{ retryDelay: '30s' }] } });
   let answers = [said('Open the calculator.')], clock = 1000;
   const request = async (url, options) => { calls.push({ model: url.match(/models\/([^:]+)/)[1], url, headers: options.headers, body: JSON.parse(options.body) }); const next = answers.shift(); if (next instanceof Error) throw next; return next; };
-  assert.equal(typeof require('../model-client').modelFetch, 'function', 'the real request function must be available');
+  assert.equal(typeof require('../src/ai/model-client').modelFetch, 'function', 'the real request function must be available');
   const audio = new Uint8Array([1, 2, 3]).buffer, hear = (language = 'auto') => transcribeWithGemini({ audio, language, key: 'fixture', request, now: () => clock });
   assert.equal((await hear()).text, 'Open the calculator.');
   assert.deepEqual(calls[0].body, { contents: [{ role: 'user', parts: [{ inlineData: { mimeType: 'audio/wav', data: 'AQID' } }] }] });

@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { DecisionCache } = require('../decision-cache');
+const { DecisionCache } = require('../src/ai/decision-cache');
 
 const searchPlan = query => JSON.stringify({ route: 'tools', steps: [{ tool: 'browser_search', args: { query } }] });
 

@@ -5,7 +5,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), http = require('node:http'), os = require('node:os'), path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { createMeetingWindow } = require('../meeting-window'), { createMeetingAssistant, wavFile } = require('../meeting-assistant');
+const { createMeetingWindow } = require('../src/meetings/meeting-window'), { createMeetingAssistant, wavFile } = require('../src/meetings/meeting-assistant');
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms)), windows = process.platform === 'win32';
 const until = async (work, what, ms = 30000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await work()) return; await wait(100); } throw new Error('Timed out waiting for ' + what); };
 function buzz(seconds) {

@@ -2,7 +2,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const { EventEmitter }=require('node:events');
-const { AppCatalog, rankApps, chooseApp, normalizeName, launchCatalogApp }=require('../windows-apps');
+const { AppCatalog, rankApps, chooseApp, normalizeName, launchCatalogApp }=require('../src/main/windows-apps');
 const apps=[
   {id:'start:1',name:'Paint',kind:'start',target:'Paint.App'},
   {id:'start:2',name:'Paint 3D',kind:'start',target:'Paint3D.App'},

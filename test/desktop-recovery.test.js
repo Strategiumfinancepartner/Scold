@@ -1,8 +1,8 @@
 'use strict';
 // Failures that used to stop a desktop task, or keep it going for ever.
 const test = require('node:test'), assert = require('node:assert/strict'), vm = require('node:vm'), fs = require('node:fs'), path = require('node:path');
-const DesktopActions = require('../desktop-actions'), { requestCheckedDecision } = require('../desktop-decision'), { steadyAround, safeWhileMoving, meaningfulFrameChange } = require('../frame-observer');
-const { desktopInstructions, desktopMessage } = require('../desktop-instructions'), { sameAgain, wayIsClear, keepGoing, refusedPlan } = require('../task-handoff');
+const DesktopActions = require('../src/desktop/desktop-actions'), { requestCheckedDecision } = require('../src/desktop/desktop-decision'), { steadyAround, safeWhileMoving, meaningfulFrameChange } = require('../src/desktop/frame-observer');
+const { desktopInstructions, desktopMessage } = require('../src/desktop/desktop-instructions'), { sameAgain, wayIsClear, keepGoing, refusedPlan } = require('../src/tasks/task-handoff');
 const capture = { width: 1000, height: 800, elements: [{ id: 0, name: 'Save', role: 'Button', x: 10, y: 10, width: 100, height: 20, state: 'focused', automationId: 'x' }, { id: 1, name: 'Name', role: 'Edit', x: 10, y: 60, width: 200, height: 20, value: 'Ali', help: '' }, { id: 2, name: 'OK', role: 'Button', x: 0, y: 0, width: 10, height: 10 }, { id: 3, name: 'OK', role: 'Button', x: 50, y: 0, width: 10, height: 10 }] };
 const plan = (...actions) => ({ status: 'continue', summary: 's', actions });
 const resolve = (value, background = true, target = capture) => DesktopActions.resolvePlan(value, target, background).actions;
@@ -53,7 +53,7 @@ test('looking at the same page again points to the step that is still open', () 
   assert.match(says('Checking the page content to confirm.'), /no step in the plan/); assert.match(says('I’ll open the page now.'), /no step/); assert.equal(says('They close at 9:30 pm.'), ''); assert.equal(says('Opened the file and saved it.'), '');
 });
 test('the same page is not read a third time in a row', () => {
-  const policy = require('../decision-policy'), look = { tool: 'browser_read_page', args: {} }, entry = (step, status) => policy.ledgerEntry(step, status), once = [entry(look, 'uncertain'), entry(look, 'completed')];
+  const policy = require('../src/ai/decision-policy'), look = { tool: 'browser_read_page', args: {} }, entry = (step, status) => policy.ledgerEntry(step, status), once = [entry(look, 'uncertain'), entry(look, 'completed')];
   assert.equal(policy.assessPlan({ steps: [look] }, once).accepted, true); assert.match(policy.assessPlan({ steps: [look] }, [...once, ...once]).problems[0], /twice in a row/);
   assert.equal(policy.assessPlan({ steps: [look] }, [...once, ...once, entry({ tool: 'browser_click', args: { text: 'Next' } }, 'completed')]).accepted, true);
 });
@@ -69,14 +69,14 @@ async function runLoop({ analyze, execute, elements = [] }) {
   let captures = 0, paused = '', stop;
   const finished = new Promise((done, fail) => { stop = done; setTimeout(() => fail(new Error('still going after ' + analyses.length + ' requests')), 4000).unref(); });
   const context = vm.createContext({ console, performance, setTimeout, activeSpaceId: 'personal', task, localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, $: () => null,
-    document: { createElement: makeNode, createTextNode: text => ({ text }) }, DesktopActions, DesktopSafety: require('../desktop-safety'),
+    document: { createElement: makeNode, createTextNode: text => ({ text }) }, DesktopActions, DesktopSafety: require('../src/desktop/desktop-safety'),
     // Every picture differs from the last one, as with a video.
-    ScoldFrames: { previewSignature: async () => Array(100).fill(captures * 50 % 250), frameDifference: require('../frame-observer').frameDifference },
+    ScoldFrames: { previewSignature: async () => Array(100).fill(captures * 50 % 250), frameDifference: require('../src/desktop/frame-observer').frameDifference },
     parseLocalScreenCommand: () => null, setAgentMood() {}, persistAgentThread() {},
     window: { fluffy: { captureDesktopWindow: async () => ({ captureId: 'c', image: 'image-' + ++captures, name: 'Player', provider: 'test', sourceId: 'window:3', width: 640, height: 480, elements, timings: {} }),
       analyzeDesktopWindow: async payload => { analyses.push(payload); if (analyses.length > 60) throw new Error('endless'); return { output: JSON.stringify(await analyze(payload, analyses.length)), sourceId: 'window:3', width: 640, height: 480, timings: {} }; },
       executeDesktopActions: async payload => execute(payload, analyses.length), discardDesktopPreview() {}, showAgentWindow() {}, agentState: async () => {} } } });
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'screen-agent.js'), 'utf8'), context);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src/desktop/screen-agent.js'), 'utf8'), context);
   context.pauseForManualControl = (_task, reason) => { paused = reason; stop(); };
   context.finishScreenTask = (_task, message) => { paused = 'finished: ' + message; stop(); };
   vm.runInContext('activeScreenTask = task; void previewScreenRound(task)', context);

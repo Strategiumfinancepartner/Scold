@@ -2,17 +2,17 @@
   "name": "fluffy-scold",
   "version": "0.6.5",
   "description": "A floating Windows desktop agent with voice and connected tools.",
-  "main": "main.js",
+  "main": "src/main/main.js",
   "author": "Fluffy Scold contributors",
   "license": "MIT",
   "scripts": {
-    "prestart": "node build-native.js",
+    "prestart": "node scripts/build-native.js",
     "start": "electron .",
     "mcp": "node mcp-host.js",
     "smoke:mcp": "npm run prestart && node scripts/smoke-mcp.js",
-    "predist:win": "node build-native.js",
+    "predist:win": "node scripts/build-native.js",
     "dist:win": "electron-builder --win nsis --publish never",
-    "dist:store": "node build-native.js && node scripts/build-store.js",
+    "dist:store": "node scripts/build-native.js && node scripts/build-store.js",
     "postdist:win": "node scripts/verify-win-package.js",
     "verify:dist:win": "node scripts/verify-win-package.js",
     "pretest": "install-electron",
@@ -73,9 +73,8 @@
       }
     ],
     "files": [
-      "*.js",
-      "*.html",
-      "*.css",
+      "mcp-host.js",
+      "src/**/*",
       "assets/**/*",
       "plugins/**/*.js"
     ],

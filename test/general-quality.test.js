@@ -1,10 +1,10 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { goalClauses, uncoveredClauses } = require('../goal-coverage');
-const { parseDesktopVerification, verifyToolOutcome } = require('../outcome-verification');
-const { assessPlan, ledgerEntry, cleanLedger } = require('../decision-policy');
-const desktop = require('../desktop-workflow');
+const { goalClauses, uncoveredClauses } = require('../src/ai/goal-coverage');
+const { parseDesktopVerification, verifyToolOutcome } = require('../src/tasks/outcome-verification');
+const { assessPlan, ledgerEntry, cleanLedger } = require('../src/ai/decision-policy');
+const desktop = require('../src/tasks/desktop-workflow');
 const { windowsCases } = require('../benchmarks/windows-cases');
 const { cases: decisionCases, sample: sampleDecisionCases, score } = require('../benchmarks/decision-cases');
 
@@ -34,8 +34,8 @@ test('transient reads can retry once after reload and writes cannot', () => {
   const read = { tool: 'connector_read', args: { name: 'gcalendar' } };
   const failed = ledgerEntry(read, 'failed', true);
   assert.equal(assessPlan({ steps: [read] }, cleanLedger([failed])).accepted, true);
-  assert.equal(require('../decision-policy').canRetryStep(read, [failed]), true);
-  assert.equal(require('../decision-policy').canRetryStep(read, [failed, failed]), false);
+  assert.equal(require('../src/ai/decision-policy').canRetryStep(read, [failed]), true);
+  assert.equal(require('../src/ai/decision-policy').canRetryStep(read, [failed, failed]), false);
   assert.equal(assessPlan({ steps: [read] }, cleanLedger([failed, failed])).accepted, false);
   assert.equal(assessPlan({ steps: [read] }, [ledgerEntry(read, 'failed')]).accepted, false);
   const write = { tool: 'write_folder_file', args: { name: 'notes.txt', content: 'text' } };

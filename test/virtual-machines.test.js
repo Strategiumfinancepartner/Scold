@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert/strict');
-const { createVirtualMachines } = require('../virtual-machines'), { terminalReviews } = require('../terminal-safety');
-const risk = require('../action-risk'), { buildInstructions } = require('../planner-instructions'), { validStep } = require('../plan-validation');
+const { createVirtualMachines } = require('../src/main/virtual-machines'), { terminalReviews } = require('../src/main/terminal-safety');
+const risk = require('../src/tasks/action-risk'), { buildInstructions } = require('../src/ai/planner-instructions'), { validStep } = require('../src/ai/plan-validation');
 const ubuntu = '"Ubuntu" {11111111-1111-1111-1111-111111111111}\r\n', kali = '"Kali lab" {22222222-2222-2222-2222-222222222222}\r\n';
 function machines({ running = '', hyper = '[]', wsl = '' } = {}) {
   const calls = [], opened = [];
@@ -58,7 +58,7 @@ test('the planner knows the tool and the Classroom rules', () => {
   assert.ok(validStep({ tool: 'virtual_machine', args: { action: 'start', name: 'Ubuntu' } })); assert.ok(!validStep({ tool: 'virtual_machine', args: { action: 'start' } }));
 });
 test('a fact far down a long page still reaches the answer check', () => {
-  const { compactPageObservation } = require('../page-observation');
+  const { compactPageObservation } = require('../src/main/page-observation');
   const text = 'Menu and links. '.repeat(300) + 'The tower is 330 metres (1,083 ft) tall.' + ' More history.'.repeat(300);
   const item = 'Read page: ' + JSON.stringify({ title: 'Tower', url: 'https://x.test', headings: [], fields: [], buttons: [], links: [], text });
   assert.doesNotMatch(compactPageObservation(item, 2500), /330 metres/);

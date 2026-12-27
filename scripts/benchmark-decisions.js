@@ -5,10 +5,10 @@ const {planner,configuration}=require('../benchmarks/live-planner');
 const {performance}=require('node:perf_hooks');
 const {sample,score,cases}=require('../benchmarks/decision-cases');
 const {officeCases,scoreOffice}=require('../benchmarks/office-decision-cases');
-const {validatePlan}=require('../plan-validation');
-const {assessPlan}=require('../decision-policy');
+const {validatePlan}=require('../src/ai/plan-validation');
+const {assessPlan}=require('../src/ai/decision-policy');
 const {summarizeDecisionRows}=require('../benchmarks/decision-summary');
-const {setModelObserver}=require('../model-client');
+const {setModelObserver}=require('../src/ai/model-client');
 const root=path.resolve(__dirname,'..'), args=process.argv.slice(2);
 const opt=(name,fallback)=>args.find(a=>a.startsWith('--'+name+'='))?.slice(name.length+3) || fallback;
 async function run() {

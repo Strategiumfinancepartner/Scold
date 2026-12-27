@@ -2,8 +2,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const ExcelJS = require('exceljs');
-const { calculateRows } = require('../spreadsheet-formulas');
-const { normalizeArtifact, renderArtifact } = require('../artifacts');
+const { calculateRows } = require('../src/office/spreadsheet-formulas');
+const { normalizeArtifact, renderArtifact } = require('../src/office/artifacts');
 const formula = value => ({ formula: value });
 
 test('calculates bounded references, ranges and arithmetic in dependency order', () => {

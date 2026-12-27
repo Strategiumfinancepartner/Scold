@@ -1,7 +1,7 @@
 'use strict';
 // A small pretend computer. Tools change its state and fail the way real ones do, so a
 // whole task can be scored by what is true at the end and not by how the plan reads.
-const { matchWindows } = require('../pc-control');
+const { matchWindows } = require('../src/main/pc-control');
 const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 const refuse = text => Error(text + ' No action was run.');
 function createWorld({ pages = {}, search = null, files = {}, mail = [], events = [], sources = [], apps = [], start = '', state = {}, pc = {} } = {}) {

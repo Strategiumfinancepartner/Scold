@@ -6,13 +6,13 @@ const path = require('node:path');
 const vm = require('node:vm');
 const Module = require('node:module');
 const { EventEmitter } = require('node:events');
-const { resolveDisplayForSource } = require('../desktop-targets');
+const { resolveDisplayForSource } = require('../src/desktop/desktop-targets');
 
 const read = name => fs.readFileSync(path.join(__dirname, '..', name), 'utf8');
 
 test('screen picker exposes explicit entire-display and single-app scopes', async () => {
-  const html = read('index.html');
-  const app = read('app.js');
+  const html = read('src/ui/index.html');
+  const app = read('src/ui/app.js');
   assert.match(html, /Choose an entire display \(full screen\) or one app window/);
   assert.match(html, /Entire display \(full screen\)<\/strong> controls the selected monitor across all visible apps/);
   assert.match(html, /App window<\/strong> limits control to one selected app/);
@@ -99,7 +99,7 @@ test('monitor resolution prefers display_id and never mistakes a screen ordinal 
 });
 
 test('screen task carries full-screen scope through capture and desktop actions', () => {
-  const agent = read('screen-agent.js');
+  const agent = read('src/desktop/screen-agent.js');
   assert.match(agent, /const fullDesktop = selection\.startsWith\('screen:'\)/);
   assert.match(agent, /task\.fullDesktop\s*\?\s*await window\.fluffy\.captureDesktopScreen\(task\.displayId, /);
   assert.match(agent, /fullDesktop: task\.fullDesktop, backgroundControl: task\.backgroundControl, displayId: task\.displayId/);
@@ -107,9 +107,9 @@ test('screen task carries full-screen scope through capture and desktop actions'
 });
 
 test('selected-window control defaults to strict background input and the helper enforces it', () => {
-  const html = read('index.html');
-  const agent = read('screen-agent.js');
-  const desktop = read('desktop.js');
+  const html = read('src/ui/index.html');
+  const agent = read('src/desktop/screen-agent.js');
+  const desktop = read('src/desktop/desktop.js');
   const native = read('native/FluffyDesktop.cs');
   // Most apps, Notepad included, cannot be typed into from behind, so this must be a choice.
   assert.match(html, /id="strict-background-control">/);
@@ -190,8 +190,8 @@ test('full-screen target discovery, capture and action dispatch use the selected
       if (request === 'node:child_process' || request === 'child_process') return { spawn: childSpawn };
       return originalLoad.call(this, request, parent, isMain);
     };
-    delete require.cache[require.resolve('../desktop')];
-    registerDesktop = require('../desktop');
+    delete require.cache[require.resolve('../src/desktop/desktop')];
+    registerDesktop = require('../src/desktop/desktop');
   } finally {
     Module._load = originalLoad;
   }

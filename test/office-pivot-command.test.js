@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parsePivotCommand } = require('../office-pivot-command');
+const { parsePivotCommand } = require('../src/office/office-pivot-command');
 
 test('local Office PivotTable command parses explicit source and reserved output areas', () => {
   assert.deepEqual(parsePivotCommand('pivot Sales Data!a1:c10 => Summary!g1:j12 | rows=Region | values=Sales:sum, Units:count'), {

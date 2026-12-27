@@ -3,7 +3,7 @@
 const fs=require('node:fs'), path=require('node:path'), vm=require('node:vm');
 const {spawn,execFile,execFileSync}=require('node:child_process');
 const {promisify}=require('node:util'), {once}=require('node:events');
-const workflow=require('../desktop-workflow');
+const workflow=require('../src/tasks/desktop-workflow');
 const exec=promisify(execFile), root=path.resolve(__dirname,'..');
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 if (process.platform!=='win32' || !process.argv.includes('--live')) throw Error('Run on Windows with --live.');
@@ -80,9 +80,9 @@ async function run() {
       });
     };
     const context=vm.createContext({document,Option,window:{fluffy:bridge},ScoldDesktopWorkflow:workflow,
-      ScoldSkillInputs:require('../skill-inputs'),
+      ScoldSkillInputs:require('../src/tasks/skill-inputs'),
       chooseRunAction:async()=>true,queueMicrotask,console,setTimeout});
-    vm.runInContext(fs.readFileSync(path.join(root,'desktop-workflow-ui.js'),'utf8'),context);
+    vm.runInContext(fs.readFileSync(path.join(root,'src/ui/desktop-workflow-ui.js'),'utf8'),context);
     const step=(type,name,role,parameter)=>({type,name,role,...(parameter?{parameter}:{})});
     const w=workflow.appendWorkflow({kind:'windows',version:1,windowTitle:'First',steps:[
       step('type','Reference field','Edit','reference'),step('click','Commit record','Button')]},

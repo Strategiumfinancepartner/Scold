@@ -71,7 +71,7 @@ const suite = args.includes('--suite=stress') ? 'stress' : args.includes('--suit
 const cases = suite === 'stress' ? stressCases : suite === 'heldout' ? heldoutCases : standardCases;
 function modulesAt(revision, handlers, counter) {
   const cache = new Map();
-  const local = new Set(['planner.js', 'decision-models.js', 'model-client.js', 'media-selection.js']);
+  const local = new Set(['src/ai/planner.js', 'src/ai/decision-models.js', 'src/ai/model-client.js', 'src/main/media-selection.js']);
   function load(name) {
     if (cache.has(name)) return cache.get(name).exports;
     const filename = path.join(root, name);
@@ -80,18 +80,18 @@ function modulesAt(revision, handlers, counter) {
     mod.filename = filename; mod.paths = Module._nodeModulePaths(root); cache.set(name, mod);
     const original = mod.require.bind(mod);
     mod.require = spec => {
-      if (name === 'planner.js' && spec === 'electron') return { ipcMain: {
+      if (name === 'src/ai/planner.js' && spec === 'electron') return { ipcMain: {
         handle: (key, fn) => handlers.set(key, fn), on: (key, fn) => handlers.set(key, fn)
       } };
-      if (name === 'model-client.js' && spec === 'electron') {
+      if (name === 'src/ai/model-client.js' && spec === 'electron') {
         const electron = original(spec);
         return { ...electron, net: { fetch: (...args) => { counter.http++; return electron.net.fetch(...args); } } };
       }
-      const dependency = spec.startsWith('./') ? spec.slice(2).replace(/\.js$/, '') + '.js' : '';
+      const dependency = spec.startsWith('.') ? path.posix.join(path.posix.dirname(name), spec).replace(/\.js$/, '') + '.js' : '';
       return local.has(dependency) ? load(dependency) : original(spec);
     };
     mod._compile(source, filename);
-    if (name === 'model-client.js') {
+    if (name === 'src/ai/model-client.js') {
       const request = mod.exports.requestModel;
       mod.exports = { ...mod.exports, requestModel: (...args) => { counter.calls++; return request(...args); } };
     }
@@ -144,7 +144,7 @@ function correctPlan(plan, item) {
   return true;
 }
 async function startControlledBrowser() {
-  const { BrowserController } = require('../browser');
+  const { BrowserController } = require('../src/main/browser');
   fixtureServer = http.createServer((req, res) => {
     const query = new URL(req.url, 'http://127.0.0.1').searchParams.get('q') || '';
     const escaped = query.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -173,7 +173,7 @@ async function run() {
   const baselineProvider = args.find(x => x.startsWith('--baseline-provider='))?.slice(20);
   const baselineModel = args.find(x => x.startsWith('--baseline-model='))?.slice(17);
   if (baselineProvider) {
-    const preset = require('../model-client').presets[baselineProvider];
+    const preset = require('../src/ai/model-client').presets[baselineProvider];
     if (!preset || !baselineModel) throw new Error('A valid baseline provider and model are required.');
     saved = { ...saved, provider: baselineProvider, model: baselineModel, apiBase: preset.base, apiMode: preset.mode };
   }
@@ -192,7 +192,7 @@ async function run() {
   for (const arm of arms) {
     arm.handlers = new Map(); arm.counter = { calls: 0, http: 0 };
     arm.load = modulesAt(arm.ref, arm.handlers, arm.counter);
-    arm.load('planner.js').registerPlanner({ readSettings: () => arm.settings, modelKey: async () => keys[arm.settings.provider] });
+    arm.load('src/ai/planner.js').registerPlanner({ readSettings: () => arm.settings, modelKey: async () => keys[arm.settings.provider] });
   }
   if (controlled) await startControlledBrowser();
   const results = [], skipped = new Set(), busyCounts = new Map();
@@ -221,12 +221,12 @@ async function run() {
       await Promise.race([(async () => {
       const key = keys[arm.settings.provider];
       if (item.visual) {
-        const result = await arm.load('decision-models.js').verifyVisualOutcome(arm.settings, key, image, item.prompt, [], controller.signal);
+        const result = await arm.load('src/ai/decision-models.js').verifyVisualOutcome(arm.settings, key, image, item.prompt, [], controller.signal);
         correct = item.statusWord ? result.complete === false && /draft/i.test(result.evidence) : result.complete === true && /sav/i.test(result.evidence);
         if (args.includes('--diagnostics')) diagnostics = { complete: result.complete, evidence: result.evidence };
       } else if (item.media) {
-        const client = arm.load('model-client.js');
-        const result = await arm.load('media-selection.js').selectMediaResult(item.prompt, item.mediaQuery || 'Kia Baat Hai', item.candidates || [
+        const client = arm.load('src/ai/model-client.js');
+        const result = await arm.load('src/main/media-selection.js').selectMediaResult(item.prompt, item.mediaQuery || 'Kia Baat Hai', item.candidates || [
           { title: 'Kya Baat Aa', channel: 'Karan Aujla' }, { title: 'Kia Baat Hai', channel: 'Another artist' }
         ], (instructions, input) => client.requestModel(arm.settings, key, instructions, [{ role: 'user', content: input }], null, controller.signal,
           { responseFormat: 'json', ...(phase === 'after' ? { reasoningEffort: 'none', deadlineMs: 12000 } : {}) }));
@@ -257,7 +257,7 @@ async function run() {
         }
         if (correct && (item.id === 'document' || item.format)) {
           const startExecution = performance.now();
-          const { normalizeArtifact, renderArtifact } = require('../artifacts');
+          const { normalizeArtifact, renderArtifact } = require('../src/office/artifacts');
           const bytes = await renderArtifact(normalizeArtifact(plan.steps.find(s => s.tool === item.tool).args), item.format || 'docx');
           correct = bytes.length > 0;
           executionMs = Math.round(performance.now() - startExecution);

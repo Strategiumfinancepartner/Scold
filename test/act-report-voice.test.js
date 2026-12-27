@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 
 test('Act and report does not create review or content-sharing prompts', async () => {
-  const source = read('agent-tools.js');
+  const source = read('src/tasks/agent-tools.js');
   const choose = source.match(/function chooseRunAction\([\s\S]*?\n\}/)[0];
   const review = source.match(/async function reviewObservation\([\s\S]*?\n\}/)[0];
   const context = vm.createContext({ Promise, document: { createElement() { throw Error('Unexpected prompt'); } } });
@@ -27,7 +27,7 @@ test('voice falls back to Windows output when Chromium has no local voice and ca
     } },
     navigator: { language: 'en-US' }, toast: message => { throw Error(message); }
   });
-  vm.runInContext(read('agent-voice.js'), context);
+  vm.runInContext(read('src/voice/agent-voice.js'), context);
   vm.runInContext("speakAgentReply('Hello from Scold', true)", context);
   assert.deepEqual(spoken, ['Hello from Scold']);
   assert.equal(vm.runInContext('nativeSpeaking', context), true);

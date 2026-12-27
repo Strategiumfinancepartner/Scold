@@ -4,9 +4,9 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
-const {suggestWindow}=require('../window-targets');
-const {parseDesktopDecision}=require('../desktop-decision');
-const DesktopActions=require('../desktop-actions');
+const {suggestWindow}=require('../src/desktop/window-targets');
+const {parseDesktopDecision}=require('../src/desktop/desktop-decision');
+const DesktopActions=require('../src/desktop/desktop-actions');
 test('window suggestions require a unique matching app title and never choose a display',()=>{
   const windows=[{id:'screen:1',name:'Entire display'},{id:'window:1',name:'Budget - Excel'},
     {id:'window:2',name:'Notes - Word'}];
@@ -26,7 +26,7 @@ test('common application shortcuts are supported',()=>{
   assert.throws(()=>DesktopActions.validateActions([{type:'key',key:'CTRL+ALT+DEL'}],800,600));
 });
 test('handoff retains progress and requires fresh window consent',async()=>{
-  const text=fs.readFileSync(path.join(__dirname,'..','screen-agent.js'),'utf8');
+  const text=fs.readFileSync(path.join(__dirname,'..','src/desktop/screen-agent.js'),'utf8');
   const resume=text.match(/async function resumeScreenOnTarget\([\s\S]*?\n\}/)[0];
   const handoff=text.match(/async function handoffScreenTask\([\s\S]*?\n\}/)[0];
   const invalidate=text.match(/function invalidateScreenRound\([\s\S]*?\n\}/)[0];

@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { performance } = require('node:perf_hooks');
 const assert = require('node:assert/strict');
-const { normalizeArtifact, renderArtifact } = require('../artifacts');
+const { normalizeArtifact, renderArtifact } = require('../src/office/artifacts');
 const profile = path.resolve(__dirname, '..', 'work', 'artifact-smoke-profile');
 fs.mkdirSync(profile, { recursive: true });
 app.setPath('userData', profile);

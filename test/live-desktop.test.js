@@ -5,14 +5,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { EventEmitter } = require('node:events');
-const { describeChanges, readAhead } = require('../screen-awareness');
-const { diagnose, missed } = require('../desktop-diagnosis');
-const { create } = require('../task-context');
-const { readOrder } = require('../steering');
-const { createWindowWatcher } = require('../window-watcher');
-const { contradictions } = require('../window-state-check');
-const { streamActions } = require('../desktop-decision');
-const { describeApp } = require('../app-frameworks');
+const { describeChanges, readAhead } = require('../src/desktop/screen-awareness');
+const { diagnose, missed } = require('../src/desktop/desktop-diagnosis');
+const { create } = require('../src/tasks/task-context');
+const { readOrder } = require('../src/tasks/steering');
+const { createWindowWatcher } = require('../src/desktop/window-watcher');
+const { contradictions } = require('../src/desktop/window-state-check');
+const { streamActions } = require('../src/desktop/desktop-decision');
+const { describeApp } = require('../src/desktop/app-frameworks');
 
 const el = (id, role, name, extra = {}) => ({ id, role, name, enabled: true, x: id * 30, y: 20, width: 24, height: 20, ...extra });
 const editor = [el(1, 'Button', 'File'), el(2, 'Button', 'Edit'), el(3, 'Edit', 'Name', { value: '' }), el(4, 'CheckBox', 'Bold', { state: 'off' })];
@@ -111,7 +111,7 @@ test('the window watcher reports changes, dialogs and rest, and stops when the h
 });
 
 test('a switched-off control is refused with the reason before anything runs', () => {
-  const { resolvePlan } = require('../desktop-actions'), capture = { width: 800, height: 600, elements: [el(1, 'Button', 'Next', { enabled: false })] };
+  const { resolvePlan } = require('../src/desktop/desktop-actions'), capture = { width: 800, height: 600, elements: [el(1, 'Button', 'Next', { enabled: false })] };
   for (const type of ['click', 'uia_click']) assert.throws(() => resolvePlan({ status: 'continue', actions: [{ type, elementId: 1, expectedName: 'Next' }] }, capture, true), /“Next” is switched off right now/);
 });
 
@@ -130,8 +130,8 @@ function loop({ looks, analyze, execute = async payload => ({ count: payload.act
   const context = vm.createContext({ console, performance, setTimeout, crypto, activeSpaceId: 'personal', task, toast() {}, $: () => null,
     localStorage: { getItem: key => saved.get(key) || null, setItem: (key, value) => saved.set(key, value), removeItem: key => saved.delete(key) },
     document: { createElement: makeNode, createTextNode: text => ({ text }) },
-    DesktopActions: require('../desktop-actions'), DesktopSafety: require('../desktop-safety'), ScoldAwareness: require('../screen-awareness'), ScoldDiagnosis: require('../desktop-diagnosis'), ScoldTaskContext: require('../task-context'), ScoldSteering: require('../steering'),
-    ScoldFrames: { previewSignature: async image => Array(256 * 160).fill(Number(image.split('-')[1]) * 20), frameDifference: require('../frame-observer').frameDifference },
+    DesktopActions: require('../src/desktop/desktop-actions'), DesktopSafety: require('../src/desktop/desktop-safety'), ScoldAwareness: require('../src/desktop/screen-awareness'), ScoldDiagnosis: require('../src/desktop/desktop-diagnosis'), ScoldTaskContext: require('../src/tasks/task-context'), ScoldSteering: require('../src/tasks/steering'),
+    ScoldFrames: { previewSignature: async image => Array(256 * 160).fill(Number(image.split('-')[1]) * 20), frameDifference: require('../src/desktop/frame-observer').frameDifference },
     setAgentMood() {}, persistAgentThread() {},
     window: { fluffy: {
       captureDesktopWindow: async (id, options) => { calls.captures.push(options); const elements = looks[Math.min(look++, looks.length - 1)]; return { captureId: 'c' + look, image: 'image-' + look, name: 'App', provider: 'test', sourceId: id, width: 800, height: 600, elements, opened: [], timings: {} }; },
@@ -139,7 +139,7 @@ function loop({ looks, analyze, execute = async payload => ({ count: payload.act
       analyzeDesktopWindow: async payload => { calls.analyses.push(payload); const plan = await analyze(payload, calls.analyses.length, item => { for (const callback of ready) callback({ captureId: payload.captureId, summary: 'Go', ...item }); }); return { output: JSON.stringify(plan), sourceId: 'window:3:0', width: 800, height: 600, timings: {} }; },
       executeDesktopActions: async payload => { calls.executed.push(Array.from(payload.actions, action => action.expectedName || action.type)); return execute(payload, calls.executed.length); },
       cancelDesktopAnalysis: id => calls.cancelled.push(id), cancelDesktopExecution() {}, discardDesktopPreview() {}, showAgentWindow() {}, hideAgentForTakeover() {}, agentState: async () => {} } } });
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'screen-agent.js'), 'utf8'), context);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src/desktop/screen-agent.js'), 'utf8'), context);
   const finish = context.finishScreenTask, pause = context.pauseForManualControl;
   const ended = new Promise(resolve => {
     context.finishScreenTask = (...args) => { calls.finished = args[1]; finish(...args); resolve(); };

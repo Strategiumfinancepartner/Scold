@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { TaskStateMachine, taskStates } = require('../task-state-machine');
+const { TaskStateMachine, taskStates } = require('../src/tasks/task-state-machine');
 
 test('task states distinguish planning, execution, observation, verification and recovery', () => {
   const events = [], task = new TaskStateMachine('idle', event => events.push(event));

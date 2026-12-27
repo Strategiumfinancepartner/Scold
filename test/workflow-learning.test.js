@@ -2,8 +2,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
-const { validateWorkflow, recordedWorkflow, parameters, resolveStep } = require('../workflow');
-const { installDemoRecorder } = require('../browser');
+const { validateWorkflow, recordedWorkflow, parameters, resolveStep } = require('../src/tasks/workflow');
+const { installDemoRecorder } = require('../src/main/browser');
 
 test('recording creates reusable parameters without retaining typed values', () => {
   const steps = recordedWorkflow([

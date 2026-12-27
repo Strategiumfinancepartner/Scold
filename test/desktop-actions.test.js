@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const DesktopActions = require('../desktop-actions');
+const DesktopActions = require('../src/desktop/desktop-actions');
 
 test('desktop actions support cross-application keyboard navigation', () => {
   assert.ok(DesktopActions.keys.includes('ALT+TAB'));

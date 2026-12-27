@@ -18,18 +18,18 @@ function workspaceHarness(folder) {
   };
   const artifactFormats = { document: ['txt', 'md', 'docx', 'pdf'], presentation: ['pptx'], spreadsheet: ['xlsx'] };
   const originalLoad = Module._load;
-  const resolved = require.resolve('../workspace');
+  const resolved = require.resolve('../src/main/workspace');
   delete require.cache[resolved];
   Module._load = function (request, parent, isMain) {
     if (request === 'electron') return electron;
-    if (request === './artifacts' && parent?.filename === resolved) return {
+    if (request === '../office/artifacts' && parent?.filename === resolved) return {
       artifactFormats,
       normalizeArtifact: value => value,
       renderArtifact: async () => Buffer.from('artifact')
     };
     return originalLoad.call(this, request, parent, isMain);
   };
-  try { require('../workspace').registerWorkspace({ getChosenFolder: () => folder }); }
+  try { require('../src/main/workspace').registerWorkspace({ getChosenFolder: () => folder }); }
   finally { Module._load = originalLoad; }
   return {
     handlers,

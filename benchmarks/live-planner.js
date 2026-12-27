@@ -4,7 +4,7 @@ const fs=require('node:fs'), path=require('node:path'), Module=require('node:mod
 const root=path.resolve(__dirname,'..'), args=process.argv.slice(2);
 const opt=(name,fallback)=>args.find(a=>a.startsWith('--'+name+'='))?.slice(name.length+3) || fallback;
 function planner(settings,key) {
-  const handlers=new Map(), file=path.join(root,'planner.js'), mod=new Module(file,module);
+  const handlers=new Map(), file=path.join(root,'src/ai/planner.js'), mod=new Module(file,module);
   mod.filename=file; mod.paths=Module._nodeModulePaths(root);
   const original=mod.require.bind(mod);
   mod.require=name=>name==='electron'?{ipcMain:{on:()=>{},handle:(id,fn)=>handlers.set(id,fn)}}:original(name);
@@ -18,7 +18,7 @@ async function configuration() {
     const {app,safeStorage}=require('electron');
     app.setName('fluffy-scold'); app.setPath('userData',path.join(app.getPath('appData'),'fluffy-scold'));
     await app.whenReady();
-    const {presets}=require('../model-client'), {ProviderKeys}=require('../provider-keys');
+    const {presets}=require('../src/ai/model-client'), {ProviderKeys}=require('../src/main/provider-keys');
     const settings=JSON.parse(fs.readFileSync(path.join(app.getPath('userData'),'settings.json'),'utf8'));
     const key=await new ProviderKeys(app.getPath('userData'),safeStorage,presets).read(settings.provider);
     return {settings:{...settings,fallbackProvider:''},key};

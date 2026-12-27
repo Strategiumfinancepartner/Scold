@@ -12,7 +12,7 @@ else {
     window.hide(); window.show = () => {}; window.showInactive = () => {};
   });
   globalShortcut.register = () => false;
-  require('../main');
+  require('../src/main/main');
   const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
   app.whenReady().then(async () => {
     ipcMain.emit('fluffy:agent:show');

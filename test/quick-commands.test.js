@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert/strict');
-const { parseInstantCommand } = require('../local-commands'), { createQuickActions } = require('../quick-actions'), { commandFor } = require('../meeting-brain');
-const { goalRisk } = require('../action-risk'), { speechDoubt } = require('../voice-turns');
+const { parseInstantCommand } = require('../src/tasks/local-commands'), { createQuickActions } = require('../src/main/quick-actions'), { commandFor } = require('../src/meetings/meeting-brain');
+const { goalRisk } = require('../src/tasks/action-risk'), { speechDoubt } = require('../src/voice/voice-turns');
 const parse = (text, inMeeting = false) => parseInstantCommand(text, { inMeeting });
 
 test('timers and reminders are understood from speech', () => {

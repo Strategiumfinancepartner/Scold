@@ -5,7 +5,7 @@ Scold loads JavaScript tools bundled in the plugins directory at startup. Contri
 ## Define a tool
 
 ~~~js
-const { defineTool } = require('../plugin-sdk');
+const { defineTool } = require('../src/main/plugin-sdk');
 
 module.exports = defineTool({
   name: 'example.word_count',

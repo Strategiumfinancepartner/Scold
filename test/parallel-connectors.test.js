@@ -3,8 +3,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const { validateParallelWork, runParallelAnalysis } = require('../parallel-analysis');
-const { validStep } = require('../plan-validation');
+const { validateParallelWork, runParallelAnalysis } = require('../src/ai/parallel-analysis');
+const { validStep } = require('../src/ai/plan-validation');
 
 const tasks = [
   { id: 'mail', prompt: 'Read project mail', kind: 'connector', read: { name: 'gmail', query: 'project' } },
@@ -22,7 +22,7 @@ test('connector workers only accept supported read requests', () => {
 });
 
 test('mixed workers run concurrently, serialize sharing reviews, and pass results to dependents', async () => {
-  const source = fs.readFileSync(require.resolve('../agent-tools'), 'utf8');
+  const source = fs.readFileSync(require.resolve('../src/tasks/agent-tools'), 'utf8');
   const start = source.indexOf('async function runParallelWorkers('), end = source.indexOf('async function runAgentTask(', start);
   const events = [], run = { taskId: 'fixture', stopped: false };
   let reviewing = false, peak = 0, active = 0;
@@ -55,7 +55,7 @@ test('cancellation releases the coordinator even if a read has not returned', as
 });
 
 test('declining a connector result prevents dependent analysis', async () => {
-  const source = fs.readFileSync(require.resolve('../agent-tools'), 'utf8');
+  const source = fs.readFileSync(require.resolve('../src/tasks/agent-tools'), 'utf8');
   const start = source.indexOf('async function runParallelWorkers('), end = source.indexOf('async function runAgentTask(', start);
   let analyzed = false;
   const context = vm.createContext({ ScoldParallel: { validateParallelWork, runParallelAnalysis }, AbortController,

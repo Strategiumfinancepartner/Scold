@@ -47,13 +47,13 @@ async function run() {
   const data = app.getPath('userData');
   const settings = JSON.parse(fs.readFileSync(path.join(data, 'settings.json'), 'utf8'));
   const key = settings.provider === 'local' ? '' : (await safeStorage.decryptStringAsync(fs.readFileSync(path.join(data, 'provider-' + settings.provider + '.bin')))).result;
-  const previous = execFileSync('git', ['show', baseline + ':planner.js'], { cwd: root, encoding: 'utf8' });
-  const current = fs.readFileSync(path.join(root, 'planner.js'), 'utf8');
+  const previous = execFileSync('git', ['show', baseline + ':src/ai/planner.js'], { cwd: root, encoding: 'utf8' });
+  const current = fs.readFileSync(path.join(root, 'src/ai/planner.js'), 'utf8');
   const planners = {
-    baseline: loadPlanner(previous, path.join(root, 'planner-baseline-benchmark.cjs'), settings, key),
-    current: loadPlanner(current, path.join(root, 'planner-current-benchmark.cjs'), settings, key)
+    baseline: loadPlanner(previous, path.join(root, 'src/ai', 'planner-baseline-benchmark.cjs'), settings, key),
+    current: loadPlanner(current, path.join(root, 'src/ai', 'planner-current-benchmark.cjs'), settings, key)
   };
-  const { normalizeArtifact, renderArtifact } = require('../artifacts');
+  const { normalizeArtifact, renderArtifact } = require('../src/office/artifacts');
   const results = [];
   const output = path.join(root, 'work', 'planning-benchmark.json');
   fs.mkdirSync(path.dirname(output), { recursive: true });

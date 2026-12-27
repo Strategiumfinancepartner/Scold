@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {appendWorkflow,validate,windowList,parameters,executionSteps}=require('../desktop-workflow');
+const {appendWorkflow,validate,windowList,parameters,executionSteps}=require('../src/tasks/desktop-workflow');
 const segment=(title,name='Reference')=>({kind:'windows',version:1,windowTitle:title,steps:[
   {type:'type',name,role:'Edit',parameter:'field_1'},
   {type:'click',name:'Next',role:'Button'}

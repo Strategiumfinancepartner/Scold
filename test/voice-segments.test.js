@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { createSegmenter, RATE, FRAME } = require('../voice-segments');
+const { createSegmenter, RATE, FRAME } = require('../src/voice/voice-segments');
 
 let seed = 7; const random = () => (seed = seed * 16807 % 2147483647) / 2147483647 * 2 - 1;
 // Syllables of a 140 Hz voice with harmonics, from second 2 to 3.4 of 6.
@@ -40,7 +40,7 @@ test('noise, clicks, silence and Scold\'s own playback are not speech', () => {
 test('a stuck speaking flag cannot leave the microphone ignored', () => {
   let now = 1000, cancelled = 0;
   const context = vm.createContext({ Date: { now: () => now }, String, Math, nativeSpeaking: false, window: { speechSynthesis: { speaking: true, paused: false, cancel() { cancelled++; } } } });
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'barge-in.js'), 'utf8'), context);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src/voice/barge-in.js'), 'utf8'), context);
   vm.runInContext("expectSpeech('Done.')", context);
   assert.equal(vm.runInContext('speechPlaying()', context), true);
   now += 10000; assert.equal(vm.runInContext('speechPlaying()', context), false); assert.equal(cancelled, 1);

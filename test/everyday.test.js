@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert/strict'), { EventEmitter } = require('node:events');
-const { keepRoom, stepAside } = require('../window-room'), { rankResults } = require('../search-results'), quips = require('../quips'), { retryAfterMs } = require('../model-switching');
-const { buildInstructions } = require('../planner-instructions');
+const { keepRoom, stepAside } = require('../src/main/window-room'), { rankResults } = require('../src/main/search-results'), quips = require('../src/ui/quips'), { retryAfterMs } = require('../src/ai/model-switching');
+const { buildInstructions } = require('../src/ai/planner-instructions');
 const area = { x: 0, y: 0, width: 1920, height: 1040 };
 function fakeWindow(bounds) {
   const w = Object.assign(new EventEmitter(), { bounds, max: false, top: null, isDestroyed: () => false, isVisible: () => true, isMinimized: () => false, isFullScreen: () => false,

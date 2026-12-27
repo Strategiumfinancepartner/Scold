@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
-const { defaultMcpEndpoint, resolveMcpEndpoint, createMcpBridgeServer, McpBridgeClient } = require('../mcp-bridge');
+const { defaultMcpEndpoint, resolveMcpEndpoint, createMcpBridgeServer, McpBridgeClient } = require('../src/mcp/mcp-bridge');
 
 test('MCP pipe name is per Windows user and validates an explicit endpoint', () => {
   const first = defaultMcpEndpoint({ platform: 'win32', username: 'student', home: 'C:\\Users\\student' });

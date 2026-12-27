@@ -1,9 +1,9 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert/strict');
-const { createPcControl, matchWindows, settingsPage } = require('../pc-control');
-const { parseInstantCommand } = require('../local-commands'), { validStep, planIssue } = require('../plan-validation');
-const { buildInstructions } = require('../planner-instructions'), { mustAsk } = require('../action-risk');
-const { recoveryAdvice } = require('../recovery-policy'), { canFinishDirect } = require('../outcome-evidence'), policy = require('../decision-policy');
+const { createPcControl, matchWindows, settingsPage } = require('../src/main/pc-control');
+const { parseInstantCommand } = require('../src/tasks/local-commands'), { validStep, planIssue } = require('../src/ai/plan-validation');
+const { buildInstructions } = require('../src/ai/planner-instructions'), { mustAsk } = require('../src/tasks/action-risk');
+const { recoveryAdvice } = require('../src/ai/recovery-policy'), { canFinishDirect } = require('../src/tasks/outcome-evidence'), policy = require('../src/ai/decision-policy');
 
 const open = [{ handle: '1', title: 'Inbox - Gmail - Google Chrome', program: 'chrome', state: 'normal' }, { handle: '2', title: '*notes.txt - Notepad', program: 'Notepad', state: 'minimized' },
   { handle: '3', title: 'Report.docx - Word', program: 'WINWORD', state: 'maximized' }, { handle: '4', title: 'Downloads', program: 'explorer', state: 'normal' }, { handle: '5', title: 'How to use Word well - Google Chrome', program: 'chrome', state: 'normal' }];

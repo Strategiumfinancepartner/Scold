@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
-const { createVoiceSupervisor } = require('../voice-supervisor');
+const { createVoiceSupervisor } = require('../src/voice/voice-supervisor');
 
 function fixture() {
   let time = 0, sequence = 0;

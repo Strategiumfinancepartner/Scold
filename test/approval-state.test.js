@@ -4,8 +4,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { TaskStateMachine } = require('../task-state-machine');
-const source = fs.readFileSync(path.join(__dirname, '..', 'agent-tools.js'), 'utf8');
+const { TaskStateMachine } = require('../src/tasks/task-state-machine');
+const source = fs.readFileSync(path.join(__dirname, '..', 'src/tasks/agent-tools.js'), 'utf8');
 const chooseRunAction = source.match(/function chooseRunAction\([\s\S]*?\n\}/)?.[0];
 const stopAgentRun = source.match(/function stopAgentRun\(\) \{[\s\S]*?\n\}/)?.[0];
 

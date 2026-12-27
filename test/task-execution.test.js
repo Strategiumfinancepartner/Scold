@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const source = fs.readFileSync(path.join(__dirname, '..', 'agent-tools.js'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '..', 'src/tasks/agent-tools.js'), 'utf8');
 
 function element() {
   return {
@@ -16,8 +16,8 @@ function element() {
 function harness(plans, browserResult = {}) {
   const calls = { plans: [], artifacts: [], browser: [], apps: [], checkpoints: [], replies: [], cancelled: [], metrics: [], mcpUpdates: [] };
   const context = vm.createContext({
-    ScoldTaskStateMachine: require('../task-state-machine'),
-    ScoldEvidence: require('../outcome-evidence'),
+    ScoldTaskStateMachine: require('../src/tasks/task-state-machine'),
+    ScoldEvidence: require('../src/tasks/outcome-evidence'),
     setTimeout,
     document: { createElement: element, createTextNode: text => ({ textContent: text }) },
     window: { crypto: { randomUUID: () => 'test-task' }, fluffy: {
@@ -118,8 +118,8 @@ test('a single artifact cannot finish a compound cross-application goal', async 
 test('a transient read can recover once and still requires outcome verification', async () => {
   const step = { tool: 'browser_read_page', args: {} };
   const h = harness([plan([step]), plan([step]), chat]);
-  h.context.ScoldDecisionPolicy = require('../decision-policy');
-  h.context.ScoldRecovery = require('../recovery-policy');
+  h.context.ScoldDecisionPolicy = require('../src/ai/decision-policy');
+  h.context.ScoldRecovery = require('../src/ai/recovery-policy');
   let reads = 0, checks = 0;
   h.context.window.fluffy.browserAction = async () => {
     if (++reads === 1) throw Error('temporary timeout');
@@ -133,8 +133,8 @@ test('a transient read can recover once and still requires outcome verification'
 test('a second transient read failure blocks another identical action', async () => {
   const step = { tool: 'browser_read_page', args: {} };
   const h = harness([plan([step]), plan([step]), plan([step])]);
-  h.context.ScoldDecisionPolicy = require('../decision-policy');
-  h.context.ScoldRecovery = require('../recovery-policy');
+  h.context.ScoldDecisionPolicy = require('../src/ai/decision-policy');
+  h.context.ScoldRecovery = require('../src/ai/recovery-policy');
   let reads = 0;
   h.context.window.fluffy.browserAction = async () => { reads++; throw Error('temporary timeout'); };
   await h.run();
@@ -153,7 +153,7 @@ test('a requested page heading is returned from the observed page without replan
   assert.equal(h.calls.plans.length, 1);
   assert.match(h.calls.replies[0], /Window Browser Check/);
   assert.ok(h.calls.checkpoints.includes('cleared'));
-  const { completedPageHeading } = require('../agent-tools');
+  const { completedPageHeading } = require('../src/tasks/agent-tools');
   assert.equal(completedPageHeading('Read the second heading', steps, 1, { url: 'http://example.org', headings: ['One'] }), '');
   assert.equal(completedPageHeading('Read the page heading', steps, 1, { url: 'http://example.org', headings: [] }), '');
   assert.equal(completedPageHeading('Read the page heading and compare it', steps, 1, { url: 'http://example.org', headings: ['One'] }), '');

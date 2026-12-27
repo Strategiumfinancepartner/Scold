@@ -1,8 +1,8 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { recordStatusClick, verifyStatusClick } = require('../desktop-status-verification');
-const { findTargetForAction } = require('../desktop-safety');
+const { recordStatusClick, verifyStatusClick } = require('../src/desktop/desktop-status-verification');
+const { findTargetForAction } = require('../src/desktop/desktop-safety');
 const goal = 'In the selected Windows app, click the Run sample button and verify the status changes to Completed.';
 const before = [
   { id: 1, role: 'Text', name: 'Ready', x: 10, y: 30, width: 40, height: 15 },

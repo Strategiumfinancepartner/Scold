@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const early = require('../early-start'), { createEarlyActions } = require('../early-actions'), { createSegmenter, RATE, FRAME } = require('../voice-segments'), { AppCatalog } = require('../windows-apps');
+const early = require('../src/voice/early-start'), { createEarlyActions } = require('../src/voice/early-actions'), { createSegmenter, RATE, FRAME } = require('../src/voice/voice-segments'), { AppCatalog } = require('../src/main/windows-apps');
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
@@ -25,13 +25,13 @@ test('named sites and web searches start the browser early', () => {
   const step = early.readEarly('open Chrome and search for shoes'); assert.equal(early.stillWanted(step, 'open Chrome and search for red shoes in Lahore'), true); assert.equal(early.stillWanted(step, 'open Word and search for shoes'), false);
 });
 test('plain web requests need no model, and longer ones still go to the planner', () => {
-  const { parseInstantCommand: parse } = require('../local-commands'), web = text => { const found = parse(text); return found?.type === 'browser' ? found.payload : null; };
+  const { parseInstantCommand: parse } = require('../src/tasks/local-commands'), web = text => { const found = parse(text); return found?.type === 'browser' ? found.payload : null; };
   assert.deepEqual(web('open YouTube and play Coke Studio songs'), { type: 'youtube_play', query: 'Coke Studio songs' }); assert.deepEqual(web('Play Salt and Pepper on YouTube.'), { type: 'youtube_play', query: 'Salt and Pepper' });
   assert.deepEqual(web('search YouTube for biryani recipes'), { type: 'search', site: 'youtube', query: 'biryani recipes' }); assert.deepEqual(web('open Gmail'), { type: 'navigate', url: 'https://mail.google.com/' });
   for (const text of ['open YouTube and play a song and send the link to Ali', 'search for the weather in Lahore', 'open Gmail and read my email', 'find the video Ali sent, then open it on youtube']) assert.equal(web(text), null, text);
 });
 test('an early browser is handed over, or closed only when it was started for this', async () => {
-  const { createEarlyBrowser } = require('../early-actions');
+  const { createEarlyBrowser } = require('../src/voice/early-actions');
   const make = (connected = false, attaches = false) => { const calls = [], sessions = new Map(), controller = { connection: connected ? {} : null, process: null };
     const browser = { calls, sessions, controller, queue: Promise.resolve(), run: async payload => { calls.push(payload.type); if (!attaches) controller.process ||= {}; controller.connection = {}; sessions.set(payload.sessionId, {}); }, close: async () => { calls.push('close'); } };
     return { browser, early: createEarlyBrowser(() => browser) }; };
@@ -41,7 +41,7 @@ test('an early browser is handed over, or closed only when it was started for th
   for (const [connected, attaches, calls] of [[true, false, []], [false, true, ['start']]]) { const open = make(connected, attaches); await open.early.start({ name: 'x', url: 'https://github.com/' }); assert.equal((await open.early.takeBack()).closed, false); assert.deepEqual(open.browser.calls, calls); }
 });
 test('the quick model is asked only about one-step requests, and lists of steps need no long thinking', () => {
-  const { isSingleRequest, needsThought } = require('../model-routing');
+  const { isSingleRequest, needsThought } = require('../src/ai/model-routing');
   assert.equal(isSingleRequest('what is the capital of Peru'), true); assert.equal(isSingleRequest('search the weather and tell me'), false);
   assert.equal(needsThought('Open Notepad, write a list and save it'), false); assert.equal(needsThought('Compare these two files'), true); assert.equal(needsThought('Open Notepad', { recovery: true }), true);
 });
@@ -93,7 +93,7 @@ function talk({ mode = 'act', enabled = true, busy = false } = {}) {
       earlyStart: async step => { calls.push('start ' + step.name); return { id: calls.length, name: step.name }; }, earlyBack: async () => { calls.push('back'); return { closed: true, name: 'it' }; } } },
     isSubmittingTask: busy, activeAgentRun: null, activeScreenTask: null, submissionCancelled: false, submittingPrompt: '', nativeSpeaking: false, stopNativeSpeech() {}, speakAgentReply() {}, toast() {},
     sendTask: text => calls.push('task ' + text), $$: () => [], $: name => name === '#voice-conversation-status' ? status : { value: name === '#task-mode' ? mode : '' }, messageText: () => '', getActiveSpaceContext: () => '' });
-  for (const file of ['local-commands.js', 'early-start.js', 'voice-turns.js', 'voice-conversation.js']) vm.runInContext(file.startsWith('voice-c') ? read(file) : '(function(module){' + read(file) + '\n})()', context);
+  for (const file of ['src/tasks/local-commands.js', 'src/voice/early-start.js', 'src/voice/voice-turns.js', 'src/voice/voice-conversation.js']) vm.runInContext(file.endsWith('voice-conversation.js') ? read(file) : '(function(module){' + read(file) + '\n})()', context);
   vm.runInContext("conversationVoice = { id: 'v', parts: [], previewId: '', preview: null }", context);
   const hear = (type, text, more = {}) => { context.event = { id: 'v', type, text, ...more }; vm.runInContext('receiveConversationVoice(event)', context); };
   const finish = async () => { for (let i = 0; i < timers.length; i++) { const fn = timers[i]; timers[i] = null; if (fn && /finishTurn|parts/.test(String(fn))) fn(); } await flush(); await flush(); };

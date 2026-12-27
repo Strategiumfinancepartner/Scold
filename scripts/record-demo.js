@@ -14,7 +14,7 @@ const { wavSeconds } = require('./demo/toolkit'), sounds = []; let words = '';
 const sound = wav => { const file = path.join(out, 'sound-' + sounds.length + '.wav'); fs.writeFileSync(file, wav); const item = { file, at: Date.now(), until: Date.now() + wavSeconds(wav) * 1000 }; sounds.push(item); return item; };
 const scene = require('./demo/scenes').scenes[name]({ out, sound, heard: text => { words = text; } });
 
-const model = require('../model-client');
+const model = require('../src/ai/model-client');
 model.requestModel = async (_settings, _key, _instructions, messages, _image, _signal, options = {}) => {
   log('model', options.task || 'check'); if (options.task === 'setup-test') return 'ready';
   await delay(900);
@@ -39,11 +39,11 @@ async function until(what, check, timeout = 30000) {
 (async () => {
   let recorder, win; const video = path.join(out, 'raw.mp4');
   try {
-    await scene.prepare?.(); require('../main'); await app.whenReady(); await delay(500);
+    await scene.prepare?.(); require('../src/main/main'); await app.whenReady(); await delay(500);
     // Build machines have no speakers. The same Windows voice goes into the video instead.
     let speaking = null;
     ipcMain.removeHandler('fluffy:voice:speak'); ipcMain.removeHandler('fluffy:voice:stop-speech');
-    ipcMain.handle('fluffy:voice:speak', async (_event, text) => { log('says', text); const wav = await require('../voice').renderSpeech(text), item = speaking = sound(wav); while (Date.now() < item.until) await delay(50); return true; });
+    ipcMain.handle('fluffy:voice:speak', async (_event, text) => { log('says', text); const wav = await require('../src/voice/voice').renderSpeech(text), item = speaking = sound(wav); while (Date.now() < item.until) await delay(50); return true; });
     ipcMain.handle('fluffy:voice:stop-speech', () => { if (speaking) speaking.until = Math.min(speaking.until, Date.now()); return true; });
     ipcMain.emit('fluffy:agent:show');
     win = await until('Scold window', () => BrowserWindow.getAllWindows().find(item => item.getTitle() === 'Scold' && !item.webContents.isLoading()));

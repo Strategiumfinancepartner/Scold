@@ -7,7 +7,7 @@ const path = require('node:path');
 const Module = require('node:module');
 
 function planner(provider) {
-  const handlers = new Map(), file = path.resolve(__dirname, '..', 'planner.js');
+  const handlers = new Map(), file = path.resolve(__dirname, '..', 'src/ai/planner.js');
   const loaded = new Module(file, module);
   loaded.filename = file;
   loaded.paths = Module._nodeModulePaths(path.dirname(file));

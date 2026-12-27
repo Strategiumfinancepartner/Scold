@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const source = fs.readFileSync(path.join(__dirname, '..', 'screen-agent.js'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '..', 'src/desktop/screen-agent.js'), 'utf8');
 const helper = source.match(/async function executeInterruptibleScreenActions\([\s\S]*?\n\}/)[0];
 const roundHelpers = source.match(/function invalidateScreenRound\([\s\S]*?\n\}/)[0] + '\n' +
   source.match(/function isCurrentScreenRound\([\s\S]*?\n\}/)[0];

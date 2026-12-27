@@ -1,8 +1,8 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
-const { createTidier, checkedGroups, folderName } = require('../tidy-files'), { createSpaceFinder, junkRoots } = require('../free-space');
-const { mayRunAtOnce, named } = require('../pc-care-ui'), { planIssue } = require('../plan-validation');
+const { createTidier, checkedGroups, folderName } = require('../src/care/tidy-files'), { createSpaceFinder, junkRoots } = require('../src/care/free-space');
+const { mayRunAtOnce, named } = require('../src/ui/pc-care-ui'), { planIssue } = require('../src/ai/plan-validation');
 const folder = () => fs.mkdtempSync(path.join(os.tmpdir(), 'scold-care-'));
 const put = (root, name, content = name) => { const file = path.join(root, name); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, content); return file; };
 const tree = root => fs.readdirSync(root, { recursive: true }).map(name => name.replaceAll('\\', '/')).sort();
@@ -88,7 +88,7 @@ test('plans for tidying and clean-up are checked', () => {
 test('a dragged cloud follows the pointer and stays on its screen', () => {
   const load = require('node:module')._load; require('node:module')._load = function (name, ...rest) { return name === 'electron' ? {} : load.call(this, name, ...rest); };
   try {
-    const { dragBounds } = require('../companion-config'), size = { width: 120, height: 138 }, area = { x: -1920, y: 0, width: 1920, height: 1040 };
+    const { dragBounds } = require('../src/main/companion-config'), size = { width: 120, height: 138 }, area = { x: -1920, y: 0, width: 1920, height: 1040 };
     assert.deepEqual(dragBounds({ x: -900, y: 500 }, { x: 60, y: 70 }, size, area), { ...size, x: -960, y: 430 });
     assert.deepEqual(dragBounds({ x: -5, y: 1039 }, { x: 60, y: 70 }, size, area), { ...size, x: -120, y: 902 });
   } finally { require('node:module')._load = load; }

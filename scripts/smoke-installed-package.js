@@ -4,7 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn, execFileSync } = require('node:child_process');
-const { createWindowsLink, menuKey, types } = require('../windows-link');
+const { createWindowsLink, menuKey, types } = require('../src/main/windows-link');
 
 const root = path.resolve(__dirname, '..');
 const work = path.join(root, 'work');
@@ -39,7 +39,7 @@ async function waitForRemoval(file, timeout = 15000) {
 
 // The reason people kept seeing an old Scold: a copy for all users stayed, and stayed open, when a new one was installed for one user.
 async function checkOldCopyLeaves(target) {
-  const { findOtherCopies } = require('../other-copies');
+  const { findOtherCopies } = require('../src/main/other-copies');
   const oldDir = path.join(target, 'old copy'), newDir = path.join(target, 'new copy'), userData = path.join(target, 'shared-data');
   const oldExe = path.join(oldDir, 'Fluffy Scold.exe'), newExe = path.join(newDir, 'Fluffy Scold.exe');
   const keep = path.join(userData, 'keep.txt');

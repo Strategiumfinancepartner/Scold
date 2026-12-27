@@ -6,8 +6,8 @@ const path = require('node:path');
 const http = require('node:http');
 const { spawn } = require('node:child_process');
 const { performance } = require('node:perf_hooks');
-const { BrowserController } = require('../browser');
-const { recordedWorkflow, resolveStep } = require('../workflow');
+const { BrowserController } = require('../src/main/browser');
+const { recordedWorkflow, resolveStep } = require('../src/tasks/workflow');
 
 (async () => {
   const work = path.resolve(__dirname, '..', 'work');

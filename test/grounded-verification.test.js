@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { verifyToolOutcome } = require('../outcome-verification');
+const { verifyToolOutcome } = require('../src/tasks/outcome-verification');
 test('tool checks cannot claim completion using an invented observation', async () => {
   const check = { criterion:'Save the file', satisfied:true, evidence:'File saved successfully',
     observationIndex:0, quote:'File saved successfully' };

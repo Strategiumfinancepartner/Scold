@@ -4,7 +4,7 @@ const fs = require('node:fs/promises');
 const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
-const { BrowserController } = require('../browser');
+const { BrowserController } = require('../src/main/browser');
 const { setTimeout: delay } = require('node:timers/promises');
 
 function validatePublicUrl(value) {

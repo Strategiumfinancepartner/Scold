@@ -12,7 +12,7 @@ function sidebarController() {
   const agent = { classList: { toggle: (name, active) => active ? classes.add(name) : classes.delete(name), contains: name => classes.has(name) } };
   const sidebar = { inert: false, setAttribute: (name, value) => { sidebarAttributes[name] = value; } };
   const toggle = { title: '', setAttribute: (name, value) => { toggleAttributes[name] = value; } };
-  const source = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  const source = fs.readFileSync(path.join(__dirname, '..', 'src/ui/app.js'), 'utf8');
   const match = source.match(/function setSidebarOpen\(open\) \{[\s\S]*?\n\}/);
   assert.ok(match, 'sidebar state controller exists');
   const context = { $: selector => ({ '.agent': agent, '#sidebar': sidebar, '#sidebar-toggle': toggle }[selector]) };

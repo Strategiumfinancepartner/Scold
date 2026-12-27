@@ -23,7 +23,7 @@ test('Notepad opens by the name that works on Windows 10 and 11', async () => {
     return load.call(this, request, parent, isMain);
   };
   try {
-    const documents = require('../documents');
+    const documents = require('../src/main/documents');
     assert.deepEqual(parserLoads, [], 'document parsers should stay unloaded for app-launch requests');
     documents.registerDocuments(() => null);
     const handler = handlers.get('fluffy:files:open-app');
@@ -37,7 +37,7 @@ test('Notepad opens by the name that works on Windows 10 and 11', async () => {
     ]]);
   } finally {
     Module._load = load;
-    const resolved = require.resolve('../documents');
+    const resolved = require.resolve('../src/main/documents');
     delete require.cache[resolved];
   }
 });

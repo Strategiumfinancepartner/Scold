@@ -1,6 +1,6 @@
 'use strict';
 const JSZip = require('jszip');
-const { percentile } = require('../quality-metrics');
+const { percentile } = require('../src/ai/quality-metrics');
 const topics = ['delivery','inventory','travel','training','budget','meeting','equipment','research','service','reading'];
 
 function makeCases(count) {

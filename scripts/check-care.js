@@ -3,7 +3,7 @@
 // It uses folders of its own. Emptying the bin is tested only on a build machine.
 const assert = require('node:assert/strict'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { createSpaceFinder } = require('../free-space');
+const { createSpaceFinder } = require('../src/care/free-space');
 const say = value => process.stdout.write(value + '\n');
 if (process.platform !== 'win32') { say('SCOLD_CARE_SKIPPED This check needs Windows.'); process.exit(0); }
 if (!process.versions.electron) {

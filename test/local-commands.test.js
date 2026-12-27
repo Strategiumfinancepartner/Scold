@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parseLocalCommand } = require('../local-commands');
+const { parseLocalCommand } = require('../src/tasks/local-commands');
 
 test('local help, time, date, clipboard and app commands parse without routing ordinary chat', () => {
   assert.match(parseLocalCommand('/LOCAL HELP').text, /\/local open APP/);

@@ -21,12 +21,12 @@ if (process.platform !== 'win32' || !process.argv.includes('--live')) {
   // Windows safeStorage uses the profile's Local State together with the encrypted key.
   for (const name of ['Local State', 'provider-groq.bin']) fs.copyFileSync(path.join(source, name), path.join(profile, name));
   app.setPath('userData', profile);
-  const { presets } = require('../model-client');
+  const { presets } = require('../src/ai/model-client');
   fs.writeFileSync(path.join(profile, 'settings.json'), JSON.stringify({
     provider: 'groq', model: presets.groq.model, apiBase: presets.groq.base,
     apiMode: presets.groq.mode, personality: 'adaptive', speakReplies: false
   }));
-  require('../main');
+  require('../src/main/main');
   const voiceOnly = process.argv.includes('--voice-only');
   const browserOnly = process.argv.includes('--browser-only');
   if (voiceOnly) {

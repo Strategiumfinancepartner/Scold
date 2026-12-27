@@ -5,14 +5,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { EventEmitter } = require('node:events');
-const risk = require('../action-risk');
-const turns = require('../voice-turns');
-const { parseInstantCommand } = require('../local-commands');
-const { createInputGuard } = require('../input-guard');
-const { readModelStream, completedSteps } = require('../model-stream');
-const { connectRealtime } = require('../realtime-connect');
-const { assessRisk } = require('../decision-models');
-const { checkSetup } = require('../setup-check');
+const risk = require('../src/tasks/action-risk');
+const turns = require('../src/voice/voice-turns');
+const { parseInstantCommand } = require('../src/tasks/local-commands');
+const { createInputGuard } = require('../src/desktop/input-guard');
+const { readModelStream, completedSteps } = require('../src/ai/model-stream');
+const { connectRealtime } = require('../src/voice/realtime-connect');
+const { assessRisk } = require('../src/ai/decision-models');
+const { checkSetup } = require('../src/main/setup-check');
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 
 test('controls that send, delete or pay are recognised and navigation is not', () => {
@@ -108,8 +108,8 @@ function element() {
 function taskHarness({ plans, browserAction, onPlan = () => {}, preferences = {} }) {
   let progress; const log = [], buttons = [], payloads = [];
   const context = vm.createContext({
-    ScoldTaskStateMachine: require('../task-state-machine'), ScoldEvidence: require('../outcome-evidence'), ScoldDecisionPolicy: require('../decision-policy'),
-    ScoldRecovery: require('../recovery-policy'), ScoldActionRisk: risk, setTimeout, localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    ScoldTaskStateMachine: require('../src/tasks/task-state-machine'), ScoldEvidence: require('../src/tasks/outcome-evidence'), ScoldDecisionPolicy: require('../src/ai/decision-policy'),
+    ScoldRecovery: require('../src/ai/recovery-policy'), ScoldActionRisk: risk, setTimeout, localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
     document: { createElement: tag => { const node = element(); if (tag === 'button') buttons.push(node); return node; }, createTextNode: text => ({ textContent: text }) },
     window: { crypto: { randomUUID: () => 't' }, fluffy: { onAgentProgress: fn => { progress = fn; }, cancelAgentTask() {}, agentState: async () => ({ preferences }),
       planTask: async payload => { payloads.push(JSON.parse(JSON.stringify(payload))); await onPlan(progress, payloads.length, log); return { output: JSON.stringify(plans[payloads.length - 1]), provider: 'test' }; },
@@ -117,7 +117,7 @@ function taskHarness({ plans, browserAction, onPlan = () => {}, preferences = {}
       browserAction: async action => { log.push(action.type); return browserAction(action); } } },
     $: () => ({ value: 'tools' }), activeSpaceId: 'personal', isLocalOfficeCommand: () => false, getActiveSpaceContext: () => '', setAgentMood() {}, persistAgentThread() {}, speakAgentReply() {}
   });
-  vm.runInContext(read('agent-tools.js'), context);
+  vm.runInContext(read('src/tasks/agent-tools.js'), context);
   context.answer = element();
   return { log, buttons, payloads, context, start: goal => { context.goal = goal; return vm.runInContext("runAgentTask(goal, [], answer, 'act')", context); } };
 }
@@ -177,7 +177,7 @@ test('live voice does not run tool calls from an answer the user interrupted', (
   const sent = [], tasks = [];
   const context = vm.createContext({ document: { querySelector: () => null }, activeAgentRun: null, activeScreenTask: null, isSubmittingTask: false, setTimeout, console,
     routeVoiceDirection: () => false, sendTask: async text => { tasks.push(text); }, $$: () => [], messageText: () => '', toast() {} });
-  vm.runInContext(read('realtime-voice.js') + "\nrealtimeVoice = { channel: { readyState: 'open', send: value => sent.push(JSON.parse(value)) } }; globalThis.feed = event => receiveRealtimeEvent(realtimeVoice, event);", Object.assign(context, { sent }));
+  vm.runInContext(read('src/voice/realtime-voice.js') + "\nrealtimeVoice = { channel: { readyState: 'open', send: value => sent.push(JSON.parse(value)) } }; globalThis.feed = event => receiveRealtimeEvent(realtimeVoice, event);", Object.assign(context, { sent }));
   const output = [{ type: 'function_call', name: 'run_task', call_id: 'c', arguments: '{"request":"Open Word"}' }];
   context.feed({ type: 'response.done', response: { status: 'cancelled', output } });
   assert.deepEqual(tasks, []);
@@ -195,10 +195,10 @@ test('the setup check explains a missing key and never returns one', async () =>
 });
 
 test('the demo finishes with a valid scripted plan and never calls a model', () => {
-  const source = read('onboarding.js'), prompt = source.match(/const prompt = '([^']+)'/)[1];
+  const source = read('src/ui/onboarding.js'), prompt = source.match(/const prompt = '([^']+)'/)[1];
   const plan = vm.runInNewContext('(' + source.match(/const plan = (\{[\s\S]*?\}\] \});/)[1] + ')');
-  require('../plan-validation').validatePlan(JSON.stringify(plan));
+  require('../src/ai/plan-validation').validatePlan(JSON.stringify(plan));
   assert.ok(plan.steps[0].args.rows.length > 5);
   assert.equal(plan.continue, false);
-  assert.equal(require('../outcome-evidence').canFinishDirect(prompt, 'create_artifact'), true);
+  assert.equal(require('../src/tasks/outcome-evidence').canFinishDirect(prompt, 'create_artifact'), true);
 });

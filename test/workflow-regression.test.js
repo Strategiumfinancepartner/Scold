@@ -5,13 +5,13 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const Module = require('node:module');
-const { validatePlan } = require('../plan-validation');
-const { normalizeArtifact, renderArtifact } = require('../artifacts');
-const { verifyVisualOutcome } = require('../decision-models');
-const { selectMediaResult } = require('../media-selection');
+const { validatePlan } = require('../src/ai/plan-validation');
+const { normalizeArtifact, renderArtifact } = require('../src/office/artifacts');
+const { verifyVisualOutcome } = require('../src/ai/decision-models');
+const { selectMediaResult } = require('../src/main/media-selection');
 
 function makePlanner() {
-  const handlers = new Map(), file = path.resolve(__dirname, '..', 'planner.js');
+  const handlers = new Map(), file = path.resolve(__dirname, '..', 'src/ai/planner.js');
   const mod = new Module(file, module);
   mod.filename = file; mod.paths = Module._nodeModulePaths(path.dirname(file));
   const original = mod.require.bind(mod);

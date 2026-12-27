@@ -99,7 +99,7 @@ const scenes = {
     return {
       prepare() {
         for (const [name, text] of Object.entries(lines)) said[name] = humanVoice(text, out);
-        const module = require('../../meeting-window'), create = module.createMeetingWindow, ready = serve({ '/': meetingPage });
+        const module = require('../../src/meetings/meeting-window'), create = module.createMeetingWindow, ready = serve({ '/': meetingPage });
         module.createMeetingWindow = options => {
           room = create({ ...options, allow: () => true });
           return { ...room, async open(values) {

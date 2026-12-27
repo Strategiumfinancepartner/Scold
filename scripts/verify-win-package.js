@@ -25,21 +25,13 @@ for (const file of [installer, ...requiredFiles]) {
   if (!fs.existsSync(file) || !fs.statSync(file).size) throw new Error('Windows package is missing a required file: ' + path.relative(root, file));
 }
 const entries = new Set(asar.listPackage(archive).map(item => item.replace(/\\/g, '/').replace(/^\//, '')));
-const bundledApplicationFiles = [
-  'main.js', 'desktop-workflow-ui.js', 'plan-validation.js', 'meeting-candidates.js',
-  'meeting-calendar.js', 'meeting-monitor.js', 'workspace.js', 'decision-policy.js', 'recovery-policy.js',
-  'desktop.js', 'desktop-actions.js', 'desktop-context.js', 'desktop-workflow.js', 'desktop-wait.js', 'desktop-decision.js',
-  'window-preview.js', 'onboarding.js', 'welcome.js', 'first-run.js', 'quick-actions.js', 'virtual-machines.js', 'pc-control.js', 'windows-link.js', 'windows-link-ui.js', 'desktop-instructions.js', 'quick-commands-ui.js', 'planner.js', 'provider-keys.js', 'chat-store.js', 'task-state-machine.js',
-  'screen-agent.js', 'quality-metrics.js', 'agent-state.js', 'agent-tools.js', 'agent-tools-panel.js', 'index.html'
-  , 'spreadsheet-formulas.js', 'artifacts.js', 'artifact-ui.js', 'outcome-evidence.js',
-  'memory-policy.js', 'skill-inputs.js', 'skill-revisions.js', 'skill-discovery.js',
-  'action-risk.js', 'decision-guard.js', 'desktop-direct.js', 'model-tuning.js', 'model-switching.js', 'planner-instructions.js', 'plan-quality.js', 'input-guard.js', 'scold-guard.js', 'guard-rules.js', 'guard-settings.js', 'guard-alert-window.js', 'guard-alert-preload.js', 'guard-alert.js', 'guard-alert.html', 'guard-alert.css', 'window-inspection.js', 'terminal-safety.js', 'voice-turns.js', 'voice-segments.js', 'voice-worklet.js', 'voice-test.js', 'voice-ui.js', 'layout-ui.js', 'barge-in.js', 'realtime-voice.js', 'setup-check.js',
-  'meeting-notes.js', 'meeting-notes-ui.js', 'meeting-assistant.js', 'meeting-assistant-ui.js', 'meeting-brain.js', 'meeting-join.js', 'meeting-page.js', 'meeting-service.js', 'meeting-window.js',
-  'report-answer.js', 'task-handoff.js'
-];
+// Every file of the app itself, so a new one is checked without being listed here.
+const bundledApplicationFiles = ['mcp-host.js', ...fs.readdirSync(path.join(root, 'src'), { recursive: true, withFileTypes: true })
+  .filter(item => item.isFile()).map(item => path.relative(root, path.join(item.parentPath, item.name)).replace(/\\/g, '/'))];
+if (bundledApplicationFiles.length < 100) throw new Error('The app files were not found in src.');
 for (const entry of bundledApplicationFiles) {
   if (!entries.has(entry)) throw new Error('Windows package is missing an application file: ' + entry);
-  if (!asar.extractFile(archive, entry).equals(fs.readFileSync(path.join(root, entry))))
+  if (!asar.extractFile(archive, path.normalize(entry)).equals(fs.readFileSync(path.join(root, entry))))
     throw new Error('Windows package contains a stale or damaged application file: ' + entry);
 }
 const digest = crypto.createHash('sha256').update(fs.readFileSync(installer)).digest('hex').toUpperCase();

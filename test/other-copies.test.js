@@ -1,6 +1,6 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
-const { findOtherCopies, closeCopies, offerToReplace, question } = require('../other-copies');
+const { findOtherCopies, closeCopies, offerToReplace, question } = require('../src/main/other-copies');
 const executable = 'C:\\Users\\me\\AppData\\Local\\Programs\\fluffy-scold\\Fluffy Scold.exe';
 const old = { pid: 40, file: 'C:\\Program Files\\Fluffy Scold\\Fluffy Scold.exe', version: '0.4.2.0' };
 

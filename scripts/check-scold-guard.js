@@ -7,7 +7,7 @@ const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn, execFileSync } = require('node:child_process');
-const { createScoldGuard } = require('../scold-guard');
+const { createScoldGuard } = require('../src/care/scold-guard');
 const native = path.join(__dirname, '..', 'native');
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 

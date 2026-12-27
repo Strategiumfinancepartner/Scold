@@ -2,9 +2,9 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { McpTaskManager } = require('../mcp-task-manager');
-const { registerScoldMcpTools } = require('../mcp-server');
-const { McpBridgeError } = require('../mcp-bridge');
+const { McpTaskManager } = require('../src/mcp/mcp-task-manager');
+const { registerScoldMcpTools } = require('../src/mcp/mcp-server');
+const { McpBridgeError } = require('../src/mcp/mcp-bridge');
 
 function fixture() {
   const started = [], cancelled = [], requests = [];

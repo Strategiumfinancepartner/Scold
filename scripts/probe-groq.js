@@ -4,7 +4,7 @@ const { app, safeStorage } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { performance } = require('node:perf_hooks');
-const { requestModel } = require('../model-client');
+const { requestModel } = require('../src/ai/model-client');
 if (!process.argv.includes('--live')) { console.error('Pass --live to validate the saved Groq key.'); process.exit(1); }
 app.setName('fluffy-scold');
 app.setPath('userData', path.join(app.getPath('appData'), 'fluffy-scold'));

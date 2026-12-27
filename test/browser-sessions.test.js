@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { BrowserSessions } = require('../browser-sessions');
+const { BrowserSessions } = require('../src/main/browser-sessions');
 
 function makeController() {
   const targets = new Set(['base']);

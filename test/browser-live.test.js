@@ -8,8 +8,8 @@ const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
-const { BrowserController } = require('../browser');
-const { BrowserSessions } = require('../browser-sessions');
+const { BrowserController } = require('../src/main/browser');
+const { BrowserSessions } = require('../src/main/browser-sessions');
 
 const executable = [process.env.SCOLD_TEST_BROWSER, '/opt/pw-browsers/chromium', '/usr/bin/google-chrome', '/usr/bin/chromium']
   .find(file => file && fs.existsSync(file));

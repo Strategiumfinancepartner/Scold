@@ -1,6 +1,6 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
-const { createWindowsLink, launchRequest, menuKey, types, START_NAME } = require('../windows-link');
+const { createWindowsLink, launchRequest, menuKey, types, START_NAME } = require('../src/main/windows-link');
 
 test('a file, a taskbar task or nothing is read from how Scold was opened', () => {
   assert.deepEqual(launchRequest(['Scold.exe', '--allow-file-access', '--ask-file=C:\\My files\\Plan 1.docx']), { type: 'file', path: 'C:\\My files\\Plan 1.docx' });

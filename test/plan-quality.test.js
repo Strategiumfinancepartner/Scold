@@ -1,10 +1,10 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { completeShape, refinePlan } = require('../plan-quality');
-const { buildInstructions, localTime } = require('../planner-instructions');
-const { ledgerEntry } = require('../decision-policy');
-const { canFinishDirect } = require('../outcome-evidence');
+const { completeShape, refinePlan } = require('../src/ai/plan-quality');
+const { buildInstructions, localTime } = require('../src/ai/planner-instructions');
+const { ledgerEntry } = require('../src/ai/decision-policy');
+const { canFinishDirect } = require('../src/tasks/outcome-evidence');
 const { cases } = require('../benchmarks/judgment-cases');
 const plan = (...steps) => ({ route: 'tools', reply: 'ok', continue: false, steps: steps.map(([tool, args]) => ({ tool, args })) });
 const read = ['connector_read', { name: 'gmail', query: 'from:sara' }], write = to => ['connector_write', { name: 'gmail', to, subject: 'Re', text: 'Thursday works' }];
@@ -53,6 +53,6 @@ test('the planner knows the date and hears only about connected services', () =>
   assert.equal(new Set(cases.map(item => item.id)).size, cases.length);
 });
 test('every tool a plan may use is described with its arguments', () => {
-  const { tools } = require('../plan-validation'), prompt = buildInstructions({ connectors: ['gmail'], windows: true, pluginTools: [{ name: 'sample' }] });
+  const { tools } = require('../src/ai/plan-validation'), prompt = buildInstructions({ connectors: ['gmail'], windows: true, pluginTools: [{ name: 'sample' }] });
   assert.deepEqual([...tools].filter(name => !['read_clipboard', 'edit_office_document'].includes(name) && !prompt.includes(name + '({')), []);
 });

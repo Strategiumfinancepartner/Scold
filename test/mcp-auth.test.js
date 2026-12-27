@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { defaultScopes, defaultUserDataDirectory, resolveMcpAccessPath, readOrCreateMcpAccess } = require('../mcp-auth');
+const { defaultScopes, defaultUserDataDirectory, resolveMcpAccessPath, readOrCreateMcpAccess } = require('../src/mcp/mcp-auth');
 
 test('MCP access path follows the Windows Scold profile and supports an explicit absolute path', () => {
   assert.equal(defaultUserDataDirectory({ platform: 'win32', home: 'C:\\Users\\student', env: { APPDATA: 'C:\\Users\\student\\AppData\\Roaming' } }),

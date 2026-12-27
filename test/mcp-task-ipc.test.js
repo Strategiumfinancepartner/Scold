@@ -2,8 +2,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { registerMcpTaskUpdates } = require('../mcp-task-ipc');
-const { McpTaskManager } = require('../mcp-task-manager');
+const { registerMcpTaskUpdates } = require('../src/mcp/mcp-task-ipc');
+const { McpTaskManager } = require('../src/mcp/mcp-task-manager');
 
 test('MCP task updates accept only the Scold agent renderer and persist completion', async () => {
   let handler;

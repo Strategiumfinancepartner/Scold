@@ -1,10 +1,10 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert/strict'), vm = require('node:vm'), fs = require('node:fs'), path = require('node:path');
-const { tuningFor, outputLimit, HEADROOM } = require('../model-tuning');
-const { requestModel, warmConnection } = require('../model-client');
-const { fastSettings, fastDecision } = require('../decision-models');
-const { requestDesktopDecision, parseDesktopDecision } = require('../desktop-decision');
-const DesktopActions = require('../desktop-actions'), guard = require('../decision-guard'), turns = require('../voice-turns');
+const { tuningFor, outputLimit, HEADROOM } = require('../src/ai/model-tuning');
+const { requestModel, warmConnection } = require('../src/ai/model-client');
+const { fastSettings, fastDecision } = require('../src/ai/decision-models');
+const { requestDesktopDecision, parseDesktopDecision } = require('../src/desktop/desktop-decision');
+const DesktopActions = require('../src/desktop/desktop-actions'), guard = require('../src/ai/decision-guard'), turns = require('../src/voice/voice-turns');
 const read = name => fs.readFileSync(path.join(__dirname, '..', name), 'utf8');
 
 test('each model gets only thinking controls it supports, with room to answer', () => {
@@ -108,12 +108,12 @@ test('wake phrase, voice choice and turn timing', () => {
 });
 
 test('page scripts load together and every control they wire exists', () => {
-  const html = read('index.html');
+  const html = read('src/ui/index.html');
   // The page's scripts share one scope, so a name declared twice stops the second file from loading.
   const stub = new Proxy(function () {}, { get: (_t, key) => key === Symbol.toPrimitive ? () => '' : key === Symbol.iterator ? [][Symbol.iterator] : stub, apply: () => stub, construct: () => stub, set: () => true });
   const context = vm.createContext({ document: stub, window: stub, navigator: { language: 'en', userAgent: 'Windows' }, localStorage: stub, console, Option: stub, Event: stub, requestAnimationFrame() {}, setTimeout() {}, setInterval() {}, clearTimeout() {}, clearInterval() {} });
   for (const [, file] of html.matchAll(/<script src="([^"]+)"/g)) {
-    const source = read(file);
+    const source = read(path.join('src/ui', file));
     try { vm.runInContext(source, context, { filename: file }); }
     catch (error) { assert.ok(!/already been declared/.test(error.message), file + ': ' + error.message); }
     for (const [, id] of source.matchAll(/\$\('#([\w-]+)'\)\.(?:on\w+ ?=|addEventListener)/g)) assert.ok(html.includes('id="' + id + '"'), file + ' uses missing #' + id);
@@ -123,7 +123,7 @@ test('page scripts load together and every control they wire exists', () => {
 });
 
 test('plain window commands run without a model only when one control matches', () => {
-  const { parseDirect, resolveDirect } = require('../desktop-direct');
+  const { parseDirect, resolveDirect } = require('../src/desktop/desktop-direct');
   const control = (id, role, name, height = 20) => ({ id, role, name, x: 10, y: id * 30, width: 80, height, enabled: true });
   const window = [control(0, 'Button', '&Save'), control(1, 'Edit', 'Name:'), control(2, 'Button', 'OK'), control(3, 'Button', 'OK'), control(4, 'Text', 'Help'), control(5, 'Edit', 'Text editor', 400), control(6, 'TabItem', 'View')];
   assert.deepEqual(resolveDirect('Please click the Save button.', window).actions, [{ type: 'uia_click', elementId: 0, expectedName: '&Save', x: 50, y: 10 }]);
@@ -137,13 +137,13 @@ test('plain window commands run without a model only when one control matches', 
 
 function conversation({ wake = false, talking = () => false } = {}) {
   const sent = [], plans = [], timers = [], status = {};
-  const context = vm.createContext({ console, Date, Math, Promise, ScoldVoiceTurns: turns, ScoldLocalCommands: require('../local-commands'),
+  const context = vm.createContext({ console, Date, Math, Promise, ScoldVoiceTurns: turns, ScoldLocalCommands: require('../src/tasks/local-commands'),
     setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; }, clearTimeout: id => { if (timers[id - 1]) timers[id - 1].fn = null; },
     document: { querySelector: id => id === '#voice-wake' ? { checked: wake } : id === '#voice-conversation-status' ? status : null }, $: () => status, $$: () => [], onlineVoiceSessions: new Map([['c', { talking: () => talking() }]]),
     window: { fluffy: { warmModel() {}, cancelAgentTask() {}, stopVoice: async () => {}, planTask: async payload => { plans.push(payload.prompt); return {}; } } },
     uncertainVoice: event => event.confidence < .7, reviewVoiceTranscript: async () => { sent.push('REVIEW'); }, activeAgentRun: null, activeScreenTask: null, isSubmittingTask: false,
     nativeSpeaking: false, stopNativeSpeech() {}, getActiveSpaceContext: () => '', sendTask: (text, prepared) => sent.push([text, !!prepared]), toast() {} });
-  vm.runInContext(read('voice-conversation.js') + "\nconversationVoice={id:'c',parts:[],previewId:'',preview:null};", context);
+  vm.runInContext(read('src/voice/voice-conversation.js') + "\nconversationVoice={id:'c',parts:[],previewId:'',preview:null};", context);
   const flush = async () => { for (const timer of timers.splice(0).sort((a, b) => a.ms - b.ms)) { timer.fn?.(); await 0; await 0; } };
   return { sent, plans, timers, status, flush, run: code => vm.runInContext(code, context), say: (text, extra) => context.receiveConversationVoice({ id: 'c', type: 'final', text, ...extra }) };
 }

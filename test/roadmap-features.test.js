@@ -4,10 +4,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
-const { planningSettings, isComplexTask, actionCount, distinctTargets } = require('../model-routing');
-const { explicitMemory } = require('../memory-policy');
-const { makeSuggestion } = require('../suggestions');
-const { runParallelAnalysis, validateParallelWork } = require('../parallel-analysis');
+const { planningSettings, isComplexTask, actionCount, distinctTargets } = require('../src/ai/model-routing');
+const { explicitMemory } = require('../src/tasks/memory-policy');
+const { makeSuggestion } = require('../src/ui/suggestions');
+const { runParallelAnalysis, validateParallelWork } = require('../src/ai/parallel-analysis');
 const { workspacePath, readWorkspaceHistory, readWorkspaceNotes, saveWorkspaceResult, runSteps } = require('../cloud/computer-worker');
 
 test('routing, memory and suggestions use bounded explicit inputs', () => {

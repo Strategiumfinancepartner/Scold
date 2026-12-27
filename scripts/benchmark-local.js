@@ -51,12 +51,12 @@ function percentile(values, p) {
 async function run() {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const settings = { provider: 'local', model: 'fixture', apiBase: 'http://127.0.0.1:' + server.address().port + '/v1' };
-  const previous = execFileSync('git', ['show', baseline + ':planner.js'], { cwd: root, encoding: 'utf8' });
+  const previous = execFileSync('git', ['show', baseline + ':src/ai/planner.js'], { cwd: root, encoding: 'utf8' });
   const planners = {
-    baseline: load(previous, path.join(root, 'planner-baseline-local.cjs'), settings),
-    current: load(fs.readFileSync(path.join(root, 'planner.js'), 'utf8'), path.join(root, 'planner-current-local.cjs'), settings)
+    baseline: load(previous, path.join(root, 'src/ai', 'planner-baseline-local.cjs'), settings),
+    current: load(fs.readFileSync(path.join(root, 'src/ai/planner.js'), 'utf8'), path.join(root, 'src/ai', 'planner-current-local.cjs'), settings)
   };
-  const { normalizeArtifact, renderArtifact } = require('../artifacts');
+  const { normalizeArtifact, renderArtifact } = require('../src/office/artifacts');
   const results = [];
   for (const item of cases) {
     for (const version of ['baseline', 'current']) {

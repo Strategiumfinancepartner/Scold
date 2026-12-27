@@ -1,5 +1,5 @@
 'use strict';
-const { defineTool } = require('../plugin-sdk');
+const { defineTool } = require('../src/main/plugin-sdk');
 module.exports = [
   defineTool({
     name: 'text.statistics',

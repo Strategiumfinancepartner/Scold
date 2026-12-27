@@ -25,11 +25,14 @@ if (!process.versions.electron) {
       get('demo-no').click(); const refuse = get('demo-answer').textContent.includes('Not sent');
       get('demo-tabs').children[5].click(); await wait(3600); const demo = get('demo-answer').textContent.includes('85 minutes');
       get('demo-tabs').children[2].click(); await wait(2800); const tidy = get('demo-play').textContent === 'Tidy 22 items' && get('demo-no').textContent === 'Leave it';
+      const film = scoldFilm; film.show(0, 9800); const seen = node => getComputedStyle(node).opacity === '1', sorted = document.querySelectorAll('.tick').length === 4 && [...document.querySelectorAll('.tick')].every(seen);
+      film.show(1, 10400); const sent = seen(document.querySelector('.button.plain')) && !seen(document.querySelector('.button')) && get('film-pause').textContent === 'Play'; get('film-pause').click(); const playing = get('film-pause').textContent === 'Pause';
+      scoldMeeting.show(0, 17500); const met = [...document.querySelectorAll('#call .row-item')].every(seen) && get('call-pause').textContent === 'Play';
       get('find').value = 'excel'; get('find').dispatchEvent(new Event('input')); const search = get('tasks').children.length === 1;
       get('find').value = 'zzz'; get('find').dispatchEvent(new Event('input')); const empty = !get('none').hidden;
       get('find').value = ''; get('chips').children[2].click(); const filter = [...get('tasks').children].every(row => row.textContent.includes('Email'));
       const links = [...document.querySelectorAll('a[href^="#"]')].every(link => document.querySelector(link.getAttribute('href')));
-      return { images, refuse, demo, tidy, search, empty, filter, links };
+      return { images, refuse, demo, tidy, film: sorted && sent && playing, meeting: met, search, empty, filter, links };
     })()`);
     if (!Object.values(result).every(Boolean) || errors.length) throw Error(JSON.stringify({ result, errors }));
     win.setSize(500, 700);

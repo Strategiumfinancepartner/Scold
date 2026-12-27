@@ -39,7 +39,7 @@ function createCursorOverlay({ BrowserWindow, screen, app, enabled }) {
     const x = Math.max(display.bounds.x, Math.min(display.bounds.x + display.bounds.width - 180, Math.round(point.x) - 18));
     const y = Math.max(display.bounds.y, Math.min(display.bounds.y + display.bounds.height - 85, Math.round(point.y) - 18));
     window.setBounds({ x, y, width: 180, height: 85 });
-    window.webContents.send('overlay:show', { x: point.x - x, y: point.y - y, label: action.type.replaceAll('_', ' ') });
+    window.webContents.send('overlay:show', { x: point.x - x, y: point.y - y, label: action.type.replace('uia_', '').replaceAll('_', ' ') });
     window.showInactive(); clearTimeout(timer); timer = setTimeout(hide, 1300);
   }
   return { show, hide, getWindow: () => window };

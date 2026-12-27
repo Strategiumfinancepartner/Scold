@@ -21,6 +21,24 @@ If the connection drops, Scold joins again, up to twice, and introduces itself a
 
 When the meeting ends, the notes appear in the window, with **Copy notes**, and stay under **Meeting notes** with a summary, decisions, tasks and the questions waiting for you. If the notes cannot be written, or Scold closes during the call, open **Meeting** and press **Write the notes**.
 
+## Commands during a meeting
+
+Say or type these to Scold while it is in a meeting for you. They run at once, without opening the window.
+
+| Say | What happens |
+| --- | --- |
+| "Catch me up" or "What did I miss" | Scold sums up the meeting so far |
+| "Any questions for me" | It reads the questions waiting for you |
+| "My answer is …" | It passes your answer on, if one question is waiting |
+| "Tell them …" | It speaks your message in the meeting, as a message from you |
+| "Note that …" | It adds a private note to the meeting notes. Nobody in the call hears it |
+| "Only listen" / "You can answer again" | It stops or starts answering |
+| "Leave the meeting" | It leaves and writes the notes |
+
+Anyone in the call can say "Scold, write down that …". Scold confirms with "Noted".
+
+If you are at the same PC as the call, mute yourself there first, so that the others do not hear you talking to Scold.
+
 ## What it will not do
 
 - **Pretend to be you.** Its name in the call is "Scold, AI assistant for" and your name, and it introduces itself aloud on joining. If it cannot do that, it leaves.

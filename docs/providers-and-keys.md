@@ -2,7 +2,11 @@
 
 You can save several keys for one service, and keys for several services. Scold uses the next one when a key is used up or refused, so you do not have to change models by hand.
 
-## Add keys
+## The first key
+
+When Scold opens for the first time it asks for your name, then for a key. It recognises the service from the key, tests it with one very short request and saves it only if the service accepts it. If the service is busy or you are offline, the key is saved and Scold says it could not be tested yet. Choose **Use OpenRouter or a local model** to set up one of those in Settings.
+
+## Add more keys
 
 1. Open **Settings**, then **AI**.
 2. Paste one key into **Add an API key**, or several at once separated by spaces, commas or new lines.

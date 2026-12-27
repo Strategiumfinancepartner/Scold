@@ -88,7 +88,7 @@ function registerMeetingAssistant(ipcMain, { keys, readSettings, modelKey, agent
     },
     'drop-notes': () => { if (!active()) keep(null); return true; },
     answer: value => assistant.answer(value), 'catch-up': () => assistant.catchUp(),
-    leave: () => assistant.leave(), mute: on => assistant.mute(on), say: text => assistant.say(text)
+    mark: text => assistant.mark(text), leave: () => assistant.leave(), mute: on => assistant.mute(on), say: text => assistant.say(text)
   };
   for (const [name, run] of Object.entries(handlers)) ipcMain.handle('fluffy:meeting-assistant:' + name, (_event, value) => run(value));
   return { handlers, active, stop: () => { void assistant.leave().catch(() => {}); window.stop(); } };

@@ -67,6 +67,23 @@ async function main() {
       const result = await act(app, [{ type: 'click', on: 'secretAt' }, { type: 'type', text: 'abc' }]);
       assert.match(result.error, /password field/); assert.equal(app.state().secret, 0);
     });
+    await passed('a new line is added to an open Notepad file without losing what was there', async () => {
+      const file = path.join(dir, 'kept.txt'); fs.writeFileSync(file, 'Kept line');
+      running.push(spawn('notepad.exe', [file], { stdio: 'ignore' }));
+      let handle = '';
+      for (let i = 0; i < 40 && !handle; i++) { await delay(250);
+        handle = execFileSync('powershell.exe', ['-NoProfile', '-Command', "(Get-Process notepad -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -like 'kept*' | Select-Object -First 1).MainWindowHandle"], { encoding: 'utf8' }).trim(); if (handle === '0') handle = ''; }
+      assert.ok(handle, 'Notepad did not open');
+      const bounds = JSON.parse(query(['--bounds', handle]));
+      const page = query(['--elements-window', handle, bounds.width, bounds.height]).split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line)).find(item => /^(?:document|edit)$/i.test(item.role));
+      const at = { x: Math.round(page.x + page.width / 2), y: Math.round(page.y + page.height / 2) };
+      assert.deepEqual(await act({ handle }, [{ type: 'uia_type', elementId: page.id, expectedName: page.name, text: '\nMilk', ...at }, { type: 'key', key: 'CTRL+S' }], { backgroundControl: true }), { ok: true, error: '' });
+      await delay(500); assert.equal(fs.readFileSync(file, 'utf8').replace(/\r/g, ''), 'Kept line\nMilk');
+    });
+    await passed('spoken volume and desktop commands are accepted by Windows', async () => {
+      const quick = require('../quick-actions').createQuickActions();
+      for (const [name, value] of [['volume-up'], ['volume-down'], ['volume-set', 30], ['desktop']]) assert.equal(await quick.pc(name, value), true);
+    });
     await passed('terminals need a review before typing', async () => {
       const terminal = await open('mintty', 'Terminal fixture', 40);
       assert.equal((await inspectWindow({ executable: helper, handle: terminal.handle })).terminal, true);

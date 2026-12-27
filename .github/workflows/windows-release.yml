@@ -103,15 +103,17 @@ jobs:
           body: |
             Electron desktop release for Windows.
 
-            New in 0.4.4:
-            - Meetings (new, please try a test meeting first). Send Scold to a Google Meet, Teams or Zoom call. It says it is your AI assistant, takes notes, answers when asked by name, and never agrees to anything for you. It has been tested in a pretend meeting, not yet in live calls.
-            - Scold Guard. Turn it on in Settings > Guard to be warned about a forgotten attachment, a fake sign-in page, or a remote-control app that is open while you bank. It works on this PC without AI.
-            - Better decisions on longer tasks. Scold can save several things to the same service, keeps looking before it gives up, checks its answer against what it found, and stops to ask when it should.
-            - Password managers are hidden from screen pictures, and terminal commands are always shown to you first.
-            - Report a bad AI answer from the chat or in Settings > Help.
-            - Safer dependencies: 7 known vulnerabilities fixed.
+            New in 0.4.5:
+            - A simpler start. Scold asks for your name and an AI key, tests the key, and you are ready.
+            - "Tidy up my desktop" sorts loose files into folders by what belongs together. "Put my files back" undoes it.
+            - "Free up space" finds leftovers, duplicates and large files, and removes only what you tick.
+            - Drag the cloud anywhere, or minimize Scold and keep just the cloud.
+            - Meetings by voice: "catch me up", "any questions for me", "my answer is…", "tell them…", "note that…" and "leave the meeting". Anyone in the call can say "Scold, write down that…".
+            - Quick voice commands: volume, next song, timers and reminders, show the desktop, lock the PC.
+            - Fixed: Notepad and Calculator now open on every supported Windows version, Scold can write in Notepad, and it keeps going when a window's title changes.
+            - Desktop tasks finish with a plain answer. The technical steps are folded away.
 
-            Meeting sound goes to your Gemini or Groq speech service. Scold shows this before it joins.
+            Joining meetings has been tested in a pretend meeting, not yet in a live call. Meeting sound goes to your Gemini or Groq speech service. Scold shows this before it joins.
 
             - Run `Scold-Setup.exe` on Windows 10/11 (64-bit).
             - The installer includes the native Windows helpers.

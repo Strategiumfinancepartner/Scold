@@ -64,7 +64,7 @@ Scold's differentiator should be **transparent, Windows-native control with user
 
 Scold's existing screen-control mode now has two target scopes: a selected app window or an entire selected display. The user reviews every full-display preview before it is sent to the model. The model can reason about multiple visible applications, use Alt+Tab, click/type/scroll, and take a fresh screenshot after each action batch.
 
-The user can queue a new direction while Scold is waiting for its next decision. A direction arriving while a model request is underway causes the stale plan to be discarded and a fresh decision to be requested. The user can select **Take control**, work directly in Windows, then select **Return control to Fluffy** so it re-captures and inspects the current display.
+The user can queue a new direction while Scold is waiting for its next decision. A direction arriving while a model request is underway causes the stale plan to be discarded and a fresh decision to be requested. The user can select **Take control**, work directly in Windows, then select **Return control to Scold** so it re-captures and inspects the current display.
 
 Computer tasks are checkpointed locally. If the app closes during an action batch, Scold offers **Inspect and resume** and tells the model not to repeat an uncertain action without checking the current screen. This is a checkpointed screenshot/action workflow, not a live video stream.
 

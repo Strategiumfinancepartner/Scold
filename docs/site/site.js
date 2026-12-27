@@ -2,6 +2,7 @@
 {
 const $ = id => document.getElementById(id), make = (tag, text, props = {}) => Object.assign(document.createElement(tag), { textContent: text }, props);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+for (const video of document.querySelectorAll('video')) if (calm) { video.autoplay = false; video.pause(); }
 const copy = async (button, text) => { try { await navigator.clipboard.writeText(text); button.textContent = 'Copied'; } catch { button.textContent = 'Select it'; } setTimeout(() => { button.textContent = 'Copy'; }, 1500); };
 
 $('menu').onclick = () => { const open = $('top').classList.toggle('open'); $('menu').setAttribute('aria-expanded', String(open)); };
@@ -43,10 +44,10 @@ const tasks = {
   Browser: ['Compare these two products and give me the main differences with sources.', 'Search the web for the weather this weekend.', 'Open this page and list its main points.', 'Find a song on YouTube and play it.', 'Show me the tabs that are open in Scold’s browser.', 'Find the phone number of Dr Malik in the list on this page.'],
   Email: ['What did Sara email me about this week?', 'Draft a reply that Thursday at 15:30 works.', 'Read notes.txt and email the address to Ana.', 'Find the invoice from the electricity company in Gmail.'],
   Calendar: ['Add gym tomorrow from 7 to 8 am and lunch with Omar at 1 pm.', 'What is on my calendar this week?', 'Book an hour with Lena at the first free time tomorrow after 2 pm.'],
-  Meetings: ['Join this meeting for me and take notes.', 'Turn this transcript into decisions and tasks.', 'Write a follow-up message from my last meeting notes.'],
+  Meetings: ['Join this meeting for me and take notes.', 'Catch me up.', 'Tell them I will be five minutes late.', 'Turn this transcript into decisions and tasks.', 'Write a follow-up message from my last meeting notes.'],
   Office: ['Create a Word report about our project with a summary and action items.', 'Make a five-slide presentation about healthy sleep.', 'Make a weekly budget spreadsheet with totals.', 'Create a chart from the selected range in Excel.', 'Create a PivotTable of sales by region.', 'In the selected Word file, replace “draft” with “final”.', 'Export this report as a PDF.'],
   Files: ['Read budget.txt and tell me the rent.', 'Look through these files and tell me which mention the contract.', 'Create a CSV checklist for moving house in this folder.', 'Summarise the text on my clipboard.'],
-  Windows: ['Open Notepad and write a shopping list.', 'In this window, click Save.', 'Find the setting for dark mode and turn it on.', 'Switch to the calculator and work out 18 percent of 240.', 'Scroll down until you see Contact.'],
+  Windows: ['Open Notepad and write a shopping list.', 'Set a timer for 10 minutes.', 'Volume down.', 'In this window, click Save.', 'Find the setting for dark mode and turn it on.', 'Switch to the calculator and work out 18 percent of 240.', 'Scroll down until you see Contact.'],
   'Tidy up': ['Tidy my desktop.', 'Sort my Downloads folder, but leave the photos.', 'Put my files back.', 'Free up space on my PC.', 'Delete the temp files and browser cache.', 'Find duplicate files.', 'Remove holiday-video.mp4.'],
   Routines: ['Record this workflow so I can use it again.', 'Run my weekly report skill.', 'Remember that I prefer short answers.', 'Plan only: how would you organise my Downloads folder?']
 };
@@ -54,9 +55,9 @@ let kind = 'All', every = false;
 function list() {
   const words = $('find').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const found = Object.entries(tasks).flatMap(([group, items]) => items.map(text => [group, text])).filter(([group, text]) => (kind === 'All' || kind === group) && words.every(word => (group + ' ' + text).toLowerCase().includes(word)));
-  // The unfiltered list opens with two examples of each kind.
+  // The unfiltered list opens with one example of each kind, in even rows.
   const short = kind === 'All' && !words.length && !every, seen = {};
-  const shown = short ? found.filter(([group]) => (seen[group] = (seen[group] || 0) + 1) <= 2) : found;
+  const shown = short ? found.filter(([group]) => !seen[group] && (seen[group] = 1)).slice(0, 8) : found;
   $('more').hidden = !short;
   $('tasks').replaceChildren(...shown.map(([group, text]) => { const row = make('li', ''), words = make('p', text), button = make('button', 'Copy', { type: 'button' }); words.append(make('small', group)); button.setAttribute('aria-label', 'Copy: ' + text); button.onclick = () => copy(button, text); row.append(words, button); return row; }));
   $('none').hidden = found.length > 0;

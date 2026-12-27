@@ -115,9 +115,18 @@ async function openInstalledApplication(requestedName, selectedId = '') {
     await shell.openPath(app.getPath('documents'));
     return { opened: 'File Explorer', location: app.getPath('documents') };
   }
+  // These names open the Store version on Windows 11 and the built-in one everywhere else.
+  const systemApps = { notepad: 'notepad.exe', calculator: 'calc.exe' };
+  if (systemApps[alias]) {
+    const { spawn } = require('node:child_process');
+    await new Promise((resolve, reject) => {
+      const child = spawn(systemApps[alias], [], { detached: true, windowsHide: false, stdio: 'ignore' });
+      child.once('error', () => reject(new Error('Windows could not open ' + alias + '.')));
+      child.once('spawn', () => { child.unref(); resolve(); });
+    });
+    return { opened: alias, launchRequested: true };
+  }
   const packagedApps = {
-    notepad: 'Microsoft.WindowsNotepad_8wekyb3d8bbwe!App',
-    calculator: 'Microsoft.WindowsCalculator_8wekyb3d8bbwe!App',
     word: 'Microsoft.Office.WINWORD.EXE.15',
     excel: 'Microsoft.Office.EXCEL.EXE.15',
     powerpoint: 'Microsoft.Office.POWERPNT.EXE.15'

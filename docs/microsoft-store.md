@@ -73,8 +73,8 @@ Without the three values the script builds a test package that Partner Center re
 **Notes for certification**
 
 > 1. Start Scold. A cloud appears in the corner. Click it to open the chat.
-> 2. Choose "Try a demo without a key" to see it work without an account.
-> 3. For real requests, paste an AI key in Settings > AI. A test key is supplied here: [add a key with a spending limit, and delete it after certification].
+> 2. Type any name and press Continue.
+> 3. Paste an AI key and press Continue. A test key is supplied here: [add a key with a spending limit, and delete it after certification].
 > 4. Try: "Open Calculator", then "Search the web for the capital of Peru".
 > 5. Point at an answer and choose Report to report AI content.
 > 6. Esc twice stops any task.

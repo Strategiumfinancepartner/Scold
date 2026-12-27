@@ -163,6 +163,8 @@ function hasActionableLabels(elements) {
     (item.role === 'Button' && !/^(minimize|maximize|restore|close|file|edit|view|window|help)$/i.test(item.name)));
 }
 
+// Editors mark unsaved work in the title, for example "*notes.txt - Notepad".
+const sameTitle = (a, b) => [a, b].map(title => String(title || '').replace(/^[*●•]\s*/, '')).every((title, _i, all) => title === all[0]);
 module.exports = function registerDesktop({ readSettings, modelKey, getWindows = () => ({}), showCursor = async () => {}, hideCursor = () => {},
   inputGuard = null, getPreferences = () => ({}), platform = process.platform }) {
   const captures = new Map();
@@ -597,7 +599,7 @@ module.exports = function registerDesktop({ readSettings, modelKey, getWindows =
             await verifyDesktopOutcome(settings, key, capture.image, verificationGoal, progress, capture.elements, controller.signal, undefined, payload?.taskId || '');
           if (local) statusEvidence.delete(evidenceKey);
           if (verification.complete) {
-            output = JSON.stringify({ ...proposed, summary: verification.evidence || proposed.summary });
+            output = JSON.stringify({ ...proposed, summary: String(proposed.summary || '').trim() || verification.evidence, evidence: verification.evidence });
           } else {
             const retryMessage = message + '\nThe independent check did not establish completion. Evidence: ' + verification.evidence +
               '\nUnmet requirements: ' + JSON.stringify(verification.missing) + '. Replan using the current image.';
@@ -682,7 +684,7 @@ module.exports = function registerDesktop({ readSettings, modelKey, getWindows =
       const sourceId = String(payload?.sourceId || ''), handle = sourceId.match(/^window:(\d+):/);
       if (sourceId !== capture.sourceId || !handle) throw new Error('The selected app no longer matches its approved preview.');
       return windows({ width: 1, height: 1 }).then(available => {
-        const source = available.find(item => item.id === sourceId && item.name === capture.name);
+        const source = available.find(item => item.id === sourceId && sameTitle(item.name, capture.name));
         if (!source) throw new Error('The selected window closed or changed. Choose it again before continuing.');
         return runDesktopHelper({ windowHandle: handle[1], width, height, allowTerminal,
           backgroundControl: payload?.backgroundControl === true, strictBackground: payload?.strictBackground === true,
@@ -729,7 +731,7 @@ module.exports = function registerDesktop({ readSettings, modelKey, getWindows =
           return sameTarget(review.target, findTargetForAction(review.action, target));
         } else {
           const available = await windows({ width: 1, height: 1 });
-          if (!available.some(item => item.id === capture.sourceId && item.name === capture.name)) return false;
+          if (!available.some(item => item.id === capture.sourceId && sameTitle(item.name, capture.name))) return false;
         }
         const target = findTargetForAction(review.action, await currentElements(capture));
         return sameTarget(review.target, target);
@@ -741,7 +743,8 @@ module.exports = function registerDesktop({ readSettings, modelKey, getWindows =
       statusEvidence.set(evidenceKey, { record: statusRecord, sourceId: capture.sourceId, at: Date.now() });
     }
     if (payload?.fullDesktop === true) return { count: completed, scope: 'screen', name: 'Full screen' };
-    const source = (await windows({ width: 1, height: 1 })).find(item => item.id === capture.sourceId && item.name === capture.name);
+    // Typing or opening a page often changes the title, so only the window itself is checked here.
+    const source = (await windows({ width: 1, height: 1 })).find(item => item.id === capture.sourceId);
     if (!source) throw new Error('The selected window closed after the action. Refresh targets before continuing.');
     return { count: completed, scope: 'window', windowName: source.name };
     } finally {

@@ -59,7 +59,7 @@ Then press the cloud and try one of these:
 - **It asks first** before sending, deleting or paying.
 - **Esc twice stops everything**, in any app.
 - **It never types** passwords, card numbers or codes, and password managers are hidden from it.
-- **Your data stays with you.** Chats and keys are stored on your PC, and Scold has no server of its own. Requests, and screenshots when a task needs them, go to the AI service you choose. See [privacy](docs/privacy.md).
+- **Stored on your PC.** Your chats and keys stay there, and Scold has no server of its own. Requests, and screenshots when a task needs them, go to the AI service you choose. See [privacy](docs/privacy.md).
 
 AI makes mistakes. Check anything important.
 

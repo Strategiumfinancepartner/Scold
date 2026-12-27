@@ -87,7 +87,7 @@ app.whenReady().then(async () => {
     log('on the desktop after', fs.readdirSync(desktop).join(', '));
 
     await type('#agent-input', 'Open Notepad and write a shopping list'); await delay(400); await dom('document.querySelector("#send-button").click()');
-    await delay(1500); await idle(); await delay(3000); await save('notepad');
+    await delay(1500); await idle(); await delay(3500); await save('notepad');
     log('last answer', await dom('[...document.querySelectorAll("#agent-thread > [data-role=assistant]")].at(-1).innerText'));
   } catch (error) { log('FAILED', error.stack); process.exitCode = 1; }
   if (recorder) { recorder.stdin.write('q'); await Promise.race([new Promise(resolve => recorder.on('close', resolve)), delay(15000)]); }

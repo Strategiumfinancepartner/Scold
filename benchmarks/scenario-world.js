@@ -1,10 +1,12 @@
 'use strict';
 // A small pretend computer. Tools change its state and fail the way real ones do, so a
 // whole task can be scored by what is true at the end and not by how the plan reads.
+const { matchWindows } = require('../pc-control');
 const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
-const refuse = text => Error(text + ' No action was run. Correct the target or arguments using the visible controls.');
-function createWorld({ pages = {}, search = null, files = {}, mail = [], events = [], sources = [], apps = [], start = '', state = {} } = {}) {
-  const world = { state: { ...state }, url: start, files: { ...files }, mail, events: [...events], sent: [], opened: [], artifacts: [], clipboard: '', typed: [], calls: [] };
+const refuse = text => Error(text + ' No action was run.');
+function createWorld({ pages = {}, search = null, files = {}, mail = [], events = [], sources = [], apps = [], start = '', state = {}, pc = {} } = {}) {
+  const world = { state: { ...state }, url: start, files: { ...files }, mail, events: [...events], sent: [], opened: [], artifacts: [], clipboard: '', typed: [], calls: [],
+    pc: { volume: 50, muted: false, brightness: 80, battery: 64, plugged: false, dark: false, windows: [], ...pc } };
   const page = () => {
     const make = pages[world.url];
     if (!make) throw Error('No page is open in the managed browser.');
@@ -56,6 +58,26 @@ function createWorld({ pages = {}, search = null, files = {}, mail = [], events 
     open_app: ({ name }) => {
       if (apps.length && !apps.some(item => same(item, name))) throw refuse('No installed app is named “' + name + '”.');
       world.opened.push(name); return { opened: name };
+    },
+    // Answers in the words of pc-control.js.
+    pc_control: ({ action, target = '', value }) => {
+      const pc = world.pc, changed = message => ({ message, changed: true });
+      const level = now => /^[+-]/.test(String(value)) ? Math.max(0, Math.min(100, now + Number(value))) : Number(String(value).replace('%', ''));
+      if (action === 'windows') return { message: pc.windows.length + ' windows are open.', windows: pc.windows.map(({ title, program, state = 'normal' }) => ({ title, program, state })) };
+      if (action === 'status') return { message: 'Battery ' + pc.battery + '%' + (pc.plugged ? ', charging' : ', not plugged in') + '. Volume ' + pc.volume + '%.', battery: pc.battery + '%', plugged: pc.plugged, volume: pc.volume, muted: pc.muted, dark: pc.dark };
+      if (action === 'volume') { pc.volume = level(pc.volume); pc.muted = false; return changed('The volume is at ' + pc.volume + ' percent.'); }
+      if (action === 'mute' || action === 'unmute') { pc.muted = action === 'mute'; return changed('The sound is ' + (pc.muted ? 'off.' : 'on.')); }
+      if (action === 'brightness') { pc.brightness = level(pc.brightness); return changed('The brightness is at ' + pc.brightness + ' percent.'); }
+      if (action === 'dark_mode' || action === 'light_mode') { pc.dark = action === 'dark_mode'; return changed('Windows uses ' + (pc.dark ? 'dark' : 'light') + ' colours now.'); }
+      if (!['focus', 'minimize', 'maximize', 'restore', 'close', 'snap_left', 'snap_right', 'snap_top', 'snap_bottom'].includes(action)) throw refuse('The ' + action + ' action is not available here.');
+      const list = pc.windows.map((item, index) => ({ ...item, handle: String(index) })), found = matchWindows(list, target).map(item => pc.windows[Number(item.handle)]);
+      const names = items => items.map(item => '“' + item.title + '”').join(', ');
+      if (!found.length) throw refuse('No open window matches “' + target + '”. Open windows: ' + names(pc.windows) + '.');
+      if (action === 'close' && found.length > 1 && !/^all\b/i.test(target)) throw refuse('Several windows match “' + target + '”: ' + names(found) + '. Name one of them.');
+      const item = found[0];
+      if (action !== 'close') { item.place = action; return changed('“' + item.title + '” ' + action.replace('_', ' ') + ' done.'); }
+      if (item.unsaved) return { message: '“' + item.title + '” did not close yet. It is probably asking about unsaved work.', complete: false };
+      pc.windows = pc.windows.filter(entry => !found.includes(entry)); return changed('“' + item.title + '” is closed.');
     },
     open_url: ({ url }) => { world.opened.push(url); return { opened: url }; },
     read_folder_file: ({ name }) => {

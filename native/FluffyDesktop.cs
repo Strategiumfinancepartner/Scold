@@ -53,6 +53,8 @@ public sealed class ElementHint
     public bool strictBackgroundSupported { get; set; }
     public string automationId { get; set; }
     public string help { get; set; }
+    public string state { get; set; }
+    public string value { get; set; }
     public int x { get; set; }
     public int y { get; set; }
     public int width { get; set; }
@@ -103,6 +105,16 @@ internal static class FluffyDesktop
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr window);
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr window);
+    [DllImport("user32.dll", EntryPoint = "SendMessageTimeoutW", CharSet = CharSet.Unicode)] private static extern IntPtr ReadWindowText(IntPtr window, uint message, IntPtr size, StringBuilder text, uint flags, uint timeout, out IntPtr result);
+    [DllImport("user32.dll")] private static extern bool IsZoomed(IntPtr window);
+    [DllImport("user32.dll")] private static extern bool ShowWindowAsync(IntPtr window, int command);
+    [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
+    [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
+    [StructLayout(LayoutKind.Sequential)] private struct MonitorInfo { public int size; public Rect monitor, work; public uint flags; }
+    private delegate bool MonitorVisitor(IntPtr monitor, IntPtr dc, IntPtr area, IntPtr state);
+    [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr window, uint flags);
+    [DllImport("user32.dll")] private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
+    [DllImport("user32.dll")] private static extern bool EnumDisplayMonitors(IntPtr dc, IntPtr clip, MonitorVisitor visitor, IntPtr state);
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, IntPtr processId);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
@@ -164,7 +176,8 @@ internal static class FluffyDesktop
         { "A", 65 }, { "B", 66 }, { "C", 67 }, { "F", 70 }, { "H", 72 }, { "I", 73 },
         { "L", 76 }, { "N", 78 }, { "O", 79 }, { "P", 80 }, { "R", 82 }, { "S", 83 }, { "T", 84 }, { "U", 85 }, { "W", 87 },
         { "V", 86 }, { "Y", 89 }, { "Z", 90 }, { "1", 49 }, { "2", 50 }, { "3", 51 }, { "4", 52 }, { "5", 53 },
-        { "6", 54 }, { "7", 55 }, { "8", 56 }, { "9", 57 }, { "0", 48 }, { "F4", 115 }, { "F5", 116 }, { "F6", 117 }
+        { "6", 54 }, { "7", 55 }, { "8", 56 }, { "9", 57 }, { "0", 48 }, { "F4", 115 }, { "F5", 116 }, { "F6", 117 },
+        { "SPACE", 32 }, { "INSERT", 45 }, { "DELETE", 46 }, { "WIN", 91 }, { "MENU", 93 }, { "PLUS", 187 }, { "MINUS", 189 }
     };
 
     private static bool BelongsToTarget(IntPtr window)
@@ -177,7 +190,16 @@ internal static class FluffyDesktop
             if (root == target) return true;
             root = GetWindow(root, 4);
         }
-        return false;
+        return IsPopupOfTarget(RootOf(window));
+    }
+    // Menus and drop-down lists open in windows of their own that name no owner.
+    private static readonly HashSet<string> PopupClasses = new HashSet<string> { "#32768", "ComboLBox", "Auto-Suggest Dropdown", "Xaml_WindowedPopupClass", "DropDown" };
+    private static bool IsPopupOfTarget(IntPtr window)
+    {
+        if (window == IntPtr.Zero || target == IntPtr.Zero || ProcessOf(window) != ProcessOf(target)) return false;
+        StringBuilder name = new StringBuilder(64);
+        GetClassName(window, name, name.Capacity);
+        return PopupClasses.Contains(name.ToString());
     }
     private static void Focus()
     {
@@ -340,13 +362,14 @@ internal static class FluffyDesktop
             if (parts[i] == "CTRL") modifiers.Add(17);
             else if (parts[i] == "SHIFT") modifiers.Add(16);
             else if (parts[i] == "ALT") modifiers.Add(18);
+            else if (parts[i] == "WIN") modifiers.Add(91);
             else throw new InvalidOperationException("Unsupported key modifier.");
         }
         List<Input> inputs = new List<Input>();
-        foreach (ushort mod in modifiers) inputs.Add(KeyEvent(mod, 0, 0));
-        uint flags = vk >= 33 && vk <= 40 ? 1u : 0u;
+        foreach (ushort mod in modifiers) inputs.Add(KeyEvent(mod, 0, mod == 91 ? 1u : 0u));
+        uint flags = vk >= 33 && vk <= 40 || vk == 45 || vk == 46 || vk == 91 || vk == 93 ? 1u : 0u;
         inputs.Add(KeyEvent(vk, 0, flags)); inputs.Add(KeyEvent(vk, 0, flags | 2u));
-        for (int i = modifiers.Count - 1; i >= 0; i--) inputs.Add(KeyEvent(modifiers[i], 0, 2));
+        for (int i = modifiers.Count - 1; i >= 0; i--) inputs.Add(KeyEvent(modifiers[i], 0, modifiers[i] == 91 ? 3u : 2u));
         Send(inputs.ToArray());
     }
     private static void TypeText(string text)
@@ -566,7 +589,7 @@ internal static class FluffyDesktop
             }
         }
         Console.WriteLine("{\"private\":" + Json(IsPrivate(window)) + ",\"admin\":" + Json(IsProtected(window)) +
-            ",\"terminal\":" + Json(IsTerminal(window)) + ",\"machine\":" + Json(IsMachine(window)) + ",\"areas\":[" + String.Join(",", areas.ToArray()) + "]}");
+            ",\"terminal\":" + Json(IsTerminal(window)) + ",\"machine\":" + Json(IsMachine(window)) + ",\"files\":" + Json(ProgramOf(window).Equals("explorer", StringComparison.OrdinalIgnoreCase)) + ",\"areas\":[" + String.Join(",", areas.ToArray()) + "]}");
     }
     private static void Run(DesktopAction action)
     {
@@ -640,6 +663,8 @@ internal static class FluffyDesktop
         // react. Keep a short settle window without adding 180 ms per action.
         Thread.Sleep(40);
     }
+    // Listing and finding walk the tree in the same order, so both use these limits.
+    private const int MaxVisited = 420, MaxLabels = 120, MaxWaiting = 600;
     private static AutomationElement FindAccessible(DesktopAction action)
     {
         AutomationElement root = AutomationElement.FromHandle(fullDesktop ? GetForegroundWindow() : target);
@@ -654,7 +679,9 @@ internal static class FluffyDesktop
         pending.Enqueue(root.GetUpdatedCache(cache));
         TreeWalker walker = TreeWalker.ControlViewWalker;
         int found = 0;
-        for (int visited = 0; pending.Count > 0 && visited < 160; visited++)
+        List<AutomationElement> sameName = new List<AutomationElement>();
+        string problem = "The accessible control is no longer available.";
+        for (int visited = 0; pending.Count > 0 && visited < MaxVisited; visited++)
         {
             AutomationElement element = pending.Dequeue();
             try
@@ -667,32 +694,35 @@ internal static class FluffyDesktop
                     info.BoundingRectangle.Right <= bounds.Right && info.BoundingRectangle.Bottom <= bounds.Bottom &&
                     name.Length > 0)
                 {
-                    if (found == action.elementId)
+                    string observedName = name.Length > 160 ? name.Substring(0, 160) : name;
+                    if (String.Equals(observedName, action.expectedName, StringComparison.Ordinal))
                     {
-                        string observedName = name.Length > 160 ? name.Substring(0, 160) : name;
-                        if (!String.Equals(observedName, action.expectedName, StringComparison.Ordinal))
-                            throw new InvalidOperationException("The accessible control changed after the preview. Capture it again.");
-                        if (action.x.HasValue && action.y.HasValue)
-                        {
-                            double centerX = (info.BoundingRectangle.Left + info.BoundingRectangle.Right) / 2.0;
-                            double centerY = (info.BoundingRectangle.Top + info.BoundingRectangle.Bottom) / 2.0;
-                            int imageX = (int)Math.Round((centerX - bounds.Left) * width / Math.Max(1.0, bounds.Right - bounds.Left));
-                            int imageY = (int)Math.Round((centerY - bounds.Top) * height / Math.Max(1.0, bounds.Bottom - bounds.Top));
-                            if (Math.Abs(imageX - action.x.Value) > Math.Max(100, width / 5) ||
-                                Math.Abs(imageY - action.y.Value) > Math.Max(100, height / 5))
-                                throw new InvalidOperationException("The accessible control moved after the preview. Capture it again.");
-                        }
-                        return element;
+                        bool near = IsNearPreview(info.BoundingRectangle, bounds, action);
+                        if (found == action.elementId && near) return element;
+                        if (near) sameName.Add(element);
+                        else problem = "The accessible control moved after the preview. Capture it again.";
                     }
+                    else if (found == action.elementId) problem = "The accessible control changed after the preview. Capture it again.";
                     found++;
                 }
                 AutomationElement child = walker.GetFirstChild(element, cache);
-                for (int count = 0; child != null && count < 100 && pending.Count < 250; count++)
+                for (int count = 0; child != null && count < 100 && pending.Count < MaxWaiting; count++)
                 { pending.Enqueue(child); child = walker.GetNextSibling(child, cache); }
             }
             catch (ElementNotAvailableException) { }
         }
-        throw new InvalidOperationException("The accessible control is no longer available.");
+        // Something else appeared or went away, so the numbers shifted. The one control
+        // with this exact name that is still in the same place is the one that was meant.
+        if (sameName.Count == 1 && action.x.HasValue && action.y.HasValue) return sameName[0];
+        throw new InvalidOperationException(sameName.Count > 1 ? "Several controls have this name. Capture the app again." : problem);
+    }
+    private static bool IsNearPreview(System.Windows.Rect place, Rect bounds, DesktopAction action)
+    {
+        if (!action.x.HasValue || !action.y.HasValue) return true;
+        double centerX = (place.Left + place.Right) / 2.0, centerY = (place.Top + place.Bottom) / 2.0;
+        int imageX = (int)Math.Round((centerX - bounds.Left) * width / Math.Max(1.0, bounds.Right - bounds.Left));
+        int imageY = (int)Math.Round((centerY - bounds.Top) * height / Math.Max(1.0, bounds.Bottom - bounds.Top));
+        return Math.Abs(imageX - action.x.Value) <= Math.Max(100, width / 5) && Math.Abs(imageY - action.y.Value) <= Math.Max(100, height / 5);
     }
     private static Point AccessiblePreviewPoint(AutomationElement element)
     {
@@ -881,6 +911,40 @@ internal static class FluffyDesktop
             }
         return false;
     }
+    // Whether something is switched on, chosen or open, which a small picture may not show clearly.
+    private static string StateOf(AutomationElement element, AutomationElement.AutomationElementInformation info)
+    {
+        List<string> words = new List<string>();
+        object found = element.GetCachedPropertyValue(TogglePattern.ToggleStateProperty, true);
+        if (found is ToggleState) words.Add((ToggleState)found == ToggleState.On ? "on" : (ToggleState)found == ToggleState.Off ? "off" : "partly on");
+        found = element.GetCachedPropertyValue(SelectionItemPattern.IsSelectedProperty, true);
+        if (found is bool && (bool)found) words.Add("selected");
+        found = element.GetCachedPropertyValue(ExpandCollapsePattern.ExpandCollapseStateProperty, true);
+        if (found is ExpandCollapseState && (ExpandCollapseState)found == ExpandCollapseState.Expanded) words.Add("open");
+        if (info.HasKeyboardFocus) words.Add("focused");
+        return String.Join(" ", words.ToArray());
+    }
+    private static bool HoldsText(IntPtr window)
+    {
+        StringBuilder name = new StringBuilder(128);
+        GetClassName(window, name, name.Capacity);
+        string kind = name.ToString().ToLowerInvariant();
+        return kind.Contains("combobox") || kind.Contains("edit");
+    }
+    private static string ValueOf(AutomationElement element, AutomationElement.AutomationElementInformation info, string name)
+    {
+        if (info.IsPassword || info.ControlType != ControlType.Edit && info.ControlType != ControlType.ComboBox && info.ControlType != ControlType.Spinner && info.ControlType != ControlType.Document) return "";
+        if (SensitiveWorkflowLabel.IsMatch(name)) return "";
+        string value = (element.GetCachedPropertyValue(ValuePattern.ValueProperty, true) as string ?? "").Trim();
+        // Older lists and large text boxes tell what they hold only as window text.
+        if (value.Length == 0 && info.NativeWindowHandle != 0 && HoldsText(new IntPtr(info.NativeWindowHandle)))
+        {
+            StringBuilder chosen = new StringBuilder(200);
+            IntPtr length;
+            if (ReadWindowText(new IntPtr(info.NativeWindowHandle), 0xD, new IntPtr(chosen.Capacity), chosen, 2, 300, out length) != IntPtr.Zero) value = chosen.ToString().Trim();
+        }
+        return value == name ? "" : value.Length > 120 ? value.Substring(0, 120) + "\u2026" : value;
+    }
     private static void ListElements(IntPtr window, Rect frame, int imageWidth, int imageHeight)
     {
         if (window == IntPtr.Zero || frame.Right <= frame.Left || frame.Bottom <= frame.Top || imageWidth < 1 || imageHeight < 1)
@@ -902,10 +966,15 @@ internal static class FluffyDesktop
         cache.Add(AutomationElement.AutomationIdProperty);
         cache.Add(AutomationElement.HelpTextProperty);
         cache.Add(AutomationElement.NativeWindowHandleProperty);
+        cache.Add(AutomationElement.HasKeyboardFocusProperty);
+        cache.Add(TogglePattern.ToggleStateProperty);
+        cache.Add(SelectionItemPattern.IsSelectedProperty);
+        cache.Add(ExpandCollapsePattern.ExpandCollapseStateProperty);
+        cache.Add(ValuePattern.ValueProperty);
         pending.Enqueue(root.GetUpdatedCache(cache));
         JavaScriptSerializer serializer = new JavaScriptSerializer();
         TreeWalker walker = TreeWalker.ControlViewWalker;
-        for (int visited = 0; pending.Count > 0 && visited < 160 && hints.Count < 60; visited++)
+        for (int visited = 0; pending.Count > 0 && visited < MaxVisited && hints.Count < MaxLabels; visited++)
         {
             AutomationElement element = pending.Dequeue();
             try
@@ -925,13 +994,14 @@ internal static class FluffyDesktop
                         enabled = info.IsEnabled, strictBackgroundSupported = SupportsStrictBackground(info),
                         automationId = (info.AutomationId ?? "").Substring(0, Math.Min(100, (info.AutomationId ?? "").Length)),
                         help = (info.HelpText ?? "").Substring(0, Math.Min(160, (info.HelpText ?? "").Length)),
+                        state = StateOf(element, info), value = ValueOf(element, info, name),
                         x = x, y = y, width = w, height = h });
                     // Stream useful labels immediately so a slow tree can return a partial result.
                     Console.WriteLine(serializer.Serialize(hints[hints.Count - 1]));
                     Console.Out.Flush();
                 }
                 AutomationElement child = walker.GetFirstChild(element, cache);
-                for (int count = 0; child != null && count < 100 && pending.Count < 250; count++)
+                for (int count = 0; child != null && count < 100 && pending.Count < MaxWaiting; count++)
                 {
                     pending.Enqueue(child);
                     child = walker.GetNextSibling(child, cache);
@@ -939,6 +1009,46 @@ internal static class FluffyDesktop
             }
             catch (ElementNotAvailableException) { }
             catch (InvalidOperationException) { }
+        }
+    }
+    // A window's own picture leaves out its dialogs, menus and drop-down lists. Add those in
+    // front of it, or Scold would keep working behind a question it cannot see.
+    private static void DrawOpenDialogs(Bitmap picture, Rect outer)
+    {
+        List<IntPtr> open = new List<IntPtr>();
+        bool inFront = true;
+        EnumWindows(delegate(IntPtr item, IntPtr state)
+        {
+            if (item == target) inFront = false;
+            else if (inFront && open.Count < 12 && IsWindowVisible(item) && !IsIconic(item) && BelongsToTarget(item) && !IsPrivate(item)) open.Add(item);
+            return true;
+        }, IntPtr.Zero);
+        for (int i = open.Count - 1; i >= 0; i--)
+        {
+            int cloaked = 0;
+            uint affinity;
+            Rect place, seen;
+            if (DwmGetWindowAttribute(open[i], 14, out cloaked, 4) == 0 && cloaked != 0) continue;
+            if (GetWindowDisplayAffinity(open[i], out affinity) && affinity != 0) continue;
+            if (!GetWindowRect(open[i], out place)) continue;
+            int w = place.Right - place.Left, h = place.Bottom - place.Top;
+            if (w < 8 || h < 8 || w > 8192 || h > 8192 || (long)w * h > 32000000) continue;
+            if (DwmGetWindowAttribute(open[i], 9, out seen, Marshal.SizeOf(typeof(Rect))) != 0 || seen.Right <= seen.Left || seen.Bottom <= seen.Top) seen = place;
+            using (Bitmap part = new Bitmap(w, h, PixelFormat.Format24bppRgb))
+            {
+                bool drawn = false;
+                using (Graphics graphics = Graphics.FromImage(part))
+                {
+                    IntPtr dc = graphics.GetHdc();
+                    try { drawn = PrintWindow(open[i], dc, 2) || PrintWindow(open[i], dc, 0); }
+                    finally { graphics.ReleaseHdc(dc); }
+                }
+                // A shadow or an empty layer has nothing to show.
+                if (!drawn || !HasDetail(part)) continue;
+                using (Graphics graphics = Graphics.FromImage(picture))
+                    graphics.DrawImage(part, new Rectangle(seen.Left - outer.Left, seen.Top - outer.Top, seen.Right - seen.Left, seen.Bottom - seen.Top),
+                        new Rectangle(seen.Left - place.Left, seen.Top - place.Top, seen.Right - seen.Left, seen.Bottom - seen.Top), GraphicsUnit.Pixel);
+            }
         }
     }
     private static void CaptureWindow(string value)
@@ -970,6 +1080,7 @@ internal static class FluffyDesktop
                 rendered = false;
             }
             if (!rendered) throw new InvalidOperationException("The selected app did not provide a window image.");
+            DrawOpenDialogs(original, outer);
             Rect frame = Bounds();
             int left = Math.Max(0, frame.Left - outer.Left), top = Math.Max(0, frame.Top - outer.Top);
             int right = Math.Min(w, frame.Right - outer.Left), bottom = Math.Min(h, frame.Bottom - outer.Top);
@@ -1089,6 +1200,170 @@ internal static class FluffyDesktop
             Automation.RemoveAutomationPropertyChangedEventHandler(root, changed);
         }
     }
+    private static string TitleOf(IntPtr window)
+    {
+        StringBuilder title = new StringBuilder(260);
+        GetWindowText(window, title, title.Capacity);
+        return title.ToString().Trim();
+    }
+    private static string LookOf(IntPtr window) { return IsIconic(window) ? "minimized" : IsZoomed(window) ? "maximized" : "normal"; }
+    // The windows a person would see on the taskbar, front to back.
+    private static List<IntPtr> OpenWindows()
+    {
+        List<IntPtr> found = new List<IntPtr>();
+        EnumWindows(delegate(IntPtr item, IntPtr state)
+        {
+            int style = GetWindowLong(item, -20), cloaked = 0;
+            bool onTaskbar = (style & 0x40000) != 0 || GetWindow(item, 4) == IntPtr.Zero && (style & 0x80) == 0;
+            if (!IsWindowVisible(item) || !onTaskbar || TitleOf(item).Length == 0) return true;
+            if (DwmGetWindowAttribute(item, 14, out cloaked, 4) == 0 && cloaked != 0) return true;
+            StringBuilder name = new StringBuilder(64);
+            GetClassName(item, name, name.Capacity);
+            if (name.ToString() == "Progman" || name.ToString() == "WorkerW" || IsPrivate(item)) return true;
+            found.Add(item);
+            return found.Count < 80;
+        }, IntPtr.Zero);
+        return found;
+    }
+    private static void ListWindows()
+    {
+        JavaScriptSerializer serializer = new JavaScriptSerializer();
+        IntPtr front = GetForegroundWindow();
+        List<object> rows = new List<object>();
+        foreach (IntPtr item in OpenWindows())
+            rows.Add(new { handle = item.ToInt64().ToString(), title = TitleOf(item), program = ProgramOf(item), state = LookOf(item), front = item == front });
+        Console.WriteLine(serializer.Serialize(rows));
+    }
+    private static void WaitFor(Func<bool> ready, int milliseconds)
+    {
+        for (int waited = 0; waited < milliseconds && !ready(); waited += 25) Thread.Sleep(25);
+    }
+    private static void Place(Rectangle area)
+    {
+        if (IsIconic(target) || IsZoomed(target)) { ShowWindowAsync(target, 9); WaitFor(delegate { return !IsIconic(target) && !IsZoomed(target); }, 1500); }
+        // Windows counts an invisible border as part of a window, so it is added back around the visible area.
+        Rect whole, seen;
+        if (!GetWindowRect(target, out whole)) throw new InvalidOperationException("The window has no bounds.");
+        if (DwmGetWindowAttribute(target, 9, out seen, Marshal.SizeOf(typeof(Rect))) != 0 || seen.Right <= seen.Left) seen = whole;
+        int left = seen.Left - whole.Left, top = seen.Top - whole.Top, right = whole.Right - seen.Right, bottom = whole.Bottom - seen.Bottom;
+        if (!SetWindowPos(target, IntPtr.Zero, area.Left - left, area.Top - top, area.Width + left + right, area.Height + top + bottom, 0x14))
+            throw new InvalidOperationException("Windows did not move this window.");
+        Thread.Sleep(60);
+    }
+    private static Rectangle WorkArea(IntPtr monitor)
+    {
+        MonitorInfo info = new MonitorInfo();
+        info.size = Marshal.SizeOf(typeof(MonitorInfo));
+        if (!GetMonitorInfo(monitor, ref info)) throw new InvalidOperationException("Windows could not find that display.");
+        return Rectangle.FromLTRB(info.work.Left, info.work.Top, info.work.Right, info.work.Bottom);
+    }
+    private static void ControlWindow(string handle, string action)
+    {
+        long value;
+        if (!Int64.TryParse(handle, out value) || value <= 0) throw new InvalidOperationException("Invalid window.");
+        target = new IntPtr(value);
+        if (!IsWindow(target) || !IsWindowVisible(target)) throw new InvalidOperationException("That window is no longer open.");
+        RequireAllowed(target, false);
+        string title = TitleOf(target);
+        if (action == "minimize") { ShowWindowAsync(target, 6); WaitFor(delegate { return IsIconic(target); }, 2000); if (!IsIconic(target)) throw new InvalidOperationException("This window cannot be minimised."); }
+        else if (action == "maximize") { ShowWindowAsync(target, 3); WaitFor(delegate { return IsZoomed(target); }, 2000); if (!IsZoomed(target)) throw new InvalidOperationException("This window cannot be maximised."); Focus(); }
+        else if (action == "restore") { ShowWindowAsync(target, 9); WaitFor(delegate { return !IsIconic(target); }, 2000); Focus(); }
+        else if (action == "focus") { if (IsIconic(target)) { ShowWindowAsync(target, 9); WaitFor(delegate { return !IsIconic(target); }, 2000); } Focus(); }
+        else if (action == "left" || action == "right" || action == "top" || action == "bottom")
+        {
+            Rectangle work = WorkArea(MonitorFromWindow(target, 2));
+            int halfWidth = work.Width / 2, halfHeight = work.Height / 2;
+            Place(action == "left" ? new Rectangle(work.Left, work.Top, halfWidth, work.Height) : action == "right" ? new Rectangle(work.Left + halfWidth, work.Top, work.Width - halfWidth, work.Height)
+                : action == "top" ? new Rectangle(work.Left, work.Top, work.Width, halfHeight) : new Rectangle(work.Left, work.Top + halfHeight, work.Width, work.Height - halfHeight));
+            Focus();
+        }
+        else if (action == "next-display")
+        {
+            List<IntPtr> displays = new List<IntPtr>();
+            EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, delegate(IntPtr monitor, IntPtr dc, IntPtr area, IntPtr state) { displays.Add(monitor); return true; }, IntPtr.Zero);
+            if (displays.Count < 2) throw new InvalidOperationException("Only one display is connected.");
+            bool wasFull = IsZoomed(target);
+            Rectangle work = WorkArea(displays[(displays.IndexOf(MonitorFromWindow(target, 2)) + 1) % displays.Count]);
+            Place(new Rectangle(work.Left + work.Width / 8, work.Top + work.Height / 8, work.Width * 3 / 4, work.Height * 3 / 4));
+            if (wasFull) { ShowWindowAsync(target, 3); WaitFor(delegate { return IsZoomed(target); }, 2000); }
+            Focus();
+        }
+        else if (action == "close")
+        {
+            // The same request as the X button, so an app can still ask about unsaved work.
+            PostMessage(target, 0x10, IntPtr.Zero, IntPtr.Zero);
+            WaitFor(delegate { return !IsWindow(target) || !IsWindowVisible(target); }, 3000);
+        }
+        else throw new InvalidOperationException("Unsupported window action.");
+        bool open = IsWindow(target) && IsWindowVisible(target);
+        Console.WriteLine(new JavaScriptSerializer().Serialize(new { title = title, open = open, state = open ? LookOf(target) : "closed" }));
+    }
+
+    private const string ThemeKey = @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
+    private static bool IsDark() { object light = Microsoft.Win32.Registry.GetValue(ThemeKey, "AppsUseLightTheme", 1); return light is int && (int)light == 0; }
+    private static void SetTheme(string look)
+    {
+        if (look != "dark" && look != "light") throw new InvalidOperationException("Unsupported theme.");
+        foreach (string name in new string[] { "AppsUseLightTheme", "SystemUsesLightTheme" })
+            Microsoft.Win32.Registry.SetValue(ThemeKey, name, look == "light" ? 1 : 0, Microsoft.Win32.RegistryValueKind.DWord);
+        IntPtr result;
+        // Tells the taskbar and open apps to redraw in the new colours.
+        SendMessageTimeout(new IntPtr(0xFFFF), 0x1A, IntPtr.Zero, "ImmersiveColorSet", 2, 200, out result);
+        Console.WriteLine("{\"dark\":" + Json(IsDark()) + "}");
+    }
+    [StructLayout(LayoutKind.Sequential)] private struct PowerStatus { public byte plugged, flags, percent, saver; public int seconds, fullSeconds; }
+    [DllImport("kernel32.dll")] private static extern bool GetSystemPowerStatus(out PowerStatus status);
+    [DllImport("powrprof.dll")] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SetSuspendState([MarshalAs(UnmanagedType.I1)] bool hibernate, [MarshalAs(UnmanagedType.I1)] bool force, [MarshalAs(UnmanagedType.I1)] bool noWake);
+    private static void ReportPower()
+    {
+        PowerStatus status;
+        if (!GetSystemPowerStatus(out status)) throw new InvalidOperationException("Windows did not report the battery.");
+        bool battery = (status.flags & 128) == 0 && status.percent <= 100;
+        Console.WriteLine("{\"battery\":" + (battery ? status.percent.ToString() : "null") + ",\"plugged\":" + Json(status.plugged == 1) +
+            ",\"minutes\":" + (battery && status.seconds > 0 ? (status.seconds / 60).ToString() : "null") + ",\"dark\":" + Json(IsDark()) + "}");
+    }
+
+    [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] private class AudioDevices { }
+    [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IAudioDevices { int Unused(); [PreserveSig] int GetDefaultAudioEndpoint(int flow, int role, out IAudioDevice device); }
+    [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IAudioDevice { [PreserveSig] int Activate(ref Guid id, int context, IntPtr options, [MarshalAs(UnmanagedType.IUnknown)] out object found); }
+    [ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IAudioLevel
+    {
+        int A(); int B(); int C(); int D();
+        [PreserveSig] int SetLevel(float level, IntPtr context);
+        int E();
+        [PreserveSig] int GetLevel(out float level);
+        int F(); int G(); int H(); int I();
+        [PreserveSig] int SetMute([MarshalAs(UnmanagedType.Bool)] bool mute, IntPtr context);
+        [PreserveSig] int GetMute([MarshalAs(UnmanagedType.Bool)] out bool mute);
+    }
+    private static void ControlSound(string change)
+    {
+        IAudioDevice device;
+        object found = null;
+        Guid id = typeof(IAudioLevel).GUID;
+        if (((IAudioDevices)new AudioDevices()).GetDefaultAudioEndpoint(0, 1, out device) != 0 || device.Activate(ref id, 23, IntPtr.Zero, out found) != 0)
+            throw new InvalidOperationException("No speakers or headphones are connected.");
+        IAudioLevel sound = (IAudioLevel)found;
+        float level;
+        bool mute;
+        if (sound.GetLevel(out level) != 0 || sound.GetMute(out mute) != 0) throw new InvalidOperationException("Windows did not report the volume.");
+        int now = (int)Math.Round(level * 100), wanted;
+        if (change == "mute" || change == "unmute") sound.SetMute(change == "mute", IntPtr.Zero);
+        else if (change != "get")
+        {
+            bool relative = change.StartsWith("+") || change.StartsWith("-");
+            if (!Int32.TryParse(change.TrimStart('+'), out wanted)) throw new InvalidOperationException("Unsupported volume.");
+            wanted = Math.Max(0, Math.Min(100, relative ? now + wanted : wanted));
+            sound.SetLevel(wanted / 100f, IntPtr.Zero);
+            // Someone who asks for sound expects to hear it.
+            if (mute && wanted > 0) sound.SetMute(false, IntPtr.Zero);
+        }
+        sound.GetLevel(out level); sound.GetMute(out mute);
+        Console.WriteLine("{\"volume\":" + (int)Math.Round(level * 100) + ",\"muted\":" + Json(mute) + "}");
+    }
     private static int Main(string[] args)
     {
         Console.OutputEncoding = new UTF8Encoding(false);
@@ -1108,6 +1383,16 @@ internal static class FluffyDesktop
                 int left = Int32.Parse(args[2]), top = Int32.Parse(args[3]);
                 InspectWindows(new IntPtr(Int64.Parse(args[1])), new Rect { Left = left, Top = top,
                     Right = checked(left + Int32.Parse(args[4])), Bottom = checked(top + Int32.Parse(args[5])) });
+                return 0;
+            }
+            if (args.Length == 1 && args[0] == "--windows") { ListWindows(); return 0; }
+            if (args.Length == 3 && args[0] == "--window") { ControlWindow(args[1], args[2]); return 0; }
+            if (args.Length == 2 && args[0] == "--sound") { ControlSound(args[1]); return 0; }
+            if (args.Length == 2 && args[0] == "--theme") { SetTheme(args[1]); return 0; }
+            if (args.Length == 1 && args[0] == "--power") { ReportPower(); return 0; }
+            if (args.Length == 1 && args[0] == "--sleep")
+            {
+                if (!SetSuspendState(false, false, false)) throw new InvalidOperationException("Windows did not let this PC sleep.");
                 return 0;
             }
             if (args.Length == 2 && args[0] == "--capture") { CaptureWindow(args[1]); return 0; }

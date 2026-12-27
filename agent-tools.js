@@ -81,7 +81,7 @@ const MAX_TASK_ROUNDS = 24;
 function parseAgentPlan(raw) {
   const plan = JSON.parse(String(raw || '').trim().replace(/^\x60{3}(?:json)?\s*/i, '').replace(/\s*\x60{3}$/, ''));
   const allowed = ['research_sources', 'parallel_analyze', 'create_artifact', 'pick_file', 'pick_folder', 'read_folder_file', 'write_folder_file', 'create_folder_artifact', 'read_clipboard', 'write_clipboard', 'pick_office_document', 'read_office_document', 'edit_office_document', 'save_office_document', 'open_app', 'open_url', 'open_meeting', 'browser_search', 'browser_navigate', 'browser_read_page', 'browser_click', 'browser_type', 'browser_press_key', 'browser_media', 'browser_youtube_play', 'browser_tabs', 'browser_start'];
-  allowed.push('virtual_machine', 'attend_meeting', 'tidy_files', 'free_space', 'parallel_work', 'connector_read', 'connector_write', 'plugin_run', 'find_apps', 'pick_open_file', 'open_folder_file', 'browser_scroll');
+  allowed.push('pc_control', 'virtual_machine', 'attend_meeting', 'tidy_files', 'free_space', 'parallel_work', 'connector_read', 'connector_write', 'plugin_run', 'find_apps', 'pick_open_file', 'open_folder_file', 'browser_scroll');
   if (!Array.isArray(plan.steps) || plan.steps.length > 5 || plan.steps.some(step => !allowed.includes(step.tool) || !step.args || typeof step.args !== 'object')) {
     throw new Error('The model returned an unusable plan. Try again.');
   }
@@ -92,6 +92,13 @@ function parseAgentPlan(raw) {
   }
   plan.route = route;
   return plan;
+}
+function describePcControl({ action, target, value } = {}) {
+  const name = target && !/^(?:current|this|it)$/i.test(target) ? target : 'this window';
+  return { windows: 'See which windows are open', status: 'Check this PC', focus: 'Switch to ' + name, minimize: 'Minimise ' + name, maximize: 'Maximise ' + name, restore: 'Restore ' + name, close: 'Close ' + name,
+    snap_left: 'Put ' + name + ' on the left', snap_right: 'Put ' + name + ' on the right', snap_top: 'Put ' + name + ' at the top', snap_bottom: 'Put ' + name + ' at the bottom', next_display: 'Move ' + name + ' to the next display',
+    volume: 'Set the volume to ' + value, mute: 'Turn the sound off', unmute: 'Turn the sound on', brightness: 'Set the brightness to ' + value, dark_mode: 'Turn on dark mode', light_mode: 'Turn on light mode', settings: 'Open Windows settings' + (target ? ' for ' + target : ''),
+    show_desktop: 'Show the desktop', lock: 'Lock this PC', sleep: 'Put this PC to sleep', shut_down: 'Shut down this PC', restart: 'Restart this PC', cancel_shutdown: 'Cancel the shutdown' }[action] || 'Control this PC';
 }
 function describeAgentStep(step) {
   const a = step.args;
@@ -109,6 +116,7 @@ function describeAgentStep(step) {
     edit_office_document: 'Edit the selected Office file', save_office_document: 'Save the selected Office file',
     open_url: 'Open ' + (a.url || 'web page'),
     attend_meeting: 'Send Scold to the meeting',
+    pc_control: describePcControl(a),
     virtual_machine: a.action === 'start' ? 'Start the virtual machine ' + (a.name || '') : 'Look for virtual machines',
     tidy_files: a.undo ? 'Put the tidied files back' : 'Tidy ' + (a.folder === 'downloads' ? 'the Downloads folder' : 'the desktop'),
     free_space: a.remove?.length || a.names?.length ? 'Remove what you asked for' : 'Find what can be removed from this PC',
@@ -496,7 +504,7 @@ async function runAgentTask(text, history, answer, mode, officeContext = null, r
   delete answer.dataset.private;
   const workspaceContext = resumeCheckpoint?.workspaceContext || (typeof getActiveSpaceContext === 'function' ? getActiveSpaceContext() : '');
   const observations = resumeCheckpoint ? (resumeCheckpoint.observations || []).slice(-10) :
-    (officeContext ? ['Selected Office file (' + officeContext.kind + '): ' + officeContext.name + '\n' + officeContext.text] : []);
+    (officeContext ? [(officeContext.kind === 'file' ? 'Selected file: ' : 'Selected Office file (' + officeContext.kind + '): ') + officeContext.name + '\n' + officeContext.text] : []);
   const run = {
     stopped: false, resolveChoice: null, voicePlan,
     taskId: mcpTask?.taskId || resumeCheckpoint?.taskId || (window.crypto?.randomUUID?.() || ('task-' + Date.now() + '-' + Math.random().toString(36).slice(2))),
@@ -621,7 +629,8 @@ async function runAgentTask(text, history, answer, mode, officeContext = null, r
       const prepared = round === 0 && voicePlan ? await voicePlan.catch(() => null) : null;
       if (run.stopped) break;
       run.early = []; run.acceptEarly = !prepared;
-      const response = prepared || await window.fluffy.planTask({
+      let response;
+      try { response = prepared || await window.fluffy.planTask({
         taskId: run.taskId,
         prompt: text,
         history: run.history,
@@ -632,8 +641,15 @@ async function runAgentTask(text, history, answer, mode, officeContext = null, r
         verifyCompletion: verifying,
         recovery: recovering,
         ledger: run.ledger, selectedDesktopTarget: $('#screen-window-select')?.value || '',
-        selectedOfficeKind: officeContext?.kind || ''
-      });
+        selectedOfficeKind: officeContext && officeContext.kind !== 'file' ? officeContext.kind : ''
+      }); } catch (error) {
+        const note = run.stopped ? '' : globalThis.ScoldHandoff?.refusedPlan?.(error, observations);
+        if (!note) throw error;
+        await reconcileEarlySteps(run, { steps: [] }, observations);
+        observations.push(note); recovering = true; verifying = false;
+        stage.textContent = 'That step cannot run. I’ll take another way.';
+        continue;
+      }
       if (run.stopped) break;
       const parsed = parseAgentPlan(response.output), plan = globalThis.ScoldHandoff?.readPageFirst(parsed, text, observations) || parsed;
       await reconcileEarlySteps(run, plan, observations);
@@ -861,6 +877,15 @@ async function runAgentTask(text, history, answer, mode, officeContext = null, r
           const done = await (step.tool === 'tidy_files' ? care.tidy(stage, step.args, run) : care.free(stage, step.args, run, text));
           if (!done) { declineStep(run); break; }
           terminalOutcome = done.message; directTool = step.tool; result = JSON.stringify(done);
+        } else if (step.tool === 'pc_control') {
+          const { action } = step.args, risk = globalThis.ScoldActionRisk;
+          const kind = ['shut_down', 'restart'].includes(action) ? 'power' : action === 'close' && !risk.asksToClose(text) ? 'close' : null;
+          if (!await approveIrreversible(stage, run, kind, describePcControl(step.args))) { declineStep(run); break; }
+          const done = await window.fluffy.pcControl(step.args);
+          // Window titles can name private things, so they are reviewed like other content.
+          if (action === 'windows' && !await reviewObservation(answer, 'Open windows:\n' + done.windows.map(item => item.title).join('\n'), response.provider, run)) { run.stopped = true; break; }
+          const outcome = document.createElement('p'); outcome.className = 'tool-result'; outcome.textContent = done.message; stage.append(outcome);
+          terminalOutcome = done.message; directTool = step.tool; result = JSON.stringify(done);
         } else if (step.tool === 'virtual_machine') {
           const found = step.args.action === 'start' ? await window.fluffy.startVirtualMachine(step.args.name) : await window.fluffy.virtualMachines();
           const outcome = document.createElement('p'); outcome.className = 'tool-result';
@@ -1015,7 +1040,10 @@ async function runAgentTask(text, history, answer, mode, officeContext = null, r
         if (evidence) result += '\nObserved evidence: ' + evidence;
         if (policy) run.ledger.push(policy.ledgerEntry(step, batchFailed ? 'failed' : 'completed', false, repeatable));
         record((batchFailed ? 'Needs review ' : 'Completed ') + describeAgentStep(step));
+        const handoff = globalThis.ScoldHandoff, seenBefore = policy?.isReadOnly(step) ? handoff?.sameAgain?.(describeAgentStep(step), result, observations) : '';
         observations.push(describeAgentStep(step) + ': ' + result);
+        const note = policy?.isReadOnly(step) ? seenBefore : handoff?.wayIsClear?.(observations);
+        if (note) observations.push(note);
         hasExecuted = true;
         lastBatch.add(JSON.stringify(step));
         run.currentStep = '';

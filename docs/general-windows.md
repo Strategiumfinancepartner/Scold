@@ -11,7 +11,7 @@ Use natural language, such as “Open Paint” or “Find Visual Studio Code and
 1. The planner uses a connected tool when it directly fits the goal, or discovers and opens an installed app.
 2. For visible app work, Scold suggests a window by its title when the match is unique. The user selects the window and starts the desktop task.
 3. Scold previews the selected window locally. The user approves sharing the preview, and can choose to share fresh previews of that same target for the task.
-4. When the next part requires a different app or separate dialog, Scold saves progress and offers a window handoff. Selecting the next window starts a fresh preview and sharing approval. The full goal, recorded progress and relevant handoff text carry forward. The handoff panel lets the user inspect and omit carried text.
+4. Dialogs, menus and drop-down lists of the selected app are part of its preview. When the next part requires a different app, Scold saves progress and offers a window handoff. Selecting the next window starts a fresh preview and sharing approval. The full goal, recorded progress and relevant handoff text carry forward. The handoff panel lets the user inspect and omit carried text.
 5. Scold checks the requested outcome against the current observation. Interrupted handoffs can be resumed from the saved task.
 
 For example, ask Scold to open a document, summarize it, then put the summary in a spreadsheet. A file can be opened with its Windows association through the file picker or from the selected folder. Use the window picker to choose the document and spreadsheet windows as needed.
@@ -25,6 +25,10 @@ In foreground control, Scold can select a unique exact phrase in a text control 
 Named containers that expose Windows ScrollPattern can also be scrolled in foreground control. Scold checks the scroll position afterward and reports when the container cannot move. Strict background mode does not support this action. Run `node scripts/smoke-accessible-scroll.js --live` after building the helper to check it against a disposable Windows list.
 
 When a visible operation is still loading, Scold can wait and capture a fresh view after 1, 2 and 4 seconds. Stop and redirect remain available during the wait. If loading persists, Scold pauses for inspection. Automatic sharing follows the existing selection for the current window.
+
+Some windows never stand still, such as one with a video. After two tries Scold works in them anyway: named controls and keys are used as usual, and a click runs only if the picture right around it has not changed.
+
+For windows, sound, brightness, colours, Settings pages, lock and sleep, Scold asks Windows directly instead of looking at the screen. See the [commands](workflows.md#quick-voice-commands).
 
 During analysis, Scold also checks small clusters of changed pixels in its local frame sample. This can detect a compact dialog or control change even when most of the window is unchanged. Isolated sample noise is ignored. A changed preview is checked again before input is dispatched. Small or low-contrast changes can still escape detection.
 

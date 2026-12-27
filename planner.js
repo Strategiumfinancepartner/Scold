@@ -5,7 +5,6 @@ const { assessRisk, fastDecision, fastSettings, roleSettings } = require('./deci
 const { validatePlan: checkPlan } = require('./plan-validation');
 const { completeShape, refinePlan } = require('./plan-quality');
 const { buildInstructions, localTime } = require('./planner-instructions');
-const validatePlan = (output, ...rest) => checkPlan(completeShape(output), ...rest);
 const { runParallelAnalysis } = require('./parallel-analysis');
 const { DecisionCache } = require('./decision-cache');
 const { partialChatReply, completedSteps } = require('./model-stream');
@@ -185,6 +184,8 @@ function registerPlanner({ readSettings, modelKey, getMemoryContext = () => '', 
       // What this task is about decides which longer rules are sent.
       task: [prompt, ...(payload?.history || []).slice(-4).filter(item => item?.role === 'user').map(item => item.content), ...(payload?.ledger || []).map(entry => entry?.tool), ...(payload?.observations || []).map(item => String(item).slice(0, 300))].join('\n').slice(0, 20000) });
     const ledger = cleanLedger(payload?.ledger);
+    const browsing = !payload?.selectedDesktopTarget && ledger.some(entry => /^browser_/.test(entry.tool) && entry.status === 'completed');
+    const validatePlan = (output, ...rest) => checkPlan(completeShape(output, { browsing }), ...rest);
     let history = (Array.isArray(payload?.history) ? payload.history : []).slice(-12).map(item => ({
       role: item.role === 'assistant' ? 'assistant' : 'user',
       content: String(item.content || '').slice(0, 8000)
@@ -192,7 +193,8 @@ function registerPlanner({ readSettings, modelKey, getMemoryContext = () => '', 
     let observations = (Array.isArray(payload?.observations) ? payload.observations : []).slice(-12)
       .map(item => compactPageObservation(item, 12000) ?? String(item).slice(0, 12000));
     if (settings.provider === 'groq') {
-      history = recentContext(history, 14000, 4000);
+      // Older conversation gives way first, so longer instructions never push the request over the limit.
+      history = recentContext(history, Math.max(6000, Math.min(14000, 25000 - instructions.length)), 4000);
       observations = recentContext(observations, 14000, 4000);
     }
     const skillMatch = prompt.match(/^\/skill\s+([^\n]+?)(?:\s+--\s+([\s\S]*))?$/i);
@@ -306,7 +308,7 @@ function registerPlanner({ readSettings, modelKey, getMemoryContext = () => '', 
             { role: 'user', content: 'Correct the invalid plan for the original request. Return JSON only.' }],
           null, controller.signal, { responseFormat: 'json', deadlineMs: 30000, task: 'plan-repair', taskId });
       }
-      const refine = value => refinePlan(validatePlan(value, prompt, hasArtifactContext), { connected, ledger, planOnly, verifying: payload?.verifyCompletion === true });
+      const refine = value => refinePlan(validatePlan(value, prompt, hasArtifactContext), { connected, ledger, planOnly, verifying: payload?.verifyCompletion === true && payload?.recovery !== true });
       {
         let assessment = assessPlan(refine(output), ledger);
         if (!assessment.accepted) {
@@ -316,7 +318,7 @@ function registerPlanner({ readSettings, modelKey, getMemoryContext = () => '', 
               { role: 'user', content: 'Decision checks: ' + assessment.problems.join(' ') }],
             null, controller.signal, { responseFormat: 'json', maxOutputTokens, deadlineMs: 20000, task: 'decision-repair', taskId });
           assessment = assessPlan(refine(output), ledger);
-          if (!assessment.accepted) throw new Error('The proposed action repeats a failed or uncertain step. No new action was run.');
+          if (!assessment.accepted) throw new Error('The proposed action repeats a failed or uncertain step. No new action was run. ' + assessment.problems.slice(0, 2).join(' '));
         }
       }
       const checked = refine(output);

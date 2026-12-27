@@ -69,10 +69,10 @@ function classifyKey({ key = '', goal = '', submitLabel = '', label = '', inForm
 }
 // Drafts, notes and files can be reviewed later. Slack and Teams deliver at once.
 function connectorRisk(name) { return ['slack', 'teams'].includes(String(name || '').toLowerCase()) ? 'send' : null; }
-// Payments, terminal commands and handing in school work always ask. The person can turn the other questions off.
-function mustAsk(kind, preferences = {}) { return !!kind && (['pay', 'command', 'handin'].includes(kind) || preferences?.askIrreversible !== false); }
+// Payments, terminal commands, shutting down and handing in school work always ask. The person can turn the other questions off.
+function mustAsk(kind, preferences = {}) { return !!kind && (['pay', 'command', 'handin', 'power'].includes(kind) || preferences?.askIrreversible !== false); }
 const phrases = { handin: 'hand in your work to the teacher', pay: 'spend money or place an order', delete: 'delete or remove something', send: 'send, submit or publish something',
-  close: 'close a window or tab and lose unsaved work', command: 'change this computer by running a command' };
+  close: 'close a window or tab and lose unsaved work', power: 'close your apps and end what is running on this PC', command: 'change this computer by running a command' };
 function describeRisk(kind) { return phrases[kind] || 'do something that may not be undoable'; }
 return { asksToClose, goalRisk, labelRisk, classifyControl, classifyKey, connectorRisk, mustAsk, describeRisk };
 });

@@ -305,6 +305,13 @@
         <label class="settings-check"><input type="checkbox" id="companion-label"> Show live status label</label>
       </details>
 
+      <section data-tab="look" class="settings-section" id="windows-link" aria-labelledby="windows-link-title" hidden>
+        <strong id="windows-link-title">Scold in Windows</strong>
+        <label class="settings-check"><input type="checkbox" id="link-startup"> Start Scold when I sign in</label>
+        <label class="settings-check"><input type="checkbox" id="link-menu"> Add “Ask Scold” when I right-click a document</label>
+        <p class="muted">These change at once. On Windows 11, “Ask Scold” is under “Show more options”. It works for Word, Excel, PowerPoint, PDF and text files. Nothing is sent until you press send.</p>
+      </section>
+
       <section data-tab="help" class="settings-section settings-local-data">
         <div><strong>Local conversation data</strong><p>Review or permanently clear chat history on this PC.</p></div>
         <button type="button" id="settings-history-open">Manage history</button>
@@ -523,6 +530,7 @@
   <script src="voice-ui.js"></script>
   <script src="layout-ui.js"></script>
   <script src="guard-settings.js"></script>
+  <script src="windows-link-ui.js"></script>
   <script src="onboarding.js"></script>
   <script src="welcome.js"></script>
 </body>

@@ -12,7 +12,7 @@ function parseLocalCommand(input, now = new Date()) {
   const open = text.match(/^\/local\s+open\s+(.{1,100})$/i);
   if (open) return { type: 'open', name: open[1].trim() };
   if (/^\/local\s+help$/i.test(text)) return { type: 'reply', text: 'Local commands: /local time, /local date, /local clipboard, /local open APP. ' +
-    'These also run without a model: “open Calculator”, “go to example.com”, “scroll down”, “press Escape”, “pause the video”, “what time is it”, “volume up”, “next song”, “show the desktop”, “lock my computer”, “set a timer for 10 minutes”, “remind me in an hour to call Ali”. ' +
+    'These also run without a model: “open Calculator”, “go to example.com”, “scroll down”, “press Escape”, “pause the video”, “what time is it”, “volume up”, “next song”, “show the desktop”, “lock my computer”, “minimise Chrome”, “put Word on the left”, “brightness 60”, “dark mode”, “open wifi settings”, “how much battery do I have”, “set a timer for 10 minutes”, “remind me in an hour to call Ali”. ' +
     'While Scold is in a meeting: “catch me up”, “any questions for me”, “tell them …”, “my answer is …”, “only listen”, “leave the meeting”.' };
   return null;
 }
@@ -57,18 +57,59 @@ function parseTimer(value) {
   const ms = match ? durationFrom(match[1]) : 0;
   return ms ? { type: 'timer', action: 'start', ms, text } : null;
 }
+// The current window, or an app or window by name. Things inside an app, such as tabs, are left to the planner.
+const notAWindow = /\b(?:tabs?|files?|folders?|documents?|dialog|popup|pop up|menu|notifications?|account|door|deal|issue|ticket|pr|pull request|meeting|call|page|website|site|image|picture|photo|video|sidebar|panel|and|then|with|if|when|after|without|gap|loop|risk|cost|costs)\b/;
+function windowTarget(text) {
+  const name = String(text || '').replace(/^(?:the |my |this |that )+/, '').replace(/ (?:window|app)$/, '').trim();
+  if (/^(?:it|this|that|window|current|current one|active|app|this one)?$/.test(name)) return 'current';
+  return name.length >= 2 && name.length <= 40 && name.split(' ').length <= 4 && !notAWindow.test(name) ? name : '';
+}
+const settingsName = /^(?:wi-?fi|bluetooth|network|internet|vpn|display|screen|sound|audio|night light|battery|power|storage|printers?|mouse|touchpad|keyboard|wallpaper|background|themes?|colou?rs|taskbar|apps|default apps|startup apps|accounts?|date and time|time zone|language|accessibility|privacy|microphone|camera|location|notifications?|windows update|updates?)$/;
+function parsePcControl(lower) {
+  const control = (action, target, value) => ({ type: 'control', action, ...(target === undefined ? {} : { target }), ...(value === undefined ? {} : { value }) });
+  const onWindow = (action, name) => { const target = windowTarget(name); return target ? control(action, target) : null; };
+  let match = lower.match(/^(minimi[sz]e|maximi[sz]e|restore|close|quit|exit) (.+)$/);
+  // “Close it” may mean a tab or a message, so only a named window is closed at once.
+  if (match && /^(?:close|quit|exit)$/.test(match[1]) && windowTarget(match[2]) === 'current' && !/ (?:window|app)$/.test(match[2])) return null;
+  if (match) return onWindow(/^min/.test(match[1]) ? 'minimize' : /^max/.test(match[1]) ? 'maximize' : match[1] === 'restore' ? 'restore' : 'close', match[2]);
+  if (/^make (?:it|this|this window|the window) (?:full ?screen|bigger|as big as possible)$/.test(lower)) return control('maximize', 'current');
+  match = lower.match(/^(?:switch|change|go|jump) (?:back )?to (?:the |my )?(.+) (?:window|app)$/) || lower.match(/^switch (?:back )?to (.+)$/) || lower.match(/^bring (.+?) (?:to the front|up|forward)$/);
+  if (match && !/\b(?:mode|language|voice|model|account|theme)\b/.test(match[1])) return onWindow('focus', match[1]);
+  match = lower.match(/^(?:put|snap|move|dock) (.+?) (?:on|to|onto) the (left|right|top|bottom)(?: (?:half|side))?(?: of the screen)?$/);
+  if (match) return onWindow('snap_' + match[2], match[1]);
+  match = lower.match(/^(?:move|put|send) (.+?) (?:on|to|onto) (?:the |my )?(?:other|next|second) (?:screen|monitor|display)$/);
+  if (match) return onWindow('next_display', match[1]);
+  match = lower.match(/^(?:set |turn |put )?(?:the )?(?:screen )?brightness (?:to |at )?(.+?)(?: ?%| percent)?$/);
+  const level = match ? /^(?:max|maximum|full)$/.test(match[1]) ? 100 : numberFrom(match[1]) : NaN;
+  if (level >= 0 && level <= 100) return control('brightness', undefined, level);
+  if (/^(?:(?:turn|put) (?:the )?(?:screen )?brightness up|(?:turn up|raise|increase) the (?:screen )?brightness|brightness up|(?:make the )?screen brighter|brighter)$/.test(lower)) return control('brightness', undefined, '+20');
+  if (/^(?:(?:turn|put) (?:the )?(?:screen )?brightness down|(?:turn down|lower|reduce|decrease|dim) the (?:screen )?brightness|brightness down|(?:make the )?screen (?:dimmer|darker)|dim the screen|dimmer)$/.test(lower)) return control('brightness', undefined, '-20');
+  match = lower.match(/^(?:(?:turn|switch) on |enable |use |go to |switch to )?(?:the )?(dark|light) (?:mode|theme)(?: on)?$/);
+  if (match) return control(match[1] + '_mode');
+  if (/^(?:turn|switch) off (?:the )?dark (?:mode|theme)$/.test(lower)) return control('light_mode');
+  match = lower.match(/^(?:open|show(?: me)?|go to|take me to) (?:the |my )?(?:windows )?(.+?) settings$/);
+  if (match && settingsName.test(match[1])) return control('settings', match[1]);
+  if (/^(?:open|show(?: me)?|go to) (?:the )?(?:windows |pc |computer )?settings$/.test(lower)) return control('settings', '');
+  if (/^(?:how much battery (?:do i have|is left|have i got)(?: left)?|(?:what(?:'s| is) )?(?:my |the )?battery(?: level| percentage)?|how much (?:free )?(?:storage|disk space|space) (?:do i have|is left|is free)(?: left)?|how is my (?:pc|computer|laptop)(?: doing)?|(?:pc|computer) status)$/.test(lower)) return control('status');
+  if (/^(?:what(?:'s| is) open|(?:which|what) (?:windows|apps) are open|what do i have open|(?:list|show)(?: me)? (?:my |the )?open (?:windows|apps))$/.test(lower)) return control('windows');
+  if (/^put (?:the |my |this )?(?:computer|pc|laptop) to sleep$|^(?:go to )?sleep (?:the |my |this )(?:computer|pc|laptop)$/.test(lower)) return control('sleep');
+  if (/^cancel (?:the )?(?:shut ?down|restart)$/.test(lower)) return control('cancel_shutdown');
+  return null;
+}
 function parsePcCommand(lower) {
+  const control = (action, value) => ({ type: 'control', action, ...(value === undefined ? {} : { value }) });
   const pc = (name, label, value) => ({ type: 'pc', name, label, ...(value === undefined ? {} : { value }) });
-  if (/^(?:(?:turn|put) (?:the |it |my )?(?:volume |sound )?up(?: the (?:volume|sound))?|volume up|louder|(?:raise|increase) the volume|make it louder)$/.test(lower)) return pc('volume-up', 'Volume up.');
-  if (/^(?:(?:turn|put) (?:the |it |my )?(?:volume |sound )?down(?: the (?:volume|sound))?|volume down|quieter|(?:lower|reduce|decrease) the volume|make it quieter)$/.test(lower)) return pc('volume-down', 'Volume down.');
+  if (/^(?:(?:turn|put) (?:the |it |my )?(?:volume |sound )?up(?: the (?:volume|sound))?|volume up|louder|(?:raise|increase) the volume|make it louder)$/.test(lower)) return control('volume', '+10');
+  if (/^(?:(?:turn|put) (?:the |it |my )?(?:volume |sound )?down(?: the (?:volume|sound))?|volume down|quieter|(?:lower|reduce|decrease) the volume|make it quieter)$/.test(lower)) return control('volume', '-10');
   const level = lower.match(/^(?:set |turn |put )?(?:the )?volume (?:to |at )?(.+?)(?: ?%| percent)?$/), amount = level ? /^(?:max|maximum|full|a hundred|one hundred)$/.test(level[1]) ? 100 : numberFrom(level[1]) : NaN;
-  if (amount >= 0 && amount <= 100) return pc('volume-set', 'Volume at about ' + amount + ' percent.', amount);
-  if (/^(?:mute|unmute)(?: (?:the |my )?(?:sound|volume|computer|pc|speakers?))$/.test(lower)) return pc('volume-mute', 'Sound switched on or off.');
+  if (amount >= 0 && amount <= 100) return control('volume', amount);
+  if (/^(?:mute|unmute)(?: (?:the |my )?(?:sound|volume|computer|pc|speakers?))$/.test(lower)) return control(lower.startsWith('un') ? 'unmute' : 'mute');
+  if (/^turn (?:the |my )?(?:sound|volume) (?:off|on)$|^turn (?:off|on) (?:the |my )?(?:sound|volume)$/.test(lower)) return control(/\boff\b/.test(lower) ? 'mute' : 'unmute');
   if (/^(?:play )?(?:the )?next (?:song|track)$|^skip (?:this|the) (?:song|track)$/.test(lower)) return pc('next', 'Next track.');
   if (/^(?:play )?(?:the )?(?:previous|last) (?:song|track)$/.test(lower)) return pc('previous', 'Previous track.');
   if (/^(?:show (?:me )?(?:the |my )?desktop|minimi[sz]e (?:everything|all(?: (?:the |my )?windows)?))$/.test(lower)) return pc('desktop', 'Here is your desktop.');
   if (/^lock (?:the |my |this )?(?:computer|pc|screen|laptop)$/.test(lower)) return pc('lock', 'Locked.');
-  return null;
+  return parsePcControl(lower);
 }
 // Only while Scold attends a meeting for the user.
 function parseMeetingCommand(value) {

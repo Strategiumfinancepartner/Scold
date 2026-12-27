@@ -380,7 +380,7 @@ test('long Groq context is bounded while preserving the end of recent observatio
     const content = body.messages.map(message => message.content).join(' ');
     assert.match(content, /Context shortened/);
     assert.match(content, /final result/);
-    assert.ok(content.length < 40000);
+    assert.ok(content.length < 40000, 'total ' + content.length);
     assert.equal(body.reasoning_effort, 'none');
   } finally { global.fetch = original; }
 });

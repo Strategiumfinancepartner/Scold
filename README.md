@@ -26,6 +26,7 @@ Say what you want. Scold opens the apps, clicks, types and tells you when it is 
 
 - **Uses your apps.** Works in Windows apps, your browser, and Word, Excel and PowerPoint.
 - **Listens and talks.** Press the cloud and speak. It starts when you stop talking, and you can interrupt it. “Volume down”, “next song” or “remind me in an hour to call Ali” run [at once](docs/workflows.md#quick-voice-commands).
+- **Runs your PC.** Arranges and closes windows, sets the volume, brightness and dark mode, opens the right Settings page, and tells you the battery level. Right-click a document and choose [Ask Scold](docs/workflows.md#scold-in-windows).
 - **Helps with assignments.** Reads your Google Classroom work, does it with you in Word, an app or an Ubuntu [virtual machine](docs/classroom-and-virtual-machines.md), and leaves a draft to check. It always asks before handing in. *New: tried on a practice class page, not yet on a live Classroom account.*
 - **Tidies your desktop.** Sorts loose files into folders by what belongs together. One click puts everything back.
 - **Frees up space.** Finds leftovers, duplicates and large files, and removes only what you tick.
@@ -90,7 +91,7 @@ flowchart LR
   F -- yes --> G[Tell you]
 ```
 
-With Gemini 3.5 Flash-Lite, Scold finished 20 of 22 test tasks on a pretend computer. Those tasks also guided fixes, so they are not an unseen test. [Method and results](BENCHMARKS.md).
+With Gemini 3.5 Flash-Lite, Scold 0.4.7 finished 26 of 27 test tasks on a pretend computer. Those tasks also guided fixes, so they are not an unseen test. [Method and results](BENCHMARKS.md).
 
 ## Build from source
 

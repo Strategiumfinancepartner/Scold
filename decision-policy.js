@@ -29,6 +29,7 @@ function resourceKey(step) {
   return target ? actionKey({ tool:'resource', args:{target} }) : '';
 }
 function isReadOnly(step) {
+  if (step?.tool === 'pc_control') return ['windows', 'status'].includes(step.args?.action);
   return readOnly.has(step?.tool) && (step.tool !== 'browser_tabs' || ['list', 'switch'].includes(step.args?.action));
 }
 // Moving focus or the cursor is harmless to repeat, even inside one plan.
@@ -56,6 +57,10 @@ function assessPlan(plan, ledger = []) {
         !entries.slice(index + 1).some(later => later.key === entry.key)))
       problems.push('A previous write to this destination is uncertain. Inspect the destination before another write.');
     if (!prior) continue;
+    // A page may still be loading, so one more look is fine. A third in a row shows nothing new.
+    const settled = entries.filter(entry => entry.status !== 'uncertain').slice(-2);
+    if (isReadOnly(step) && settled.length === 2 && settled.every(entry => entry.key === key && entry.status === 'completed'))
+      problems.push('You already did ' + step.tool + ' twice in a row and nothing has changed since. Use its result and take the next step of the request, or answer.');
     if (prior.status === 'uncertain' && !isReadOnly(step))
       problems.push('Outcome of ' + step.tool + ' is uncertain. Inspect the current state before repeating it.');
     else if (prior.status === 'completed' && !isReadOnly(step) && prior.repeatable !== true)

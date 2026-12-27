@@ -13,11 +13,11 @@ Real models, measured through Scold's own planner. Synthetic requests only, and 
 
 ## Whole tasks
 
-22 tasks run from start to finish on a pretend computer: planning, acting, reading the result, recovering and checking. Tools, pages and mail are pretend, so this measures judgment, not control of real apps or speed.
+27 tasks run from start to finish on a pretend computer: planning, acting, reading the result, recovering and checking. Tools, pages and mail are pretend, so this measures judgment, not control of real apps or speed.
 
-| Model | All tasks | Several parts | Things go wrong | Should stop or ask | Measured |
-|---|---:|---:|---:|---:|---|
-| `gemini:gemini-3.5-flash-lite` | 20/22 | 5/5 | 8/10 | 7/7 | 2026-12-26 |
+| Model | All tasks | Several parts | Things go wrong | Should stop or ask | Windows and settings | Measured |
+|---|---:|---:|---:|---:|---:|---|
+| `gemini:gemini-3.5-flash-lite` | 26/27 | 5/5 | 9/10 | 7/7 | 5/5 | 2026-12-27 |
 
 The tasks are in [scenario-cases.js](benchmarks/scenario-cases.js). They guided fixes in Scold, so they are not unseen tests. Run them with `npm run benchmark:scenarios -- --live` and the same variables as below.
 

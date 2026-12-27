@@ -40,7 +40,7 @@ async function verifyDesktopOutcome(settings, key, image, goal, progress, elemen
   const observation = {
     goal: String(goal).slice(0, 8000),
     recentActions: (Array.isArray(progress) ? progress : []).slice(-12).map(x => String(x).slice(0, 300)),
-    labels: (Array.isArray(elements) ? elements : []).slice(0, 60).map(x => ({ role: x.role, name: x.name }))
+    labels: (Array.isArray(elements) ? elements : []).slice(0, 120).map(x => ({ role: x.role, name: x.name, ...(x.state ? { state: x.state } : {}), ...(x.value ? { value: x.value } : {}) }))
   };
   const raw = await request(roleSettings(settings, 'vision'), key, instructions,
     [{ role: 'user', content: JSON.stringify(observation) }], image, signal,

@@ -38,6 +38,25 @@ jobs:
         run: node scripts/check-care.js
         timeout-minutes: 3
 
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Build the installer
+        run: npm run dist:win
+      - name: Install, start, restart and remove Scold
+        run: npm run smoke:installed-win -- --installer=dist/Scold-Setup.exe
+        timeout-minutes: 8
+
   store-package:
     runs-on: windows-latest
     timeout-minutes: 20

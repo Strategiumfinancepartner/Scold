@@ -4,7 +4,7 @@ const { tuningFor, outputLimit, HEADROOM } = require('../model-tuning');
 const { requestModel, warmConnection } = require('../model-client');
 const { fastSettings, fastDecision } = require('../decision-models');
 const { requestDesktopDecision, parseDesktopDecision } = require('../desktop-decision');
-const guard = require('../decision-guard'), turns = require('../voice-turns');
+const DesktopActions = require('../desktop-actions'), guard = require('../decision-guard'), turns = require('../voice-turns');
 const read = name => fs.readFileSync(path.join(__dirname, '..', name), 'utf8');
 
 test('each model gets only thinking controls it supports, with room to answer', () => {
@@ -67,11 +67,13 @@ test('uncertain and recovering desktop steps get a more careful decision', async
 
 test('longer batches are limited to filling named fields', () => {
   const field = i => ({ type: 'uia_type', elementId: i, expectedName: 'F' + i, text: 'x' }), press = { type: 'uia_click', elementId: 9, expectedName: 'Next' };
-  const ok = actions => { try { parseDesktopDecision(JSON.stringify({ status: 'continue', actions })); return true; } catch { return false; } };
-  assert.equal(ok([1, 2, 3, 4, 5].map(field).concat(press)), true);
-  assert.equal(ok([press, field(1), field(2), field(3)]), false);
-  assert.equal(ok([1, 2, 3].map(field).concat({ type: 'click', x: 1, y: 1 })), false);
-  assert.equal(ok([1, 2, 3, 4, 5, 6, 7].map(field)), false);
+  const elements = Array.from({ length: 10 }, (_, i) => ({ id: i, name: i === 9 ? 'Next' : 'F' + i, role: 'Edit', x: 0, y: i * 10, width: 10, height: 10 }));
+  const runs = actions => DesktopActions.resolvePlan(parseDesktopDecision(JSON.stringify({ status: 'continue', actions })), { elements, width: 200, height: 200 }, true).actions.length;
+  assert.equal(runs([1, 2, 3, 4, 5].map(field).concat(press)), 6);
+  // Anything longer is cut to three steps, and then the screen is read again.
+  assert.equal(runs([press, field(1), field(2), field(3)]), 3);
+  assert.equal(runs([1, 2, 3].map(field).concat({ type: 'click', x: 1, y: 1 })), 3);
+  assert.equal(runs([1, 2, 3, 4, 5, 6, 7].map(field)), 3);
 });
 
 test('expected results and repeated loops are judged locally', () => {
@@ -130,7 +132,7 @@ test('plain window commands run without a model only when one control matches', 
   for (const text of ['click OK', 'click Help', 'click Export', 'type hi into Text editor', 'click the first result', 'click the View button'])
     assert.equal(resolveDirect(text, window), null, text);
   for (const text of ['click Save and close the window', 'click Save then OK', 'open Settings', 'type a poem about rain', 'type hi in there', 'click Save if it is enabled']) assert.equal(parseDirect(text), null, text);
-  assert.equal(resolveDirect('click Save', window.concat(Array.from({ length: 60 }, (_, i) => control(10 + i, 'Text', 'x')))), null);
+  assert.equal(resolveDirect('click Save', window.concat(Array.from({ length: 120 }, (_, i) => control(10 + i, 'Text', 'x')))), null);
 });
 
 function conversation({ wake = false, talking = () => false } = {}) {

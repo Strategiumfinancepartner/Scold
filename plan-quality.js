@@ -17,19 +17,27 @@ function hasPlaceholder(step) {
   return visit(step?.args || {}, '');
 }
 // Fills in what a chat answer may leave out, so a good answer is not asked for twice.
-function completeShape(raw) {
+// browsing: this task already works in the managed browser and has no app window selected.
+function completeShape(raw, { browsing = false } = {}) {
   const text = singleJsonObject(String(raw || ''));
   if (!text) return raw;
   let plan;
   try { plan = JSON.parse(text); } catch { return raw; }
   let changed = false;
   if (plan.steps == null && ['chat', 'desktop'].includes(plan.route)) { plan.steps = []; changed = true; }
+  // Steps for the open web page are browser work, whatever the model calls them.
+  if (browsing && plan.route === 'desktop' && Array.isArray(plan.steps) && plan.steps.length && plan.steps.every(step => /^browser_/.test(step?.tool) && tools.has(step.tool))) {
+    plan.route = 'tools'; delete plan.targetApp; changed = true;
+  }
   // Controlling an app on screen opens it first and chooses its own clicks, so steps that
   // only open it, press things in a web page, or name no real tool add nothing.
   if (plan.route === 'desktop' && Array.isArray(plan.steps) && plan.steps.length && plan.steps.every(step => /^(?:open_app|find_apps|browser_(?:click|type|press_key|scroll|media|read_page))$/.test(step?.tool) || !tools.has(step?.tool))) {
     plan.targetApp ||= String(plan.steps.find(step => step.tool === 'open_app')?.args?.name || '');
     plan.steps = []; changed = true;
   }
+  // The outcome belongs in its own field, not in what the person reads.
+  const told = String(plan.reply || '').match(/[\s([{,"]*\boutcome["']?\s*[:=]\s*["']?(done|needs_user|not_possible)["'\s)\]}.]*$/i);
+  if (told && told.index > 0) { plan.reply = plan.reply.slice(0, told.index); plan.outcome ||= told[1].toLowerCase(); changed = true; }
   if (plan.route == null && Array.isArray(plan.steps)) { plan.route = plan.steps.length ? 'tools' : 'chat'; changed = true; }
   if (plan.route === 'tools' && Array.isArray(plan.steps) && plan.steps.length && !String(plan.reply || '').trim()) { plan.reply = 'Working on it.'; changed = true; }
   return changed ? JSON.stringify(plan) : raw;
@@ -50,7 +58,8 @@ function refinePlan(plan, { connected = null, ledger = [], verifying = false, pl
   }
   if (hasPlaceholder(plan.steps[0])) throw new Error('Invalid task plan: step 1 has a placeholder where a real value is needed. Read the missing value first or ask for it.');
   // Asked whether the task is done, a model may just open the same page again.
-  const done = step => isReadOnly(step) && ledger.filter(entry => entry.key === actionKey(step)).at(-1)?.status === 'completed';
+  // After another action the same page can show something new, so reading it again is useful.
+  const done = step => { const at = ledger.findLastIndex(entry => entry.key === actionKey(step)); return isReadOnly(step) && ledger[at]?.status === 'completed' && !ledger.slice(at + 1).some(entry => entry.status === 'completed' && !isReadOnly({ tool: entry.tool })); };
   if (verifying && plan.steps.every(done)) return { ...plan, route: 'chat', steps: [], continue: false };
   return plan;
 }

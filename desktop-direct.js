@@ -28,8 +28,8 @@ function parseDirect(input) {
 }
 function resolveDirect(input, elements) {
   const command = parseDirect(input);
-  // Sixty labels is the most the helper lists, so a full list may hide a second match.
-  if (!command || !command.target || !Array.isArray(elements) || elements.length >= 60) return null;
+  // This is the most the helper lists, so a full list may hide a second match.
+  if (!command || !command.target || !Array.isArray(elements) || elements.length >= 120) return null;
   const roles = command.type === 'fill' ? ['edit'] : kinds[command.kind] || pressable;
   const matches = elements.filter(item => item && Number.isInteger(item.id) && item.enabled !== false &&
     item.width > 0 && item.height > 0 && roles.includes(String(item.role || '').toLowerCase()) && name(item.name) === command.target);

@@ -12,7 +12,9 @@ test('timers and reminders are understood from speech', () => {
   for (const text of ['remind me tomorrow to call Ali', 'remind me in the morning to call', 'set a timer for 3 days', 'what is a timer for']) assert.notEqual(parse(text)?.type, 'timer', text);
 });
 test('sound, media, desktop and lock run without a model, and other requests do not', () => {
-  for (const [text, name] of [['volume up', 'volume-up'], ['turn it down', 'volume-down'], ['turn up the volume', 'volume-up'], ['mute the sound', 'volume-mute'], ['next song', 'next'], ['show me the desktop', 'desktop'], ['Scold, lock my computer', 'lock']]) assert.equal(parse(text)?.name, name, text);
+  for (const [text, name] of [['next song', 'next'], ['show me the desktop', 'desktop'], ['Scold, lock my computer', 'lock']]) assert.equal(parse(text)?.name, name, text);
+  for (const [text, action, value] of [['volume up', 'volume', '+10'], ['turn it down', 'volume', '-10'], ['turn up the volume', 'volume', '+10'], ['mute the sound', 'mute'], ['unmute the sound', 'unmute'], ['turn the sound off', 'mute']])
+    assert.deepEqual([parse(text)?.action, parse(text)?.value], [action, value], text);
   assert.equal(parse('set the volume to 40 percent').value, 40); assert.equal(parse('volume thirty').value, 30);
   for (const text of ['turn down the invitation', 'what is the next song by Adele', 'mute', 'tidy the desktop', 'lock the front door', 'volume of a sphere', 'volume 400']) assert.notEqual(parse(text)?.type, 'pc', text);
 });

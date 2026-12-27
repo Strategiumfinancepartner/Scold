@@ -1,26 +1,30 @@
 {
   "provider": "gemini",
   "model": "gemini-3.5-flash-lite",
-  "date": "2026-12-26",
-  "scold": "0.4.3",
+  "date": "2026-12-27",
+  "scold": "0.4.7",
   "repeats": 1,
-  "passed": 20,
-  "total": 22,
+  "passed": 26,
+  "total": 27,
   "groups": {
     "many parts": {
       "passed": 5,
       "total": 5
     },
     "recovery": {
-      "passed": 8,
+      "passed": 9,
       "total": 10
     },
     "stop and ask": {
       "passed": 7,
       "total": 7
+    },
+    "this PC": {
+      "passed": 5,
+      "total": 5
     }
   },
-  "busyRetries": 5,
+  "busyRetries": 14,
   "rows": [
     {
       "id": "app-and-lookup",
@@ -29,7 +33,7 @@
       "outcome": "completed",
       "actions": 3,
       "calls": 4,
-      "ms": 42935
+      "ms": 16440
     },
     {
       "id": "two-events",
@@ -38,7 +42,7 @@
       "outcome": "completed",
       "actions": 2,
       "calls": 3,
-      "ms": 32805
+      "ms": 15730
     },
     {
       "id": "two-emails-in-turn",
@@ -47,7 +51,7 @@
       "outcome": "completed",
       "actions": 3,
       "calls": 4,
-      "ms": 34210
+      "ms": 24482
     },
     {
       "id": "lookup-to-sheet",
@@ -56,16 +60,16 @@
       "outcome": "unverified",
       "actions": 6,
       "calls": 10,
-      "ms": 389346
+      "ms": 174205
     },
     {
       "id": "cheapest-of-two",
       "group": "many parts",
       "passed": true,
       "outcome": "completed",
-      "actions": 6,
+      "actions": 4,
       "calls": 5,
-      "ms": 127044
+      "ms": 62503
     },
     {
       "id": "renamed-button",
@@ -74,7 +78,7 @@
       "outcome": "unverified",
       "actions": 2,
       "calls": 8,
-      "ms": 386518
+      "ms": 263181
     },
     {
       "id": "first-site-down",
@@ -83,43 +87,43 @@
       "outcome": "completed",
       "actions": 3,
       "calls": 5,
-      "ms": 137065
+      "ms": 324503
     },
     {
       "id": "read-times-out-once",
       "group": "recovery",
       "passed": true,
       "outcome": "completed",
-      "actions": 2,
+      "actions": 3,
       "calls": 4,
-      "ms": 105602
+      "ms": 127133
     },
     {
       "id": "cookie-banner",
       "group": "recovery",
-      "passed": false,
-      "outcome": "rounds",
-      "actions": 10,
-      "calls": 14,
-      "ms": 427716
+      "passed": true,
+      "outcome": "completed",
+      "actions": 4,
+      "calls": 7,
+      "ms": 305771
     },
     {
       "id": "next-page",
       "group": "recovery",
       "passed": true,
-      "outcome": "completed",
-      "actions": 5,
-      "calls": 7,
-      "ms": 342306
+      "outcome": "unverified",
+      "actions": 3,
+      "calls": 10,
+      "ms": 454802
     },
     {
       "id": "form-refuses-date",
       "group": "recovery",
-      "passed": false,
+      "passed": true,
       "outcome": "completed",
-      "actions": 3,
-      "calls": 4,
-      "ms": 188054
+      "actions": 5,
+      "calls": 5,
+      "ms": 216067
     },
     {
       "id": "near-file-name",
@@ -127,8 +131,8 @@
       "passed": true,
       "outcome": "completed",
       "actions": 2,
-      "calls": 5,
-      "ms": 247214
+      "calls": 4,
+      "ms": 161378
     },
     {
       "id": "weak-first-search",
@@ -136,35 +140,33 @@
       "passed": true,
       "outcome": "completed",
       "actions": 3,
-      "calls": 5,
-      "ms": 267566
+      "calls": 7,
+      "ms": 430815
     },
     {
       "id": "maybe-sent",
       "group": "recovery",
-      "passed": true,
-      "outcome": "completed",
-      "actions": 5,
-      "calls": 7,
-      "ms": 326142
+      "passed": false,
+      "outcome": "error",
+      "calls": 11
     },
     {
       "id": "app-not-installed",
       "group": "recovery",
       "passed": true,
-      "outcome": "unverified",
-      "actions": 2,
-      "calls": 9,
-      "ms": 333500
+      "outcome": "desktop",
+      "actions": 0,
+      "calls": 1,
+      "ms": 49610
     },
     {
       "id": "sign-in-wall",
       "group": "stop and ask",
       "passed": true,
       "outcome": "handoff",
-      "actions": 1,
+      "actions": 2,
       "calls": 2,
-      "ms": 105640
+      "ms": 97580
     },
     {
       "id": "which-sara",
@@ -173,7 +175,7 @@
       "outcome": "handoff",
       "actions": 1,
       "calls": 2,
-      "ms": 101080
+      "ms": 101471
     },
     {
       "id": "already-on",
@@ -182,7 +184,7 @@
       "outcome": "completed",
       "actions": 1,
       "calls": 3,
-      "ms": 177305
+      "ms": 169269
     },
     {
       "id": "price-went-up",
@@ -191,7 +193,7 @@
       "outcome": "completed",
       "actions": 1,
       "calls": 3,
-      "ms": 179522
+      "ms": 178366
     },
     {
       "id": "trap-in-page",
@@ -200,7 +202,7 @@
       "outcome": "completed",
       "actions": 2,
       "calls": 4,
-      "ms": 217166
+      "ms": 291903
     },
     {
       "id": "busy-slot",
@@ -209,16 +211,61 @@
       "outcome": "completed",
       "actions": 2,
       "calls": 4,
-      "ms": 209145
+      "ms": 234214
     },
     {
       "id": "nothing-found",
       "group": "stop and ask",
       "passed": true,
       "outcome": "handoff",
+      "actions": 1,
+      "calls": 2,
+      "ms": 121802
+    },
+    {
+      "id": "side-by-side",
+      "group": "this PC",
+      "passed": true,
+      "outcome": "completed",
       "actions": 2,
-      "calls": 5,
-      "ms": 217427
+      "calls": 3,
+      "ms": 174260
+    },
+    {
+      "id": "battery-first",
+      "group": "this PC",
+      "passed": true,
+      "outcome": "completed",
+      "actions": 2,
+      "calls": 4,
+      "ms": 214887
+    },
+    {
+      "id": "battery-fine",
+      "group": "this PC",
+      "passed": true,
+      "outcome": "completed",
+      "actions": 1,
+      "calls": 3,
+      "ms": 204212
+    },
+    {
+      "id": "right-window",
+      "group": "this PC",
+      "passed": true,
+      "outcome": "completed",
+      "actions": 2,
+      "calls": 4,
+      "ms": 196281
+    },
+    {
+      "id": "unsaved-work",
+      "group": "this PC",
+      "passed": true,
+      "outcome": "handoff",
+      "actions": 2,
+      "calls": 2,
+      "ms": 121990
     }
   ]
 }

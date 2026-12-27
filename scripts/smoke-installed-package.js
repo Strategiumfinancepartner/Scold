@@ -3,7 +3,8 @@
 // clean first launch, local onboarding/key persistence, and restart persistence.
 const fs = require('node:fs');
 const path = require('node:path');
-const { spawn } = require('node:child_process');
+const { spawn, execFileSync } = require('node:child_process');
+const { createWindowsLink, menuKey, types } = require('../windows-link');
 
 const root = path.resolve(__dirname, '..');
 const work = path.join(root, 'work');
@@ -63,10 +64,16 @@ async function main() {
         throw new Error('The installed app failed its ' + phase + ' launch checks.');
       phases.push(row);
     }
+    // The switches in Settings: the right-click entry is written, and the uninstaller takes it away.
+    const registered = key => { try { return execFileSync('reg.exe', ['query', key, '/ve'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return ''; } };
+    const link = createWindowsLink({ app: { getLoginItemSettings: () => ({ openAtLogin: false }) }, available: true, executable });
+    if ((await link.set('menu', true)).menu !== true) throw new Error('Windows did not keep the right-click entry.');
+    if (!registered(menuKey('pdf') + '\\command').includes('"' + executable + '" "--ask-file=%1"')) throw new Error('The right-click entry has the wrong command.');
     const uninstaller = fs.readdirSync(installDir).find(name => /^uninstall .*\.exe$/i.test(name));
     if (!uninstaller) throw new Error('The installed package did not include its uninstaller.');
     await run(path.join(installDir, uninstaller), ['/S']);
     if (!await waitForRemoval(executable)) throw new Error('The uninstaller left the packaged app executable behind.');
+    if (types.some(type => registered(menuKey(type)))) throw new Error('The uninstaller left the right-click entry behind.');
     let cleanup = 'removed';
     try {
       fs.rmSync(target, { recursive: true, force: true, maxRetries: 12, retryDelay: 250 });
@@ -75,7 +82,7 @@ async function main() {
       // Installation, launch, persistence and uninstall have already been checked.
       cleanup = 'temporary directory could not be removed: ' + String(error.code || error.message || error);
     }
-    console.log(JSON.stringify({ scope: 'Silent NSIS install, clean first launch, offline key save, restart, and uninstall',
+    console.log(JSON.stringify({ scope: 'Silent NSIS install, clean first launch, offline key save, restart, right-click entry, and uninstall',
       passed: true, phases, cleanup }, null, 2));
   } catch (error) {
     console.error('Installed package smoke failed. Temporary files are at ' + target);

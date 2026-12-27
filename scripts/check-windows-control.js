@@ -10,6 +10,20 @@ const { inspectWindow } = require('../window-inspection');
 const root = path.resolve(__dirname, '..'), helper = path.join(root, 'native', 'FluffyDesktop.exe');
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+// Reads the helper's picture and counts the points of one colour.
+function countColour(png, [red, green, blue]) {
+  let at = 8, width, height, size; const parts = [];
+  while (at < png.length) { const length = png.readUInt32BE(at), type = png.toString('latin1', at + 4, at + 8), data = png.subarray(at + 8, at + 8 + length);
+    if (type === 'IHDR') { width = data.readUInt32BE(0); height = data.readUInt32BE(4); size = data[9] === 6 ? 4 : 3; } else if (type === 'IDAT') parts.push(data);
+    at += length + 12; }
+  const raw = require('node:zlib').inflateSync(Buffer.concat(parts)), row = width * size, out = Buffer.alloc(row * height); let count = 0;
+  for (let y = 0; y < height; y++) { const filter = raw[y * (row + 1)];
+    for (let x = 0; x < row; x++) { const i = y * row + x, a = x >= size ? out[i - size] : 0, b = y ? out[i - row] : 0, c = y && x >= size ? out[i - row - size] : 0, p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+      out[i] = raw[y * (row + 1) + 1 + x] + (filter === 1 ? a : filter === 2 ? b : filter === 3 ? (a + b) >> 1 : filter === 4 ? (pa <= pb && pa <= pc ? a : pb <= pc ? b : c) : 0); }
+    for (let x = 0; x < row; x += size) if (Math.abs(out[y * row + x] - red) < 12 && Math.abs(out[y * row + x + 1] - green) < 12 && Math.abs(out[y * row + x + 2] - blue) < 12) count++; }
+  return count;
+}
+
 async function main() {
   if (process.platform !== 'win32') throw new Error('This check needs an interactive Windows desktop.');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'scold-control-')), running = [];
@@ -71,6 +85,59 @@ async function main() {
       assert.match(labels, /Save note/); assert.doesNotMatch(labels, /Account password/);
       const result = await act(app, [{ type: 'click', on: 'secretAt' }, { type: 'type', text: 'abc' }]);
       assert.match(result.error, /password field/); assert.equal(app.state().secret, 0);
+    });
+    const labels = () => { const bounds = JSON.parse(query(['--bounds', app.handle])); return query(['--elements-window', app.handle, bounds.width, bounds.height]).split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line)); };
+    const named = (list, name) => list.find(item => item.name === name);
+    const centre = item => ({ x: Math.round(item.x + item.width / 2), y: Math.round(item.y + item.height / 2) });
+    const picture = () => execFileSync(helper, ['--capture', app.handle], { timeout: 20000, maxBuffer: 1 << 26 });
+    const uia = item => ({ elementId: item.id, expectedName: item.name, ...centre(item) });
+    await passed('labels say what is switched on, chosen and typed, but never a password', async () => {
+      const list = labels(); assert.match(named(list, 'Bold text').state, /\bon\b/); assert.equal(named(list, 'Size').value, 'Medium'); assert.match(named(list, 'Note').value, /^Line 0 keeps/);
+      assert.deepEqual(await act(app, [{ type: 'uia_click', ...uia(named(list, 'Bold text')) }], { backgroundControl: true }), { ok: true, error: '' });
+      assert.match(named(labels(), 'Bold text').state, /\boff\b/); assert.doesNotMatch(JSON.stringify(list), /Account password/);
+    });
+    await passed('a question in front of the window is seen and answered', async () => {
+      assert.ok(countColour(picture(), [255, 0, 255]) < 50);
+      assert.deepEqual(await act(app, [{ type: 'click', on: 'moreAt' }]), { ok: true, error: '' });
+      await delay(500); assert.ok(countColour(picture(), [255, 0, 255]) > 8000, 'the picture shows the question');
+      const keep = named(labels(), 'Keep them'); assert.ok(keep, 'its button is listed');
+      assert.deepEqual(await act(app, [{ type: 'click', ...centre(keep) }]), { ok: true, error: '' }); assert.equal(app.state().answers, 1);
+    });
+    await passed('a list that drops down can be used', async () => {
+      assert.deepEqual(await act(app, [{ type: 'click', on: 'sizeAt' }]), { ok: true, error: '' }); assert.equal(app.state().open, true);
+      assert.deepEqual(await act(app, [{ type: 'key', key: 'ARROWDOWN' }, { type: 'key', key: 'ENTER' }]), { ok: true, error: '' }); assert.equal(app.state().size, 'Large');
+      assert.deepEqual(await act(app, [{ type: 'click', on: 'sizeAt' }]), { ok: true, error: '' });
+      const place = app.state().sizeAt, bounds = JSON.parse(query(['--bounds', app.handle]));
+      assert.deepEqual(await act(app, [{ type: 'click', x: place[0] - bounds.left, y: place[1] - bounds.top + 20 }]), { ok: true, error: '' }); assert.equal(app.state().size, 'Small');
+    });
+    await passed('a control is still found when the numbers have shifted', async () => {
+      const save = uia(named(labels(), 'Save note'));
+      assert.deepEqual(await act(app, [{ type: 'uia_click', ...save, elementId: 0 }], { backgroundControl: true }), { ok: true, error: '' }); assert.equal(app.state().clicks, 2);
+      assert.match((await act(app, [{ type: 'uia_click', ...save, elementId: 0, expectedName: 'Gone' }], { backgroundControl: true })).error, /control/); assert.equal(app.state().clicks, 2);
+    });
+    await passed('editing keys work', async () => {
+      const keys = (...names) => names.map(key => ({ type: 'key', key }));
+      assert.deepEqual(await act(app, [{ type: 'click', on: 'noteAt' }, ...keys('CTRL+HOME', 'CTRL+SHIFT+END'), { type: 'type', text: 'one two' }]), { ok: true, error: '' });
+      assert.deepEqual(await act(app, keys('HOME', 'DELETE', 'CTRL+ARROWRIGHT', 'SHIFT+END', 'SHIFT+DELETE', 'SPACE')), { ok: true, error: '' });
+      assert.equal(app.state().note, 'ne  '); assert.ok(app.state().deletes >= 1);
+    });
+    await passed('windows are listed, moved, resized and closed', async () => {
+      const list = () => JSON.parse(query(['--windows'])), mine = () => list().find(item => item.handle === app.handle), window = action => JSON.parse(query(['--window', app.handle, action]));
+      assert.equal(mine().title, 'Scold control fixture'); assert.equal(mine().program, 'ScoldFixture'); assert.equal(window('minimize').state, 'minimized'); assert.equal(mine().state, 'minimized');
+      assert.equal(window('focus').state, 'normal'); assert.equal(mine().front, true); assert.equal(window('maximize').state, 'maximized'); assert.equal(window('restore').state, 'normal');
+      assert.equal(window('left').state, 'normal'); const left = JSON.parse(query(['--bounds', app.handle])); window('right'); const right = JSON.parse(query(['--bounds', app.handle]));
+      assert.ok(right.left > left.left + 200 && Math.abs(left.width - right.width) < 40, JSON.stringify({ left, right }));
+      assert.throws(() => window('explode')); assert.throws(() => query(['--window', '1', 'close']));
+      const extra = await open('Extra', 'Spare window', 200); assert.equal(JSON.parse(query(['--window', extra.handle, 'close'])).open, false); assert.ok(!list().some(item => item.handle === extra.handle));
+    });
+    await passed('Windows colours, power and sound report what is really set', async () => {
+      const power = JSON.parse(query(['--power'])); assert.equal(typeof power.plugged, 'boolean');
+      assert.equal(JSON.parse(query(['--theme', power.dark ? 'light' : 'dark'])).dark, !power.dark); assert.equal(JSON.parse(query(['--power'])).dark, !power.dark); query(['--theme', power.dark ? 'dark' : 'light']);
+      const { createPcControl } = require('../pc-control'), pc = createPcControl({ helperPath: () => helper, quick: require('../quick-actions').createQuickActions(), own: 'Fluffy Scold' });
+      assert.match((await pc.run({ action: 'status' })).message, /memory/i); assert.match((await pc.run({ action: 'maximize', target: 'control fixture' })).message, /fills the screen/); await pc.run({ action: 'restore', target: 'control fixture' });
+      let sound = null; try { sound = JSON.parse(query(['--sound', 'get'])); } catch { console.log('   this machine has no sound device, so the level was not checked'); }
+      if (sound) { assert.equal(JSON.parse(query(['--sound', '35'])).volume, 35); assert.equal(JSON.parse(query(['--sound', '+10'])).volume, 45); assert.equal(JSON.parse(query(['--sound', 'mute'])).muted, true); query(['--sound', String(sound.volume)]); }
+      else await assert.rejects(pc.run({ action: 'volume', value: '+10' }), /No speakers or headphones/);
     });
     await passed('a new line is added to an open Notepad file without losing what was there', async () => {
       const file = path.join(dir, 'kept.txt'); fs.writeFileSync(file, 'Kept line');

@@ -14,7 +14,9 @@ const { useDeliberateDecision } = require('./desktop-context');
 const { sensitive: sensitiveWorkflowLabel } = require('./desktop-workflow');
 const { frameSignature, frameDifference, meaningfulFrameChange, safeWhileMoving, maskFrameSignature, watchSelectedFrame } = require('./frame-observer');
 const { captureWindowPreview, preparePreview, PREVIEW_MAX_WIDTH, PREVIEW_MAX_HEIGHT } = require('./window-preview');
-const { requestCheckedDecision } = require('./desktop-decision');
+const { requestCheckedDecision, streamActions } = require('./desktop-decision');
+const { createWindowWatcher } = require('./window-watcher');
+const { contradictions } = require('./window-state-check');
 const { desktopInstructions, desktopMessage } = require('./desktop-instructions');
 const { isPasswordManager, inspectWindow, maskPixels } = require('./window-inspection');
 const { terminalReviews } = require('./terminal-safety');
@@ -42,6 +44,7 @@ function withKeyReviews(actions, reviews, act, goal, elements = [], files = fals
 }
 const ADMIN = 'runs as administrator. Windows blocks Scold there, and pressing Esc twice would not reach it. Open the app normally, or do this step yourself.';
 const PRIVATE = 'Scold does not look at or work in password managers. Use it yourself, then continue.';
+const SECURE = 'Windows is asking for permission or is locked right now. Answer it yourself. Scold cannot see or press anything there, and goes on afterwards.';
 const UNCHECKED = 'Windows could not confirm that this preview is safe to share, so nothing was captured. Try again.';
 // Text is entered one letter at a time in most apps, so long text needs longer.
 function helperTimeout(actions) {
@@ -69,9 +72,9 @@ function runDesktopHelper(job, signal, onActionComplete) {
       stdoutPending = lines.pop() || '';
       for (const line of lines) {
         const value = line.trim();
-        const progress = value.match(/^action:(\d+)$/);
+        const progress = value.match(/^action:(\d+)(?: (control|pointer|keys))?(?: (confirmed|unconfirmed))?$/);
         if (progress) {
-          try { onActionComplete?.(Number(progress[1])); } catch {}
+          try { onActionComplete?.(Number(progress[1]), { method: progress[2] || '', outcome: progress[3] || '' }); } catch {}
         } else if (value) outputLines.push(value);
       }
     });
@@ -176,6 +179,8 @@ module.exports = function registerDesktop({ readSettings, modelKey, getWindows =
   const executions = new Map();
   const waits = new Map();
   const statusEvidence = new Map();
+  const watcher = platform === 'win32' ? createWindowWatcher({ executable: desktopExecutable() }) : null;
+  let lastLook = null;
   const workflowRecordings = new Map();
   const workflowRecordingOwners = new Set();
   ipcMain.on('fluffy:desktop:cancel-analysis', (event, id) => {
@@ -202,6 +207,7 @@ module.exports = function registerDesktop({ readSettings, modelKey, getWindows =
   }
   function requireSafe(found, name) {
     if (!found) throw new Error(UNCHECKED);
+    if (found.secure) throw new Error(SECURE);
     if (found.private) throw new Error(PRIVATE);
     if (found.admin) throw new Error(name + ' ' + ADMIN);
   }
@@ -307,6 +313,19 @@ module.exports = function registerDesktop({ readSettings, modelKey, getWindows =
           return capture.scope === 'screen' ? maskFrameSignature(frame, agentBounds, capture.displayBounds) : frame;
         };
         stop = watchSelectedFrame(initial, read, finish, 250, 0.012);
+        // Windows tells at once when something happens, so there is no need to wait for the next look.
+        const handle = String(capture.sourceId || '').match(/^window:(\d+):/)?.[1];
+        let looking = false;
+        const unsubscribe = !handle || !watcher ? () => {} : (watcher.follow(handle), watcher.onEvent(async event => {
+          if (event.opened !== undefined || event.closed) return finish('changed');
+          if (!event.changed || looking || settled) return;
+          looking = true;
+          try {
+            await watcher.settle({ maxMs: 700, signal: controller.signal });
+            if (!settled && meaningfulFrameChange(initial, await read(controller.signal), 0.012) === true) finish('changed');
+          } catch {} finally { looking = false; }
+        }));
+        const stopFrames = stop; stop = () => { stopFrames(); unsubscribe(); };
         timer = setTimeout(() => finish('timeout'), timeoutMs);
         controller.signal.addEventListener('abort', cancel, { once: true });
       });
@@ -428,8 +447,10 @@ module.exports = function registerDesktop({ readSettings, modelKey, getWindows =
       unmappedDisplays: Math.max(0, screenSources.length - displays.length)
     };
   });
-  ipcMain.handle('fluffy:desktop:capture-screen', async (_event, displayId) => {
+  ipcMain.handle('fluffy:desktop:capture-screen', async (_event, displayId, options) => {
     hideCursor();
+    // Give what the last step opened a moment to appear.
+    if (options?.afterAction) await new Promise(resolve => setTimeout(resolve, 150));
     const started = performance.now();
     return withoutScoldWindows(async () => {
       // Keep enough detail for screen targeting while reducing image upload and
@@ -465,11 +486,16 @@ module.exports = function registerDesktop({ readSettings, modelKey, getWindows =
       };
     });
   });
-  ipcMain.handle('fluffy:desktop:capture-preview', async (_event, sourceId) => {
+  ipcMain.handle('fluffy:desktop:capture-preview', async (_event, sourceId, options) => {
     hideCursor();
     const started = performance.now();
     const handle = String(sourceId).match(/^window:(\d+):/);
-    if (handle) requireSafe(await inspect(handle[1]), 'This app');
+    // Look once the window has come to rest, not in the middle of a menu that is still opening.
+    if (handle) watcher?.follow(handle[1]);
+    const rest = handle && options?.afterAction ? await watcher?.settle({ fresh: true }) : '';
+    const news = lastLook && handle && lastLook.handle === handle[1] ? watcher?.since(lastLook.mark) : null;
+    const found = handle ? await inspect(handle[1]) : null;
+    if (handle) requireSafe(found, 'This app');
     const labels = handle ? (async () => {
       const args = ['--elements-window', handle[1], 10000, 10000];
       const first = await elementsWithHelper(args, 4000);
@@ -488,11 +514,13 @@ module.exports = function registerDesktop({ readSettings, modelKey, getWindows =
     // Compare like with like while a model is working. The native preview and
     // Electron thumbnail can have different borders and dimensions.
     const record = { name: source.name, sourceId: source.id, image, width, height, elements, frameSource,
+      app: found ? { framework: found.framework, program: found.program } : null,
       frame: frameSignature(frameSource === 'thumbnail' ? source.thumbnail : thumbnail), createdAt: Date.now() };
+    if (handle) { record.mark = watcher?.mark() || null; lastLook = { handle: handle[1], mark: record.mark }; }
     captures.set(captureId, record); actionCaptures.set(captureId, record); expireCaptures();
     let provider = 'your configured AI provider';
     try { provider = providerDestinations(readSettings()) || provider; } catch {}
-    return { captureId, name: source.name, sourceId: source.id, image, width, height, elements, provider,
+    return { captureId, name: source.name, sourceId: source.id, image, width, height, elements, provider, opened: news?.opened || [], restless: rest === 'moving',
       timings: { captureMs: Math.round(performance.now() - started) } };
   });
   ipcMain.handle('fluffy:desktop:analyze-window', async (_event, payload) => {
@@ -523,7 +551,7 @@ module.exports = function registerDesktop({ readSettings, modelKey, getWindows =
       }
       const source = (await windows({ width: 320, height: 200 })).find(item => item.id === capture.sourceId);
       return source ? frameSignature(source.thumbnail) : null;
-    }, () => { changed = true; controller.abort(); });
+    }, () => { if (capture.streaming) return; changed = true; controller.abort(); });
     try {
       const settings = readSettings(), key = await modelKey(settings);
       if (controller.signal.aborted) throw new Error('Analysis cancelled.');
@@ -541,15 +569,22 @@ module.exports = function registerDesktop({ readSettings, modelKey, getWindows =
       const directions = (Array.isArray(payload?.directions) ? payload.directions : []).slice(-8).map(item => String(item).slice(0, 600));
       const workspaceContext = String(payload?.workspaceContext || '').trim().slice(0, 6000);
       const handoffContext = String(payload?.handoffContext || '').slice(0,6000);
-      const message = desktopMessage({ capture, prompt, progress, directions, workspaceContext, handoffContext, strict });
+      const message = desktopMessage({ capture, prompt, progress, directions, workspaceContext, handoffContext, strict,
+        changes: String(payload?.changes || '').slice(0, 1500), memory: String(payload?.memory || '').slice(0, 5000) });
       // A single plain command with one exact match needs no model.
       let direct = !progress.length && !directions.length && !handoffContext && payload?.recovery !== true
         ? resolveDirect(prompt, capture.elements) : null;
       if (direct && (parseDirect(prompt).type === 'fill' && payload?.backgroundControl !== true ||
         payload?.strictBackground === true && capture.scope !== 'screen' && DesktopActions.strictBackgroundIssue(direct.actions, capture.elements))) direct = null;
       const check = plan => { if (!(plan.status === 'continue' && strict)) DesktopActions.resolvePlan(plan, capture, background); };
+      // Named steps start while the rest of the plan is still being written.
+      const onDelta = payload?.stream === true && payload?.taskMode === 'act' && !strict && !direct && !capture.moving ? streamActions({ capture, background, onAction: item => {
+        if (_event.sender.isDestroyed() || controller.signal.aborted) return;
+        capture.streaming = true;
+        _event.sender.send('fluffy:desktop:action-ready', { captureId: id, ...item });
+      } }) : undefined;
       let output = direct ? JSON.stringify(direct) : await requestCheckedDecision(check, requestModel, settings, key, instructions, [{ role: 'user', content: message }],
-        capture.image, controller.signal, useDeliberateDecision(prompt, progress, payload?.recovery === true), payload?.taskId || '');
+        capture.image, controller.signal, useDeliberateDecision(prompt, progress, payload?.recovery === true), payload?.taskId || '', onDelta);
       let proposed;
       try { proposed = parseDecision(output); } catch {}
       if (payload?.strictBackground === true && capture.scope !== 'screen' && proposed?.status === 'continue') {
@@ -573,8 +608,11 @@ module.exports = function registerDesktop({ readSettings, modelKey, getWindows =
           const saved = statusEvidence.get(evidenceKey);
           const local = saved && Date.now() - saved.at < 300000 && saved.sourceId === capture.sourceId && !directions.length
             ? verifyStatusClick(verificationGoal, saved.record, capture.elements) : null;
-          const verification = local ? { complete: true, evidence: local } :
-            await verifyDesktopOutcome(settings, key, capture.image, verificationGoal, progress, capture.elements, controller.signal, undefined, payload?.taskId || '');
+          // What the window itself says comes first. A model is asked only when nothing speaks against it.
+          const { against, notes } = contradictions({ goal: verificationGoal, name: capture.name, elements: capture.elements, before: Array.isArray(payload?.before) ? payload.before.slice(0, 120) : null,
+            unconfirmed: Array.isArray(payload?.unconfirmed) ? payload.unconfirmed.slice(0, 4).map(item => ({ name: String(item?.name || ''), text: String(item?.text || '') })) : [] });
+          const verification = local ? { complete: true, evidence: local } : against.length ? { complete: false, evidence: against.join(' '), missing: against } :
+            await verifyDesktopOutcome(settings, key, capture.image, verificationGoal, [...progress, ...notes], capture.elements, controller.signal, undefined, payload?.taskId || '');
           if (local) statusEvidence.delete(evidenceKey);
           if (verification.complete) {
             output = JSON.stringify({ ...proposed, summary: String(proposed.summary || '').trim() || verification.evidence, evidence: verification.evidence });
@@ -614,9 +652,9 @@ module.exports = function registerDesktop({ readSettings, modelKey, getWindows =
     const executionId = String(payload?.executionId || '').slice(0, 100);
     const executionKey = executionId ? event.sender.id + ':' + executionId : '';
     const controller = new AbortController();
-    const reportActionComplete = completed => {
+    const reportActionComplete = (completed, how = {}) => {
       if (!executionKey || event.sender.isDestroyed()) return;
-      event.sender.send('fluffy:desktop:action-progress', { executionId, completed });
+      event.sender.send('fluffy:desktop:action-progress', { executionId, completed, method: how.method || '', outcome: how.outcome || '' });
     };
     if (executionKey) executions.set(executionKey, controller);
     try {
@@ -647,7 +685,7 @@ module.exports = function registerDesktop({ readSettings, modelKey, getWindows =
     let tookOver = false;
     try { await showCursor(payload, actions); } catch {}
     const executeSegment = (segment, offset) => {
-      const reportSegmentProgress = completed => reportActionComplete(offset + completed);
+      const reportSegmentProgress = (completed, how) => reportActionComplete(offset + completed, how);
       if (payload?.fullDesktop === true) {
         const display = screen.getAllDisplays().find(item => String(item.id) === String(payload?.displayId || '') &&
           String(item.id) === capture.displayId);
@@ -664,7 +702,7 @@ module.exports = function registerDesktop({ readSettings, modelKey, getWindows =
       return windows({ width: 1, height: 1 }).then(available => {
         const source = available.find(item => item.id === sourceId && sameTitle(item.name, capture.name));
         if (!source) throw new Error('The selected window closed or changed. Choose it again before continuing.');
-        return runDesktopHelper({ windowHandle: handle[1], width, height, allowTerminal,
+        return runDesktopHelper({ windowHandle: handle[1], width, height, allowTerminal, expect: String(payload?.expect || '').slice(0, 80),
           backgroundControl: payload?.backgroundControl === true, strictBackground: payload?.strictBackground === true,
           reportActionProgress: payload?.reportActionProgress === true, actions: segment }, controller.signal, reportSegmentProgress);
       });
@@ -728,7 +766,17 @@ module.exports = function registerDesktop({ readSettings, modelKey, getWindows =
     // Typing or opening a page often changes the title, so only the window itself is checked here.
     const source = (await windows({ width: 1, height: 1 })).find(item => item.id === capture.sourceId);
     if (!source) throw new Error('The selected window closed after the action. Refresh targets before continuing.');
-    return { count: completed, scope: 'window', windowName: source.name };
+    let opened = '';
+    if (payload?.stream === true) {
+      // More steps of the same plan may follow. They are checked against how the window looks now.
+      capture.name = source.name;
+      const handle = String(capture.sourceId).match(/^window:(\d+):/);
+      if (handle) await watcher?.settle({ quietMs: 80, maxMs: 500, fresh: true });
+      opened = watcher?.since(capture.mark).opened.at(-1) || '';
+      const now = await currentFrame(capture).catch(() => null);
+      if (now && !opened) { capture.frame = now; actionCaptures.set(captureId, capture); }
+    }
+    return { count: completed, scope: 'window', windowName: source.name, opened };
     } finally {
       if (executionKey && executions.get(executionKey) === controller) executions.delete(executionKey);
     }

@@ -485,12 +485,13 @@ async function startDesktopRoute(text, answer, mode, decisionSummary = '', optio
   const choices = [...select.options].map(option => ({ id: option.value, name: option.textContent }));
   chosenTarget ||= recent;
   // Tasks from other programs still need a person to pick what they may touch.
-  if (mode === 'act' && !options.mcpTaskId && !choices.some(choice => choice.id && choice.id === chosenTarget)) {
+  if (mode === 'act' && !options.mcpTaskId && !choices.some(choice => choice.id && choice.id === options.knownTarget) && !choices.some(choice => choice.id && choice.id === chosenTarget)) {
     answer.textContent = targetApp ? 'Finding ' + targetApp + '…' : 'Looking at your screen…';
     chosenTarget = await findDesktopTarget(targetApp);
     if (isSubmittingTask && submissionCancelled || options.resumeTask?.stopped) { answer.textContent = 'Task stopped before desktop control started.'; return; }
     if (chosenTarget) choices.push({ id: chosenTarget });
   }
+  if (!chosenTarget && options.knownTarget && choices.some(choice => choice.id === options.knownTarget)) chosenTarget = options.knownTarget;
   const validChosenTarget = chosenTarget && choices.some(choice => choice.id === chosenTarget);
   select.value = validChosenTarget ? chosenTarget
     : globalThis.ScoldWindowTargets?.suggestWindow(choices, targetApp) || '';
@@ -667,8 +668,8 @@ $('#agent-form').addEventListener('submit', event => {
   const text = input.value.trim();
   if (!text) return;
   if (isSubmittingTask || activeAgentRun || activeScreenTask) {
-    if (typeof routeVoiceDirection === 'function' && voiceConversationActive() && routeVoiceDirection(text)) {
-      input.value = ''; saveComposerDraft(''); return;
+    if (typeof routeVoiceDirection === 'function' && routeVoiceDirection(text)) {
+      input.value = ''; input.style.height = ''; saveComposerDraft(''); return;
     }
     toast('Finish or stop the current task first. Your draft has been kept.');
     return;
@@ -804,6 +805,7 @@ function populateProvider(changed = false) {
     $('#api-key-toggle').textContent = 'Show';
     $('#api-key-toggle').setAttribute('aria-pressed', 'false');
   }
+  $('#local-setup').hidden = id !== 'local';
   keyInput.disabled = id === 'local';
   $('#api-key-toggle').disabled = id === 'local';
   keyInput.placeholder = id === 'groq' ? 'gsk_… (one key, or several at once)' : id === 'local' ? 'Not required for a local model' : 'Paste one key, or several at once';

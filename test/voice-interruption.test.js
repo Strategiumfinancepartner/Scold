@@ -29,6 +29,8 @@ function harness() {
     $$: () => [], $: selector => selector === '#voice-conversation-status' ? status : ({ value: '' }), messageText: () => '',
     getActiveSpaceContext: () => ''
   });
+  const screenAgent = fs.readFileSync(path.join(__dirname, '..', 'screen-agent.js'), 'utf8');
+  vm.runInContext(screenAgent.match(/function queueScreenDirection[\s\S]*?(?=\n\/\/ Sorts out)/)[0], context);
   vm.runInContext(source, context);
   const run = code => vm.runInContext(code, context);
   run("conversationVoice = { id: 'voice', parts: [], previewId: '', preview: null }");

@@ -101,7 +101,7 @@ test('monitor resolution prefers display_id and never mistakes a screen ordinal 
 test('screen task carries full-screen scope through capture and desktop actions', () => {
   const agent = read('screen-agent.js');
   assert.match(agent, /const fullDesktop = selection\.startsWith\('screen:'\)/);
-  assert.match(agent, /task\.fullDesktop\s*\?\s*await window\.fluffy\.captureDesktopScreen\(task\.displayId\)/);
+  assert.match(agent, /task\.fullDesktop\s*\?\s*await window\.fluffy\.captureDesktopScreen\(task\.displayId, /);
   assert.match(agent, /fullDesktop: task\.fullDesktop, backgroundControl: task\.backgroundControl, displayId: task\.displayId/);
   assert.match(agent, /task\.fullDesktop \? 'Working across the full screen/);
 });
@@ -230,5 +230,5 @@ test('full-screen target discovery, capture and action dispatch use the selected
   assert.equal(actionPayload.screenHeight, 1350);
   assert.equal(actionPayload.reportActionProgress, true);
   assert.equal(actionPayload.actions[0].x, 800);
-  assert.deepEqual(actionProgress, [{ channel: 'fluffy:desktop:action-progress', value: { executionId: 'batch-1', completed: 1 } }]);
+  assert.deepEqual(actionProgress, [{ channel: 'fluffy:desktop:action-progress', value: { executionId: 'batch-1', completed: 1, method: '', outcome: '' } }]);
 });

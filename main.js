@@ -28,6 +28,8 @@ const { spawn } = require('node:child_process');
 const { createInputGuard } = require('./input-guard');
 const { connectRealtime } = require('./realtime-connect');
 const { checkSetup } = require('./setup-check');
+const { findLocalModels } = require('./local-models');
+const { explainConnection } = require('./connection-diagnosis');
 const registerDesktop = require('./desktop');
 const { registerBrowser, resolveBrowserExecutable } = require('./browser');
 const { createWindowsLink, launchRequest } = require('./windows-link');
@@ -383,7 +385,7 @@ async function testSavedProvider() {
     } catch (error) { return { hint: keyHint(key), error: String(error.message || error).slice(0, 240) }; }
   }));
   const working = results.filter(item => !item.error);
-  if (!working.length) throw new Error(results[0].error);
+  if (!working.length) { const why = explainConnection(results[0].error, settings.provider); throw new Error((why.problem + ' ' + why.fix).trim() + (why.kind === 'unknown' ? '' : ' (' + results[0].error.slice(0, 160) + ')')); }
   return { provider: settings.provider, ms: Math.min(...working.map(item => item.ms)), keys: results };
 }
 ipcMain.handle('fluffy:settings:test-provider', testSavedProvider);
@@ -401,6 +403,20 @@ ipcMain.handle('fluffy:settings:connect', (_event, key, provider) => connectFirs
     // Automatic switching lets a used-up free model hand over to its siblings.
     writeSettings({ ...readSettings(), provider: id, apiBase: presets[id].base, apiMode: presets[id].mode, model, autoSwitch: true });
   } }));
+const memoryGb = () => Math.round(require('node:os').totalmem() / 1073741824);
+ipcMain.handle('fluffy:settings:local-models', () => findLocalModels({ memoryGb: memoryGb() }));
+ipcMain.handle('fluffy:settings:connect-local', async (_event, choice) => {
+  // Only a server and model that were just found on this PC can be chosen here.
+  const found = await findLocalModels({ memoryGb: memoryGb() }), server = found.servers.find(item => item.base === choice?.base);
+  if (!server?.models.some(item => item.id === choice?.model)) return { ok: false, reason: 'That model is no longer there. Look again.' };
+  const local = { provider: 'local', apiBase: server.base, apiMode: 'chat-completions', model: choice.model };
+  try {
+    await modelClient.requestModel({ ...local, fallbackProvider: '', autoSwitch: false }, '', 'Reply with the word ready.', [{ role: 'user', content: 'Connection test.' }], null, null,
+      { maxOutputTokens: 64, deadlineMs: 90000, onlyThisKey: true, task: 'setup-test' });
+  } catch (error) { const why = explainConnection(error, 'local'); return { ok: false, reason: (why.problem + ' ' + why.fix).trim() }; }
+  writeSettings({ ...readSettings(), ...local, autoSwitch: false });
+  return { ok: true };
+});
 ipcMain.handle('fluffy:settings:save-key', async (_event, provider, key) => {
   return { saved: true, providers: await providerKeys.add(provider, key) };
 });

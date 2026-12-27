@@ -79,6 +79,13 @@ if (typeof document !== 'undefined' && document.querySelector('#attend-dialog'))
   };
   globalThis.openAttendDialog = openAttend;
   document.querySelector('#attend-open').onclick = guarded(() => openAttend());
+  box('ready').addEventListener('toggle', guarded(async () => {
+    if (!box('ready').open) return;
+    const item = (state, text) => { const line = document.createElement('li'); line.dataset.state = state; line.textContent = text; return line; };
+    box('checks').replaceChildren(item('', 'Checking…'));
+    const found = await window.fluffy.meetingAssistant('ready');
+    box('checks').replaceChildren(...found.checks.map(check => item(check.state, check.label + ': ' + check.detail)), ...found.trials.map(trial => item(trial.worked.length ? 'ok' : 'new', trial.text)));
+  }));
   box('close').onclick = () => box('dialog').close();
   box('form').onsubmit = guarded(join);
   for (const account of ['google', 'microsoft', 'zoom']) box('sign-' + account).onclick = guarded(async () => { note('Opening the sign-in page…'); await window.fluffy.meetingAssistant('sign-in', account); note('Sign in in the window that opened. Scold never sees your password. You only do this once.'); });

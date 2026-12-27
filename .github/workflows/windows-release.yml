@@ -103,14 +103,20 @@ jobs:
           body: |
             Electron desktop release for Windows.
 
-            New in 0.4.7:
-            - Control your PC by voice or text: arrange, minimise and close windows, set volume and brightness, switch dark mode, open a Settings page, check the battery, lock or sleep. Shutting down always asks first.
-            - Scold sees dialogs, menus and drop-down lists of the app it works in, and knows what is switched on, selected or already typed.
-            - It recovers better: a wrong step is corrected instead of stopping the task, a blocked step is repeated once the way is clear, and it no longer goes in circles.
-            - It can work in a window that keeps moving, such as one with a video.
-            - Settings can start Scold when you sign in and add "Ask Scold" to the right-click menu of documents. The taskbar icon has shortcuts too.
+            New in 0.5.0:
+            - Scold follows the window it works in as it changes. It notices dialogs, errors and finished pages at once, and looks again only when it needs to.
+            - Step in at any time by typing or speaking: "pause", "continue", "undo that", "skip this", "let me do it", or a new direction.
+            - Harmless steps start while the rest of the plan is still being written.
+            - Better control of classic, WPF and Electron apps: unnamed fields, sliders and greyed-out buttons are understood, and typed text is read back.
+            - A surprise question stops the remaining steps. Windows permission prompts are handed to you.
+            - Tasks keep their goal, finished steps, windows, files and notes across apps and after a restart.
+            - Setup finds Ollama and LM Studio models on your PC, and failed connections explain what to do.
+            - The Meeting window checks that everything is ready and shows what has worked in real calls on your PC.
 
-            New in 0.4.6:
+            In 0.4.7:
+            - Control of windows, volume, brightness, dark mode and power by voice or text, a "start at sign-in" setting, and "Ask Scold" in the right-click menu of documents.
+
+            In 0.4.6:
             - Help with Google Classroom work. Scold reads the assignment, does it with you in the right app, and leaves a draft to check. It always asks before handing in.
             - Virtual machines. Scold can start your VirtualBox or Hyper-V machine and work in it, for example for a Linux lab in Ubuntu. It shows each command; you can allow one, or all of them for that task.
             - More reliable answers from long web pages: a fact far down the page now reaches the final check.
@@ -122,7 +128,7 @@ jobs:
             Not yet tried on a real PC: screen brightness, sleep and shutdown, and moving a window to a second display.
             Classroom help has been tried on a practice class page, not yet on a live Classroom account. The virtual machine part is checked with VirtualBox and Ubuntu; Hyper-V has not been tried on a real PC.
 
-            Joining meetings has been tested in a pretend meeting, not yet in a live call. Meeting sound goes to your Gemini or Groq speech service. Scold shows this before it joins.
+            Joining meetings has been tested in a practice meeting, not yet in a live Google Meet, Teams or Zoom call. Meeting sound goes to your Gemini or Groq speech service. Scold shows this before it joins.
 
             - Run `Scold-Setup.exe` on Windows 10/11 (64-bit).
             - The installer includes the native Windows helpers.

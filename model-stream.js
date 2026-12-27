@@ -68,8 +68,8 @@ function partialChatReply(raw) {
   return '';
 }
 // Tool steps whose JSON object is already complete in a partly written plan.
-function completedSteps(raw) {
-  const text = String(raw || ''), start = /"steps"\s*:\s*\[/.exec(text), steps = [];
+function completedSteps(raw, field = 'steps') {
+  const text = String(raw || ''), start = new RegExp('"' + field + '"\\s*:\\s*\\[').exec(text), steps = [];
   if (!start) return steps;
   let depth = 0, from = -1, quoted = false, escaped = false;
   for (let i = start.index + start[0].length; i < text.length; i++) {

@@ -114,9 +114,9 @@ async function transcribeWithGemini({ audio, language, key, signal, request = mo
 // Tries the saved keys in turn. A key that was refused or used up goes to the back for a while.
 const keyRest = new Map();
 async function withEachKey(keys, provider, attempt, now = Date.now) {
-  const saved = keys.readAll ? await keys.readAll(provider) : [await keys.read(provider)], rest = key => keyRest.get(provider + keyId(key)) || 0;
+  const saved = keys.readAll ? await keys.readAll(provider) : [await keys.read(provider)], at = now(), rest = key => Math.max(at, keyRest.get(provider + keyId(key)) || 0);
   let failure;
-  for (const key of [...saved].sort((a, b) => Math.max(rest(a), now()) - Math.max(rest(b), now()))) {
+  for (const key of [...saved].sort((a, b) => rest(a) - rest(b))) {
     try { return await attempt(key); }
     catch (error) {
       failure = error;

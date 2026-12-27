@@ -183,15 +183,16 @@
     </form>
     <form id="welcome-key-step" hidden>
       <h2 id="welcome-key-title">Connect your AI</h2>
-      <p>Paste an API key so I can think. Gemini and Groq offer free keys with limits.</p>
+      <p>Paste an API key so I can think. A free Gemini key is the easiest start: it can read pictures, which tasks in your apps need.</p>
       <div class="welcome-links"><a href="https://aistudio.google.com/apikey">Get a Gemini key</a><a href="https://console.groq.com/keys">Get a Groq key</a></div>
       <input id="welcome-key" type="password" autocomplete="new-password" spellcheck="false" placeholder="Paste your API key" aria-label="API key" aria-describedby="welcome-status" required>
       <label id="welcome-service-row" hidden>Which service is this key from?
         <select id="welcome-service"><option value="">Choose one</option><option value="gemini">Gemini</option><option value="groq">Groq</option><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option></select></label>
       <p id="welcome-status" role="status"></p>
+      <div id="welcome-local-models" class="local-models"></div>
       <button type="submit" id="welcome-connect" class="primary">Continue</button>
       <small>Saved with Windows secure storage. Your requests go to the service you choose.</small>
-      <button type="button" id="welcome-other" class="welcome-other">Use OpenRouter or a local model</button>
+      <span class="welcome-more"><button type="button" id="welcome-local" class="welcome-other">Use a model on this PC</button><button type="button" id="welcome-other" class="welcome-other">Use OpenRouter</button></span>
     </form>
   </dialog>
   <dialog id="settings-dialog" class="app-dialog settings-dialog">
@@ -227,6 +228,7 @@
           <label class="settings-check"><input id="auto-switch" type="checkbox"> Switch models and providers automatically</label>
           <p id="auto-switch-note" class="muted"></p>
         </div>
+        <div id="local-setup" hidden><button type="button" id="local-find">Find models on this PC</button><p id="local-status" class="muted" role="status"></p><div id="local-models" class="local-models"></div></div>
         <details id="advanced-models" class="companion-settings">
           <summary>Advanced model settings</summary>
           <div class="settings-fields">
@@ -454,6 +456,7 @@
         <label>Other names people call you<input id="attend-others" maxlength="300" placeholder="Separate with commas"></label>
       </details>
       <label class="attend-check"><input id="attend-consent" type="checkbox"><span>I may bring an assistant that writes down this meeting. Its sound goes to <b id="attend-hears"></b> and answers are written by <b id="attend-thinks"></b>.</span></label>
+      <details id="attend-ready"><summary>Is everything ready?</summary><ul id="attend-checks"></ul></details>
       <button type="submit" class="primary">Join for me</button>
     </form>
     <section id="attend-live" hidden>
@@ -492,6 +495,7 @@
   <script src="barge-in.js"></script>
   <script src="realtime-voice.js"></script>
   <script src="agent-voice.js"></script>
+  <script src="steering.js"></script>
   <script src="voice-conversation.js"></script>
   <script src="artifact-ui.js"></script>
   <script src="workflow.js"></script>
@@ -517,6 +521,9 @@
   <script src="desktop-wait.js"></script>
   <script src="frame-observer.js"></script>
   <script src="window-targets.js"></script>
+  <script src="screen-awareness.js"></script>
+  <script src="desktop-diagnosis.js"></script>
+  <script src="task-context.js"></script>
   <script src="screen-agent.js"></script>
   <script src="chat-storage.js"></script>
   <script src="sessions.js"></script>
@@ -533,5 +540,6 @@
   <script src="windows-link-ui.js"></script>
   <script src="onboarding.js"></script>
   <script src="welcome.js"></script>
+  <script src="local-models-ui.js"></script>
 </body>
 </html>

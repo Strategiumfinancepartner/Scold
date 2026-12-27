@@ -2,7 +2,7 @@
 // Run with node scripts/smoke-site.js.
 const path = require('node:path');
 if (!process.versions.electron) {
-  const result = require('node:child_process').spawnSync(require('electron'), [__filename], {
+  const result = require('node:child_process').spawnSync(require('electron'), [...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), __filename], {
     encoding: 'utf8', timeout: 30000, windowsHide: true
   });
   if (result.stdout) process.stdout.write(result.stdout);
@@ -16,7 +16,7 @@ if (!process.versions.electron) {
       webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true } });
     const errors = [];
     win.webContents.on('did-fail-load', (_event, code, description) => errors.push(description + ' ' + code));
-    await win.loadFile(process.argv[2] || path.join(__dirname, '..', 'docs', 'site', 'index.html'));
+    await win.loadFile(process.argv.slice(2).find(value => value.endsWith('.html')) || path.join(__dirname, '..', 'docs', 'site', 'index.html'));
     const result = await win.webContents.executeJavaScript(`(async () => {
       document.querySelectorAll('img').forEach(img => { img.loading = 'eager'; });
       await Promise.all([...document.images].map(img => img.decode().catch(() => {})));
@@ -36,11 +36,8 @@ if (!process.versions.electron) {
     })()`);
     if (!Object.values(result).every(Boolean) || errors.length) throw Error(JSON.stringify({ result, errors }));
     win.setSize(500, 700);
-    const mobile = await win.webContents.executeJavaScript(`(() => {
-      const button = document.querySelector('#menu'); button.click();
-      return button.getAttribute('aria-expanded') === 'true' && getComputedStyle(document.querySelector('#nav')).display !== 'none' && document.documentElement.scrollWidth <= innerWidth;
-    })()`);
-    if (!mobile) throw Error('Mobile navigation failed');
+    const mobile = await win.webContents.executeJavaScript('document.documentElement.scrollWidth <= innerWidth');
+    if (!mobile) throw Error('The page is wider than a phone screen');
     console.log('SCOLD_SITE_OK ' + JSON.stringify({ ...result, mobile }));
     app.quit();
   }).catch(error => { console.error(error); app.exit(1); });

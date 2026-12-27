@@ -1,5 +1,6 @@
 'use strict';
 const fs = require('node:fs/promises');
+const { explainConnection } = require('./connection-diagnosis');
 // Reports what is ready and how to fix the rest. It never returns a key.
 async function checkSetup({ platform = process.platform, settings, hasKey, testModel, helperPaths = [], findBrowser, speechLanguages, guardStatus = () => null,
   secureStorage = true, exists = path => fs.access(path) }) {
@@ -10,7 +11,7 @@ async function checkSetup({ platform = process.platform, settings, hasKey, testM
     add('model', 'AI model', 'fix', 'No API key is saved for ' + settings.provider + '. Add one under AI provider in Settings.');
   else {
     try { const result = await testModel(); add('model', 'AI model', 'ok', settings.provider + ' answered in ' + result.ms + ' ms.'); }
-    catch (error) { add('model', 'AI model', 'fix', String(error.message || error).slice(0, 240)); }
+    catch (error) { const why = explainConnection(error, settings.provider); add('model', 'AI model', 'fix', (why.problem + ' ' + why.fix).trim().slice(0, 400)); }
   }
   if (!settings.roleModels?.[settings.provider]?.fast)
     add('fast', 'Fast decision model', 'optional', 'Not set. A small, quick model here speeds up simple requests and checks unclear buttons.');

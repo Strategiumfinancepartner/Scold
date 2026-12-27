@@ -159,16 +159,22 @@
       if (named.length === 1) return named[0];
       throw new Error('There is no control ' + action.elementId + (action.expectedName ? ' named “' + String(action.expectedName).slice(0, 80) + '”' : '') + ' in this preview.');
     };
+    // A greyed-out control is listed because it says something, but it cannot be used.
+    const usable = action => {
+      const element = find(action);
+      if (element.enabled === false) throw new Error('“' + String(element.name).slice(0, 80) + '” is switched off right now. Do first what the app still needs, such as a required field or a choice.');
+      return element;
+    };
     const middle = element => ({ x: Math.floor(element.x + element.width / 2), y: Math.floor(element.y + element.height / 2) });
     const actions = proposed.map(action => {
       if (capture.scope !== 'screen' && action?.type === 'key' && /^WIN(?:$|\+(?!ARROW))/.test(normalizeKey(action.key))) throw new Error('The Windows key works only when the whole display is selected.');
       if (['click', 'double_click', 'right_click'].includes(action?.type) && Number.isInteger(action.elementId)) {
-        const element = find(action);
+        const element = usable(action);
         return action.type === 'click' && backgroundControl ? { type: 'uia_click', elementId: element.id, expectedName: element.name, ...middle(element) } : { type: action.type, ...middle(element) };
       }
       if (['uia_select_text', 'uia_scroll'].includes(action?.type)) { const element = find(action); return { ...action, elementId: element.id, expectedName: element.name, ...middle(element) }; }
       if (!['uia_type', 'uia_click'].includes(action?.type)) return action;
-      const element = find(action);
+      const element = usable(action);
       if (backgroundControl) return { ...action, elementId: element.id, expectedName: element.name, ...middle(element) };
       if (action.type === 'uia_type') throw new Error('Background control is off, so uia_type is not available. Click the field and then use type.');
       return { type: 'click', ...middle(element) };

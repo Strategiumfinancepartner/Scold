@@ -32,8 +32,7 @@ jobs:
           @'
           Add-Type 'using System;using System.Runtime.InteropServices;public class W{[DllImport("user32.dll")]public static extern bool MoveWindow(IntPtr h,int x,int y,int w,int t,bool r);}'
           # Build machines show a paging-file notice at sign-in.
-          $shell = New-Object -ComObject WScript.Shell
-          if ($shell.AppActivate('System Properties')) { Start-Sleep -Milliseconds 300; $shell.SendKeys('{ESC}') }
+          Get-Process | Where-Object MainWindowTitle -match 'System Properties|Performance Options' | Stop-Process -Force
           for ($i = 0; $i -lt 1500; $i++) {
             $p = Get-Process notepad -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1
             if ($p) { [W]::MoveWindow($p.MainWindowHandle, 150, 70, 540, 500, $true); break }

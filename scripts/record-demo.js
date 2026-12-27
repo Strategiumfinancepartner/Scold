@@ -23,9 +23,11 @@ function answer(messages, options) {
     return { groups: Object.entries(groups).map(([folder, match]) => ({ folder, items: items.filter(item => match.test(item.name)).map(item => item.id) })) };
   }
   if (options.task === 'desktop-planning') {
-    const [, width, height] = text.match(/Screenshot size: (\d+) by (\d+)/).map(Number);
+    const elements = JSON.parse(text.match(/Visible accessibility labels and bounds: (\[.*\])/)[1]);
+    if (!desktopRounds) log('labels', JSON.stringify(elements));
+    const page = elements.find(item => /^(?:edit|document)$/i.test(item.role));
     return ++desktopRounds === 1
-      ? { summary: 'Writing the list in Notepad.', status: 'continue', confidence: 'high', expect: 'Milk', actions: [{ type: 'click', x: Math.round(width * .4), y: Math.round(height * .45) }, { type: 'type', text: list }] }
+      ? { summary: 'Writing the list in Notepad.', status: 'continue', confidence: 'high', expect: 'Milk', actions: [{ type: 'uia_type', elementId: page.id, expectedName: page.name, text: list, x: Math.round(page.x + page.width / 2), y: Math.round(page.y + page.height / 2) }] }
       : { summary: 'Your shopping list is in Notepad.', status: 'done', confidence: 'high', actions: [], evidence: 'Notepad shows the shopping list with five items.' };
   }
   if (options.task === 'planning' && /tidy up my desktop/i.test(text) && !/notepad/i.test(text))

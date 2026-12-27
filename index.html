@@ -68,6 +68,7 @@
             <p class="welcome-copy" id="talk-copy">Press the cloud and say what you want done.</p>
           </section>
           <div class="welcome-panel" id="welcome-panel">
+            <div id="switch-hint" hidden><span></span><button type="button" id="switch-on">Switch automatically</button><button type="button" id="switch-off" class="plain">Not now</button></div>
             <div id="setup-hint" hidden><button type="button" id="setup-open">Connect your AI</button>
               <button type="button" id="demo-run">Try a demo without a key</button>
               <small>Paste a free Groq or Gemini key once. That is the only setup.</small></div>
@@ -228,6 +229,7 @@
           </label>
           <ul id="saved-keys" class="saved-keys" aria-label="Saved API keys"></ul>
           <label class="settings-check"><input id="auto-switch" type="checkbox"> Switch models and providers automatically</label>
+          <ol id="switch-order" class="switch-order" aria-label="Order in which models are used" hidden></ol>
           <p id="auto-switch-note" class="muted"></p>
         </div>
         <div id="local-setup" hidden><button type="button" id="local-find">Find models on this PC</button><p id="local-status" class="muted" role="status"></p><div id="local-models" class="local-models"></div></div>

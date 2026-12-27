@@ -260,7 +260,9 @@ The [workflow guide](workflows.md) covers task modes, file selection, exports, v
 Open **Settings > AI** and paste one key or several at once. Scold recognises Groq, Gemini, Anthropic, OpenRouter and OpenAI project keys and files each under its service.
 
 - **One service, several keys:** when a key reaches its limit or is refused, the same model continues with the next key.
-- **Several services:** with **Switch models and providers automatically** on, Scold also moves to another model or service, and returns when the limit resets.
+- **Several services:** with **Switch models and providers automatically** on, the next model continues the same task. The model you chose comes first, then the others of that service, then Gemini, Groq, OpenAI and Anthropic, as far as you saved keys. Example: Gemini 3.8 Flash, 3.7 Flash, 3.1 Flash-Lite, then Groq, then OpenAI. Settings shows this order and which models are used up.
+- **On by default:** switching turns on when you save a key, unless you turned it off or use a model on this PC. If you already had several keys, Scold offers it once on its first screen. Paid services may bill you, and your requests, screenshots and voice can go to each of them.
+- **Fewer wasted requests:** a model that is used up for the day rests until its limit resets, even after a restart.
 - **Voice too:** Groq and Gemini speech recognition use the next key in the same way.
 - **Groq's limit per minute:** the free plan allows only a few thousand tokens a minute for each model, even while your daily limit is fine. Scold sizes each request to that limit, moves to Groq's second model, and then waits up to 25 seconds for the limit to refill. Long tasks run more smoothly with a Gemini key saved as well and switching on.
 - **Test my keys** says which keys work and which are used up.

@@ -10,7 +10,7 @@ const { readModelStream } = require('./model-stream');
 const { tuningFor, outputLimit, mentionsTuning, refuseTuning } = require('./model-tuning');
 const { usageFromResponse } = require('./quality-metrics');
 const { ProviderHealth, isTemporaryFailure } = require('./provider-health');
-const { ModelSwitcher, retryAfterMs, label, modelName, keyName } = require('./model-switching');
+const { isDailyLimit, tokensIn, fitMessages, ModelSwitcher, retryAfterMs, label, modelName, keyName } = require('./model-switching');
 const { keyId } = require('./provider-keys');
 const providerHealth = new ProviderHealth();
 let switcher = new ModelSwitcher();
@@ -19,8 +19,8 @@ let fallbackKeyProvider = null;
 let configuredProviders = () => [];
 function setModelObserver(observer) { modelObserver = observer; }
 let savedKeys = async () => [];
-function setFallbackKeyProvider(provider, configured = () => [], keys = async () => []) {
-  fallbackKeyProvider = provider; configuredProviders = configured; savedKeys = keys; switcher = new ModelSwitcher();
+function setFallbackKeyProvider(provider, configured = () => [], keys = async () => [], store = null) {
+  fallbackKeyProvider = provider; configuredProviders = configured; savedKeys = keys; switcher = new ModelSwitcher({ store });
 }
 
 const MAX_RETRIES = 2;
@@ -67,6 +67,17 @@ function providerConfig(settings = {}) {
   return { provider, base, mode, model: String(settings.model || preset.model).trim() };
 }
 
+// The order in which models are tried, and until when each one rests. For Settings.
+function switchingOrder(settings) {
+  const now = Date.now(), seen = new Map(), config = providerConfig(settings);
+  const all = new ModelSwitcher().routes({ ...settings, autoSwitch: true }, config, presets, configuredProviders());
+  for (const route of all) if (route.provider !== config.provider || configuredProviders().includes(route.provider)) {
+    // With several keys a model rests only when all of its keys do; that is not known here, so only full rests show.
+    const until = switcher.restOf(route);
+    seen.set(label(route), until > now ? until : 0);
+  }
+  return [...seen].map(([name, until]) => ({ name, until }));
+}
 // Every service that may receive a request, for the places that ask before sharing.
 function providerDestinations(settings) {
   const config = providerConfig(settings), first = providerDestination(settings);
@@ -286,7 +297,7 @@ async function requestModelCore(settings, key, instructions, messages, image = n
       options._attemptCount = priorAttempts + event.attempt + 1;
       if (options._trace) options._trace.calls++;
     } else if (event.phase === 'response') {
-      if (provider === 'groq' && base === presets.groq.base) learnGroqLimit(event.rateLimits?.tokenLimit);
+      if (provider === 'groq' && base === presets.groq.base) { learnGroqLimit(event.rateLimits?.tokenLimit); options._onLimits?.(event.rateLimits); }
       options._trace?.httpStatuses.push(event.status);
       options._trace?.responseDetails.push({ status: event.status, rateLimits: event.rateLimits || {} });
     }
@@ -328,6 +339,7 @@ async function requestModelCore(settings, key, instructions, messages, image = n
   if (!response.ok) {
     const error = new Error(formatProviderError(provider, response.status, data));
     error.status = response.status; error.retryAfterMs = retryAfterMs(response, data);
+    error.daily = response.status === 429 && isDailyLimit(data);
     if (provider === 'groq') {
       const detail = String(data?.error?.message || ''), limit = detail.match(/tokens per minute[^:]*: Limit (\d+)/i)?.[1];
       if (limit) learnGroqLimit(limit);
@@ -417,7 +429,7 @@ async function requestWithSwitching(settings, own, instructions, messages, image
     }
     keys[provider] = list.map(value => ({ id: value && keyId(value), value }));
   }
-  const routes = switcher.routes(settings.autoSwitch ? settings : { ...settings, siblings: true }, config, presets, configured, keys), failures = [], skip = new Set();
+  const routes = switcher.routes(settings.autoSwitch ? settings : { ...settings, siblings: true }, config, presets, configured, keys, { image: !!image }), failures = [], skip = new Set();
   if (!routes.length) throw new Error('Add an API key for the selected provider in Settings.');
   let shown = false;
   for (const [index, route] of routes.entries()) {
@@ -431,9 +443,21 @@ async function requestWithSwitching(settings, own, instructions, messages, image
       ...(route.provider === 'groq' && !options.maxOutputTokens ? { maxOutputTokens: 1536 } : {}),
       // Never mix the text of two models in one visible reply.
       onDelta: options.onDelta && !shown ? (...parts) => { shown = true; return options.onDelta(...parts); } : undefined };
+    let sent = messages;
+    if (route.provider === 'groq' && route.base === presets.groq.base) {
+      attempt._onLimits = limits => switcher.learn(route, limits);
+      // A long request made for Gemini still has to fit Groq's small limit.
+      const fixed = tokensIn(instructions) + (attempt.maxOutputTokens || 0) + 300;
+      sent = fitMessages(messages, groqTokenLimit() - fixed);
+      const wait = switcher.waitFor(route, Math.min(groqTokenLimit(), fixed + sent.reduce((sum, item) => sum + tokensIn(item.content), 0)));
+      if (wait && !last) {
+        failures.push({ route, reason: 'limit', error: Object.assign(new Error('Groq’s limit per minute is used up (HTTP 429).'), { status: 429, retryAfterMs: wait }) });
+        continue;
+      }
+    }
     try {
       const result = await requestModelWithDeadline({ ...settings, autoSwitch: false, fallbackProvider: '', provider: route.provider, model: route.model,
-        apiBase: route.base, apiMode: route.mode }, route.key, instructions, messages, image, signal, attempt);
+        apiBase: route.base, apiMode: route.mode }, route.key, instructions, sent, image, signal, attempt);
       trace.provider = route.provider;
       if (route.provider !== config.provider || route.model !== config.model) options.onProviderFallback?.(label(route));
       return result;
@@ -494,5 +518,5 @@ function warmConnection(settings, session, now = Date.now()) {
   return true;
 }
 
-module.exports = { groqTokenLimit, modelFetch, warmConnection, presets, providerConfig, providerDestination, providerDestinations, requestModel, setModelObserver, setFallbackKeyProvider,
+module.exports = { switchingOrder, groqTokenLimit, modelFetch, warmConnection, presets, providerConfig, providerDestination, providerDestinations, requestModel, setModelObserver, setFallbackKeyProvider,
   formatProviderError, MAX_RETRIES, REQUEST_TIMEOUT_MS };

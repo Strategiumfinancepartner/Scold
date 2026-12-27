@@ -47,6 +47,32 @@ test('a refused key skips that provider, and a faulty request is not sent around
   await assert.rejects(setup.ask(), /Invalid value/); assert.equal(setup.calls.length, 1);
 });
 
+test('a daily limit rests until it resets, also after a restart', () => {
+  const { isDailyLimit } = require('../model-switching'); let saved = {}, now = Date.parse('2026-12-27T20:00:00Z');
+  const store = { read: () => saved, write: value => { saved = value; } }, route = { provider: 'gemini', model: 'gemini-3.8-flash', keyId: 'k' };
+  assert.equal(isDailyLimit({ error: { details: [{ violations: [{ quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier' }] }] } }), true);
+  assert.equal(isDailyLimit({ error: { message: 'tokens per minute (TPM)' } }), false);
+  new ModelSwitcher({ now: () => now, store }).failed(route, Object.assign(Error('HTTP 429'), { status: 429, daily: true }));
+  const words = 'You exceeded your current quota, please check your plan and billing details. (HTTP 429)';
+  assert.equal(new ModelSwitcher().failed(route, Object.assign(Error(words), { status: 429, daily: true })), 'limit', 'the other Gemini models still work');
+  assert.equal(new ModelSwitcher().failed({ ...route, provider: 'openai' }, Object.assign(Error(words), { status: 429 })), 'key');
+  // Noon in California: twelve hours to go.
+  const again = new ModelSwitcher({ now: () => now, store }); assert.equal(again.until(route) - now, 12 * 3600000);
+  now += 12 * 3600000; assert.ok(new ModelSwitcher({ now: () => now, store }).until(route) <= now);
+});
+
+test('with three services a long request moves on and is shortened for Groq', async t => {
+  const { calls, ask } = await scenario(t, call => call.host.includes('groq') ? json(200, { choices: [{ message: { content: 'ok' } }] }, { 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-tokens': '100', 'x-ratelimit-reset-tokens': '50s' })
+    : call.host.includes('openai') ? json(200, { output_text: 'paid' }) : quota.clone(), ['gemini', 'groq', 'openai']);
+  const long = () => client.requestModel(settings, 'gemini-key', 'Reply.', [{ role: 'user', content: 'old '.repeat(9000) }, { role: 'user', content: 'START ' + 'word '.repeat(12000) + 'END' }]);
+  assert.equal(await long(), 'ok');
+  const sent = calls.at(-1).body.messages.filter(item => item.role === 'user'); assert.equal(sent.length, 1);
+  assert.match(sent[0].content, /^START [\s\S]*Shortened[\s\S]*END$/); assert.ok(sent[0].content.length < 24000);
+  // Groq said this model is nearly empty, so it is passed over without a wasted call.
+  calls.length = 0; await ask(); assert.deepEqual(calls.map(call => call.model), ['openai/gpt-oss-120b']);
+  calls.length = 0; assert.equal(await ask(), 'paid'); assert.equal(calls.length, 1);
+});
+
 test('models return after their limit resets', () => {
   let now = 0; const switcher = new ModelSwitcher({ now: () => now }), config = client.providerConfig(settings);
   const first = () => switcher.routes(settings, config, client.presets, ['gemini'])[0];

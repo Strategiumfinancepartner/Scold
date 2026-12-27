@@ -35,7 +35,9 @@ function answer(messages, options) {
   if (options.task === 'planning') return ++notepadPlans === 1
     ? { route: 'tools', reply: 'Opening Notepad for your list.', steps: [{ tool: 'open_app', args: { name: 'Notepad' } }], continue: true }
     : { route: 'desktop', reply: 'I’ll write the list now.', targetApp: 'Notepad', steps: [], continue: false };
-  if (!options.task) return { complete: true, evidence: 'Notepad shows the shopping list with five items.' };
+  if (options.task === 'desktop-verification') return { complete: true, checks: [
+    { criterion: 'Notepad is open', goalQuote: 'Open Notepad', satisfied: true, evidence: 'The Notepad window is open' },
+    { criterion: 'The list is written', goalQuote: 'write a shopping list', satisfied: true, evidence: 'It shows a shopping list with five items' }] };
   throw new Error('No prepared answer for ' + options.task);
 }
 const model = require('../model-client');
@@ -89,6 +91,6 @@ app.whenReady().then(async () => {
     await delay(1500); await idle(); await delay(3000); await save('notepad');
     log('last answer', await dom('[...document.querySelectorAll("#agent-thread > [data-role=assistant]")].at(-1).innerText'));
   } catch (error) { log('FAILED', error.stack); process.exitCode = 1; }
-  if (recorder) { recorder.stdin.write('q'); await Promise.race([new Promise(resolve => recorder.on('close', resolve)), delay(15000)]); }
+  log('finished'); if (recorder) { recorder.stdin.write('q'); await Promise.race([new Promise(resolve => recorder.on('close', resolve)), delay(15000)]); }
   app.exit(process.exitCode || 0);
 });

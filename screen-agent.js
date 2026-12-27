@@ -197,41 +197,22 @@ async function executeInterruptibleScreenActions(task, payload, actions) {
 function readScreenPlan(raw, capture, backgroundControl = false) {
   const cleaned = String(raw || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
   const plan = JSON.parse(cleaned);
-  if (!['continue', 'done', 'needs_user', 'handoff', 'wait'].includes(plan.status) || !Array.isArray(plan.actions)) {
-    throw new Error('The model did not return a usable next step. Try again.');
-  }
-  if (!DesktopActions.batchAllowed(plan.actions)) throw new Error('The model proposed too many steps. Try again.');
-  if (plan.status === 'handoff' && (typeof plan.nextApp !== 'string' || !plan.nextApp.trim() || plan.nextApp.length > 100)) throw new Error('The next window was not identified.');
-  if (plan.actions.length && plan.status === 'continue') {
-    plan.actions = plan.actions.map(action => {
-      if (!['click', 'double_click', 'right_click'].includes(action.type) || !Number.isInteger(action.elementId)) return action;
-      const element = (capture.elements || []).find(item => item.id === action.elementId);
-      if (!element) throw new Error('The selected accessibility target is no longer available.');
-      if (action.type === 'click') return { type: 'uia_click', elementId: element.id, expectedName: element.name,
-        x: Math.floor(element.x + element.width / 2), y: Math.floor(element.y + element.height / 2) };
-      return { type: action.type, x: Math.floor(element.x + element.width / 2), y: Math.floor(element.y + element.height / 2) };
-    });
-    plan.actions = plan.actions.map(action => {
-      if (action.type !== 'uia_type' && action.type !== 'uia_click') return action;
-      const element = (capture.elements || []).find(item => item.id === action.elementId);
-      if (!element || (action.expectedName && action.expectedName !== element.name))
-        throw new Error('The selected accessibility field is no longer available.');
-      if (!backgroundControl) {
-        if (action.type === 'uia_type') throw new Error('Background control is off. Ask Scold to click the field and type into it in the selected app.');
-        return { type: 'click', x: Math.floor(element.x + element.width / 2), y: Math.floor(element.y + element.height / 2) };
-      }
-      return { ...action, expectedName: element.name,
-        x: Math.floor(element.x + element.width / 2), y: Math.floor(element.y + element.height / 2) };
-    });
-    plan.actions = DesktopActions.validateActions(plan.actions, capture.width, capture.height, 6);
-  } else if (plan.status !== 'continue' && plan.actions.length) {
-    throw new Error('The model returned an inconsistent action plan. Try again.');
-  }
-  return plan;
+  return DesktopActions.resolvePlan(plan, capture, backgroundControl);
 }
 
 function describeScreenAction(action) {
   return DesktopActions.describe(action);
+}
+
+// A video, clock or progress bar changes the window all the time. After two tries Scold stops waiting for
+// a still picture and checks only the place where it acts. Returns false when that did not help either.
+function noteMovingWindow(task) {
+  task.frameRetries = (task.frameRetries || 0) + 1;
+  if (task.frameRetries >= 5) return false;
+  if (task.frameRetries >= 2) task.moving = true;
+  const note = 'The window changed before the step could run, so nothing was done.';
+  if (task.progress.at(-1) !== note) task.progress.push(note);
+  return true;
 }
 
 function requiresHumanReview(plan, capture = null, mode = 'ask') {
@@ -490,7 +471,12 @@ async function previewScreenRound(task) {
       task.expected = null;
     }
     if (task.unchanged) task.progress.push('The previous action produced no visible screen change. Choose a different approach and inspect the current image.');
-    else { task.lastImage = null; task.recoveryAttempts = 0; task.frameRetries = 0; }
+    else {
+      task.lastImage = null;
+      // Only a step that ran counts as progress. A window that changes by itself must not restart the limits.
+      if (task.acted) { task.recoveryAttempts = 0; task.frameRetries = 0; }
+    }
+    task.acted = false;
     if (task.stopped) return finishScreenTask(task, 'Task stopped.');
     if (task.progress.length) window.fluffy.showAgentWindow();
     const answer = task.answer;
@@ -594,6 +580,7 @@ async function previewScreenRound(task) {
         const result = await window.fluffy.analyzeDesktopWindow({
           captureId: capture.captureId, taskId: task.taskId, taskMode: task.mode, prompt: task.text, progress: task.progress, handoffContext: task.handoffContext || '',
           directions, backgroundControl: task.backgroundControl, strictBackground: task.strictBackground,
+          moving: task.moving === true,
           recovery: !!task.unchanged || !!task.recoveryAttempts || directions.length > 0,
           workspaceContext: typeof getActiveSpaceContext === 'function' ? getActiveSpaceContext() : ''
         });
@@ -736,7 +723,7 @@ async function previewScreenRound(task) {
               sourceId: result.sourceId, width: result.width, height: result.height
             }, plan.actions);
             if (!isCurrentScreenRound(task, roundSequence)) return;
-            if (completed > 0) task.waitAttempts = 0;
+            if (completed > 0) { task.waitAttempts = 0; task.acted = true; }
             if (task.stopped) return finishScreenTask(task, 'Task stopped. Completed actions were recorded.');
             if (completed < plan.actions.length || task.pendingDirections.length) {
               task.progress.push('Remaining actions were discarded after a new direction.');
@@ -759,6 +746,12 @@ async function previewScreenRound(task) {
             if (task.stopped) return finishScreenTask(task, 'Task stopped.');
             if (task.pendingDirections.length) {
               task.progress.push('Input was interrupted by a new direction and may have partially completed. Inspect the fresh screen before continuing.');
+              task.currentAction = '';
+              saveScreenTaskCheckpoint(task, 'ready');
+              return previewScreenRound(task);
+            }
+            // This check comes before any input, so nothing was done and the window only moved on.
+            if (/changed after its preview/i.test(error.message || '') && noteMovingWindow(task)) {
               task.currentAction = '';
               saveScreenTaskCheckpoint(task, 'ready');
               return previewScreenRound(task);
@@ -811,11 +804,7 @@ async function previewScreenRound(task) {
           task.progress.push('The previous analysis was discarded after the user redirected the task.');
           return previewScreenRound(task);
         }
-        if (!task.currentAction && /selected window changed during analysis/i.test(error.message || '') && (task.frameRetries || 0) < 3) {
-          task.frameRetries = (task.frameRetries || 0) + 1;
-          task.progress.push('The selected window changed during analysis. A fresh preview is needed.');
-          return previewScreenRound(task);
-        }
+        if (!task.currentAction && /selected window changed during analysis/i.test(error.message || '') && noteMovingWindow(task)) return previewScreenRound(task);
         if (!task.currentAction && isTransientProviderError(error)) {
           pauseForProviderRetry(task, error);
         } else {

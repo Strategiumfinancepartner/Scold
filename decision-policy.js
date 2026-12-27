@@ -29,6 +29,7 @@ function resourceKey(step) {
   return target ? actionKey({ tool:'resource', args:{target} }) : '';
 }
 function isReadOnly(step) {
+  if (step?.tool === 'pc_control') return ['windows', 'status'].includes(step.args?.action);
   return readOnly.has(step?.tool) && (step.tool !== 'browser_tabs' || ['list', 'switch'].includes(step.args?.action));
 }
 // Moving focus or the cursor is harmless to repeat, even inside one plan.

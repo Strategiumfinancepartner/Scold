@@ -22,7 +22,7 @@ test('malformed desktop decisions repair once and never execute invalid plans', 
   await assert.rejects(requestDesktopDecision(async () => { calls++; return '{"status":"done","actions":[{}]}'; },
     {}, 'key', '', [], null, null), /invalid desktop plan/);
   assert.equal(calls, 2);
-  assert.throws(() => parseDesktopDecision('{"status":"continue","actions":[1,2,3,4]}'));
+  assert.throws(() => parseDesktopDecision('{"status":"continue","actions":[1,2,3,4,5,6,7,8,9,10,11]}'));
 });
 test('desktop provider failures and cancellation do not cause a repair request', async () => {
   let calls = 0;

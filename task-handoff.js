@@ -20,16 +20,41 @@ const offersToLook = plan => !!plan && !plan.steps?.length && plan.route !== 'de
 const tryAgain = 'Scold note: one attempt is not enough to give up. Try once more with other words, another source or the next result. If that fails too, say what you tried.';
 const gaveUpEarly = (plan, observations = []) => !!plan && !plan.steps?.length && plan.route !== 'desktop' && observations.length > 0 && observations.length < 3 && !observations.includes(tryAgain) &&
   /\b(?:could ?n[o'’]t|can ?not|can['’]t|unable to|did(?: not|n['’]t))\s+(?:\w+\s+)?(?:find|locate|determine)\b/i.test(String(plan.reply || ''));
+// “Checking the page now” with no step in it does nothing. The step has to be in the plan.
+const noStep = 'Scold note: you described an action but put no step in the plan, so nothing happened. Put the next step in steps, or give the answer.';
+const onlyAnnounces = plan => !!plan && !plan.steps?.length && plan.route !== 'desktop' && !plan.outcome && String(plan.reply || '').length < 240 &&
+  /^\s*(?:(?:now |next,? )?(?:i(?:['’]ll| will| am|['’]m)(?: now)?(?: going to)?|let me)\s+(?:check|inspect|read|open|click|look|search|verify|try|go|accept|scroll|load)|(?:now )?(?:checking|inspecting|reading|opening|clicking|looking|searching|verifying|trying|accepting|scrolling|loading)\b)/i.test(plan.reply);
 // What Scold tells itself instead of stopping, or nothing when stopping is right.
 function keepGoing(plan, observations = []) {
   if (offersToLook(plan) && !observations.includes(lookFurther)) return lookFurther;
+  if (onlyAnnounces(plan) && observations.filter(item => item === noStep).length < 2) return noStep;
   return gaveUpEarly(plan, observations) ? tryAgain : '';
+}
+// A step that was refused, for example because a cookie notice was in the way, is easily
+// forgotten once the way is clear.
+function openStep(observations) {
+  const at = observations.findLastIndex(item => / failed: [\s\S]*Nothing was changed\./.test(String(item)));
+  const step = at < 0 ? '' : String(observations[at]).split(' failed: ')[0].slice(0, 300);
+  return step && !observations.slice(at + 1).some(item => String(item).startsWith(step + ': ')) ? step : '';
+}
+const stillOpen = step => 'This step was refused earlier and has still not been done: ' + step + '. Do it now if the request needs it.';
+// Said after a step that changed something, such as closing the notice.
+function wayIsClear(observations = []) {
+  const step = openStep(observations), note = step && 'Scold note: ' + stillOpen(step);
+  return note && !observations.includes(note) ? note : '';
+}
+// Looking again at something that has not changed shows nothing new.
+function sameAgain(label, result, observations = []) {
+  if (!observations.some(item => String(item).startsWith(label + ': ' + result))) return '';
+  const step = openStep(observations);
+  return 'Scold note: this result is the same as before, so looking again will not help. ' + (step ? stillOpen(step)
+    : 'Do the next part of the request with what is shown, try another control or place, or say what is missing.');
 }
 // "I don't see a page open" is a guess until the page has been read.
 function readPageFirst(plan, prompt, observations = []) {
   if (observations.length || !plan || plan.steps?.length || plan.route === 'desktop' || !/\b(?:this|the current|the open)\s+(?:web\s?)?(?:page|site|website|tab)\b/i.test(String(prompt)) || !isHandoff(plan)) return plan;
   return { ...plan, route: 'tools', reply: 'I’ll read the page first.', outcome: undefined, continue: true, steps: [{ tool: 'browser_read_page', args: {} }] };
 }
-if (typeof module === 'object' && module.exports) module.exports = { isHandoff, readPageFirst, keepGoing };
-else globalThis.ScoldHandoff = { isHandoff, readPageFirst, keepGoing };
+if (typeof module === 'object' && module.exports) module.exports = { isHandoff, readPageFirst, keepGoing, sameAgain, wayIsClear };
+else globalThis.ScoldHandoff = { isHandoff, readPageFirst, keepGoing, sameAgain, wayIsClear };
 })();

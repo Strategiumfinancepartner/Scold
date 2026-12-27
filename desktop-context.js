@@ -30,7 +30,7 @@ function ordinalControl(goal, elements) {
 function rankVisibleControls(goal, elements) {
   const query = [...new Set(words(goal))].slice(0, 32);
   const ordinal=ordinalControl(goal,elements);
-  return (Array.isArray(elements) ? elements : []).slice(0, 60).map(item => {
+  return (Array.isArray(elements) ? elements : []).slice(0, 120).map(item => {
     const label = words(item.name).slice(0, 24);
     let score = 0;
     for (const q of query) for (const word of label) {

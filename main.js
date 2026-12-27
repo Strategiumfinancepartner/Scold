@@ -45,6 +45,7 @@ const { resetLocalData } = require('./reset-local-data');
 const { registerAgentState } = require('./agent-state');
 const { createQuickActions } = require('./quick-actions');
 const { createVirtualMachines } = require('./virtual-machines');
+const { createPcControl } = require('./pc-control');
 const { registerMeetingNotes } = require('./meeting-notes');
 const { registerMeetingAssistant } = require('./meeting-service');
 const { registerPcCare } = require('./pc-care-service');
@@ -148,6 +149,9 @@ const quickActions = createQuickActions({ onTimer: item => {
   const notice = new Notification({ title: item.text ? 'Reminder' : 'Your timer is over', body: item.text || 'Time is up.' }); notice.on('click', () => showAgent()); notice.show();
 } });
 const virtualMachines = createVirtualMachines();
+const pcControl = createPcControl({ helperPath: () => nativePath('FluffyDesktop.exe'), openExternal: url => shell.openExternal(url), quick: quickActions, online: () => require('electron').net.isOnline(),
+  onError: error => { if (Notification.isSupported()) new Notification({ title: 'Scold could not shut down this PC', body: String(error.message).slice(0, 200) }).show(); } });
+ipcMain.handle('fluffy:pc:control', (_event, request) => pcControl.run(request || {}));
 ipcMain.handle('fluffy:machines:list', () => virtualMachines.list());
 ipcMain.handle('fluffy:machines:start', (_event, name) => virtualMachines.start(name));
 ipcMain.handle('fluffy:quick:pc', (_event, { name, value } = {}) => quickActions.pc(name, value));
@@ -681,7 +685,7 @@ else {
       Promise.race([closing.catch(() => {}), new Promise(resolve => setTimeout(resolve, 2000))]).then(() => setTimeout(() => app.quit(), 0));
       return;
     }
-    quickActions.stop(); meetingAssistant.stop(); stopWindowsVoice(); stopSpeech(); inputGuard.stop(); scoldGuard.stop(); guardAlert.close(); globalShortcut.unregisterAll(); tray?.destroy(); chatStore?.close(); mcpBridge?.close().catch(() => {});
+    quickActions.stop(); pcControl.stop(); meetingAssistant.stop(); stopWindowsVoice(); stopSpeech(); inputGuard.stop(); scoldGuard.stop(); guardAlert.close(); globalShortcut.unregisterAll(); tray?.destroy(); chatStore?.close(); mcpBridge?.close().catch(() => {});
   });
   app.on('window-all-closed', () => {});
 }

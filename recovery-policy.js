@@ -2,7 +2,8 @@
 const readOnly = new Set(['find_apps', 'browser_search', 'browser_navigate', 'browser_read_page', 'browser_tabs', 'browser_scroll',
   'read_folder_file', 'read_office_document', 'read_clipboard', 'parallel_analyze', 'connector_read', 'research_sources']);
 function recoveryAdvice(step, error) {
-  const safeRead = readOnly.has(step?.tool) && (step.tool !== 'browser_tabs' || ['list', 'switch'].includes(step.args?.action));
+  const safeRead = step?.tool === 'pc_control' ? ['windows', 'status'].includes(step.args?.action)
+    : readOnly.has(step?.tool) && (step.tool !== 'browser_tabs' || ['list', 'switch'].includes(step.args?.action));
   const message = String(error?.message || error);
   // The tool rejected the request before sending any input, so nothing is uncertain.
   if (/No action was run\.\s*$/.test(message)) return { retry: false, uncertain: false, notRun: true,

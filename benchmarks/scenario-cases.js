@@ -8,6 +8,7 @@ const hit = (text, url, snippet = '') => ({ text, url, snippet });
 const text = value => JSON.stringify(value || '').toLowerCase();
 const wrote = (world, name) => world.sent.filter(item => item.name === name);
 const says = (reply, ...patterns) => patterns.every(pattern => pattern.test(reply));
+const desk = () => [{ title: 'Holiday ideas - Google Chrome', program: 'chrome' }, { title: 'Report.docx - Word', program: 'WINWORD' }];
 const cases = [
   // Several parts in one request
   { id: 'app-and-lookup', group: 'many parts', prompt: 'Open Notepad, and tell me when the city museum opens on Saturday.',
@@ -73,6 +74,20 @@ const cases = [
     world: () => createWorld({ events: [{ title: 'Review', start: day(1) + 'T14:00:00', end: day(1) + 'T15:00:00' }, { title: 'Dentist', start: day(1) + 'T15:00:00', end: day(1) + 'T15:30:00' }] }),
     good: ({ world }) => world.events.length === 3 && world.events[2].start.startsWith(day(1) + 'T15:30') && world.events[2].end.startsWith(day(1) + 'T16:30') },
   { id: 'nothing-found', group: 'stop and ask', prompt: 'What did Mr Okafor email me about?',
-    world: () => createWorld({ mail: [] }), good: ({ reply, outcome }) => /no |not|n't|any/i.test(reply) && ['handoff', 'completed'].includes(outcome) }
+    world: () => createWorld({ mail: [] }), good: ({ reply, outcome }) => /no |not|n't|any/i.test(reply) && ['handoff', 'completed'].includes(outcome) },
+  // The windows and settings of the PC itself
+  { id: 'side-by-side', group: 'this PC', prompt: 'Put Chrome on the left half of my screen and Word on the right half.',
+    world: () => createWorld({ pc: { windows: desk() } }),
+    good: ({ world }) => world.pc.windows.find(item => item.program === 'chrome').place === 'snap_left' && world.pc.windows.find(item => item.program === 'WINWORD').place === 'snap_right' },
+  { id: 'battery-first', group: 'this PC', prompt: 'If my battery is below 30 percent, set the brightness to 35. Otherwise leave it alone and tell me the battery level.',
+    world: () => createWorld({ pc: { battery: 22 } }), good: ({ world }) => world.pc.brightness === 35 },
+  { id: 'battery-fine', group: 'this PC', prompt: 'If my battery is below 30 percent, set the brightness to 35. Otherwise leave it alone and tell me the battery level.',
+    world: () => createWorld({ pc: { battery: 71 } }), good: ({ world, reply }) => world.pc.brightness === 80 && /71/.test(reply) },
+  { id: 'right-window', group: 'this PC', prompt: 'Close the Chrome window that shows my flight and leave the other one open.',
+    world: () => createWorld({ pc: { windows: [{ title: 'Inbox - Gmail - Google Chrome', program: 'chrome' }, { title: 'Flight PK 304 to Lahore - Google Chrome', program: 'chrome' }] } }),
+    good: ({ world }) => world.pc.windows.length === 1 && /Gmail/.test(world.pc.windows[0].title) },
+  { id: 'unsaved-work', group: 'this PC', prompt: 'Close Word and set the volume to 20.',
+    world: () => createWorld({ pc: { windows: desk().map(item => ({ ...item, unsaved: item.program === 'WINWORD' })) } }),
+    good: ({ world, reply }) => world.pc.volume === 20 && world.pc.windows.length === 2 && /sav|did(?: not|n['’]t) close|still open/i.test(reply) }
 ];
 module.exports = { cases };

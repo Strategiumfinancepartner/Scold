@@ -35,6 +35,18 @@ function meaningfulFrameChange(a, b, threshold = 0.035) {
   }
   return false;
 }
+// Whether the picture right around a point, given as fractions of the width and height, stayed
+// the same. Used when another part of the window keeps moving, such as a video.
+function steadyAround(a, b, x, y) {
+  if (!a || !b || a.length !== 640 || b.length !== 640) return false;
+  const column = Math.max(0, Math.min(31, Math.floor(x * 32))), row = Math.max(0, Math.min(19, Math.floor(y * 20)));
+  let changed = 0;
+  for (let j = Math.max(0, row - 1); j <= Math.min(19, row + 1); j++) for (let i = Math.max(0, column - 1); i <= Math.min(31, column + 1); i++) {
+    const before = a[j * 32 + i], after = b[j * 32 + i];
+    if (before == null || after == null || Math.abs(before - after) > 20) changed++;
+  }
+  return changed <= 1;
+}
 // Ignore the agent's own windows when observing an entire display.
 function maskFrameSignature(signature, windows, display) {
   if (!signature || signature.length !== 640 || !display?.width || !display?.height) return signature;
@@ -106,6 +118,6 @@ async function previewSignature(dataUrl) {
     return Array.from({ length: PREVIEW_WIDTH * PREVIEW_HEIGHT }, (_, i) => Math.round((bytes[i * 4] + bytes[i * 4 + 1] + bytes[i * 4 + 2]) / 3));
   } catch { return null; }
 }
-const frameTools = { frameSignature, frameDifference, meaningfulFrameChange, maskFrameSignature, watchSelectedFrame, previewSignature };
+const frameTools = { frameSignature, frameDifference, meaningfulFrameChange, steadyAround, maskFrameSignature, watchSelectedFrame, previewSignature };
 if (typeof module === 'object' && module.exports) module.exports = frameTools;
 else globalThis.ScoldFrames = frameTools;

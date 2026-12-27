@@ -29,7 +29,7 @@ const bundledApplicationFiles = [
   'main.js', 'desktop-workflow-ui.js', 'plan-validation.js', 'meeting-candidates.js',
   'meeting-calendar.js', 'meeting-monitor.js', 'workspace.js', 'decision-policy.js', 'recovery-policy.js',
   'desktop.js', 'desktop-actions.js', 'desktop-context.js', 'desktop-workflow.js', 'desktop-wait.js', 'desktop-decision.js',
-  'window-preview.js', 'onboarding.js', 'welcome.js', 'first-run.js', 'quick-actions.js', 'virtual-machines.js', 'quick-commands-ui.js', 'planner.js', 'provider-keys.js', 'chat-store.js', 'task-state-machine.js',
+  'window-preview.js', 'onboarding.js', 'welcome.js', 'first-run.js', 'quick-actions.js', 'virtual-machines.js', 'pc-control.js', 'desktop-instructions.js', 'quick-commands-ui.js', 'planner.js', 'provider-keys.js', 'chat-store.js', 'task-state-machine.js',
   'screen-agent.js', 'quality-metrics.js', 'agent-state.js', 'agent-tools.js', 'agent-tools-panel.js', 'index.html'
   , 'spreadsheet-formulas.js', 'artifacts.js', 'artifact-ui.js', 'outcome-evidence.js',
   'memory-policy.js', 'skill-inputs.js', 'skill-revisions.js', 'skill-discovery.js',

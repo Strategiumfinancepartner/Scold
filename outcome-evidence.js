@@ -12,6 +12,8 @@ function canFinishDirect(goal, tool) {
   if (tool === 'attend_meeting') return true;
   // The result was counted on this PC, file by file.
   if (tool === 'tidy_files' || tool === 'free_space') return true;
+  // Windows reported the new state itself. Two requests in one still need both to be checked.
+  if (tool === 'pc_control') return !/\band\b|,/i.test(text);
   if (tool === 'open_meeting') return /^(?:please\s+)?(?:open|launch)\b/i.test(text);
   return false;
 }
@@ -26,6 +28,7 @@ function outcomeEvidence(tool, result) {
     return 'Observed page: ' + String(value.title || value.url).slice(0, 160) + ' · ' + String(value.url).slice(0, 500);
   }
   if (tool === 'open_app' && value.opened) return 'Application launch requested: ' + String(value.opened).slice(0, 100);
+  if (tool === 'pc_control' && value.message) return 'Windows reported: ' + String(value.message).slice(0, 300);
   if (tool === 'write_clipboard' && Number(value.characters) > 0) return 'Clipboard write returned a character count.';
   return null;
 }

@@ -367,7 +367,7 @@ async function runInstantCommand(text, command) {
   let result = '';
   try {
     if (command.type === 'reply') result = command.text;
-    else if (['pc', 'timer', 'meeting'].includes(command.type)) result = await runQuickCommand(command);
+    else if (['pc', 'control', 'timer', 'meeting'].includes(command.type)) result = await runQuickCommand(command);
     else if (command.type === 'open') {
       const opened = await window.fluffy.openApp(command.name);
       result = opened?.launchRequested || opened?.opened ? 'Opened ' + opened.opened + '.' : '';

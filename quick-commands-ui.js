@@ -4,6 +4,7 @@
   const meeting = (action, value) => window.fluffy.meetingAssistant(action, value);
   globalThis.runQuickCommand = async command => {
     if (command.type === 'pc') { await window.fluffy.quickAction('pc', { name: command.name, value: command.value }); return command.label; }
+    if (command.type === 'control') return (await window.fluffy.pcControl({ action: command.action, target: command.target, value: command.value })).message;
     if (command.type === 'timer') {
       if (command.action === 'cancel') { const total = await window.fluffy.quickAction('timer-cancel'); return total ? (total === 1 ? 'Timer cancelled.' : total + ' timers cancelled.') : 'No timer is running.'; }
       if (command.action === 'left') { const timers = await window.fluffy.quickAction('timer-list'); return timers.length ? timers.map(item => words(item.left) + ' left' + (item.text ? ' for “' + item.text + '”' : '')).join('. ') + '.' : 'No timer is running.'; }

@@ -50,7 +50,7 @@ test('window capture retries incomplete labels and compares frames from the same
         }
       };
       if (name === './desktop-decision') return {
-        requestDesktopDecision: async () => { requests++; return '{"status":"continue","actions":[],"summary":"Inspect"}'; }
+        requestCheckedDecision: async () => { requests++; return '{"status":"continue","actions":[],"summary":"Inspect"}'; }
       };
       return original.call(this, name, parent, isMain);
     };

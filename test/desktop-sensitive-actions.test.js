@@ -34,7 +34,7 @@ test('Electron main confirms an exact sensitive control and rejects a stale targ
         return child;
       } };
       if (request === './model-client') return { providerDestination: () => 'fixture', requestModel: async () => '' };
-      if (request === './desktop-decision') return { requestDesktopDecision: async () =>
+      if (request === './desktop-decision') return { requestCheckedDecision: async () =>
         JSON.stringify({ status: 'continue', actions: [{ type: 'click', x: 510, y: 310 }], summary: 'Click the visible control.' }) };
       if (request === './decision-models') return { parseDecision: raw => JSON.parse(raw) };
       if (request === './outcome-verification') return { verifyDesktopOutcome: async () => ({ complete: true }) };

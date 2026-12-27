@@ -1,72 +1,73 @@
 'use strict';
-const $ = id => document.getElementById(id);
-const examples = [
-  ['Browser','Research briefing','Research a topic and create a short briefing.','Find official sources and summarize the findings.'],
-  ['Documents','Project report','Create an editable Word report with action items.','Summary, findings and next steps'],
-  ['Calendar','Team schedule','Find upcoming events on my connected calendar.','Review events and summarize the week.'],
-  ['Windows','App workspace','Open the selected app and find the requested item.','Inspect the selected window and verify the result.']
+{
+const $ = id => document.getElementById(id), make = (tag, text, props = {}) => Object.assign(document.createElement(tag), { textContent: text }, props);
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const copy = async (button, text) => { try { await navigator.clipboard.writeText(text); button.textContent = 'Copied'; } catch { button.textContent = 'Select it'; } setTimeout(() => { button.textContent = 'Copy'; }, 1500); };
+
+$('menu').onclick = () => { const open = $('top').classList.toggle('open'); $('menu').setAttribute('aria-expanded', String(open)); };
+$('nav').onclick = () => { $('top').classList.remove('open'); $('menu').setAttribute('aria-expanded', 'false'); };
+
+const demos = [
+  { name: 'Answer an email', you: 'Reply to Grace that Thursday at 15:30 works.', steps: ['Found the email from Grace', 'Wrote the reply'], ask: 'Send this to Grace? “Thursday at 15:30 works well. See you then.”', end: 'Sent. Your reply to Grace is in Sent mail.', no: 'Not sent. The reply is saved as a draft.' },
+  { name: 'Make a spreadsheet', you: 'Find the price of both bikes on this site and put them in a spreadsheet with a total.', steps: ['Opened both product pages', 'Read the prices: $640 and $915', 'Made “Bike prices” with a total', 'Checked the sum'], end: 'Done. Bike prices.xlsx shows a total of $1,555.' },
+  { name: 'Join a meeting', you: 'Join this meeting for me and take notes.', steps: ['Joined as “Scold, AI assistant for Sam”', 'Said hello and explained who it is', 'Answered: “The report comes on Thursday.”', 'Saved the notes'], end: 'The meeting is over. One question needs you: can you pay $2,000 for the extra pages?' },
+  { name: 'Handle a problem', you: 'Look up how long the ferry to Porto Alto takes.', steps: ['The first site did not load', 'Tried another source', 'Found the timetable'], end: 'The crossing takes 85 minutes.' },
+  { name: 'Ask when unsure', you: 'Reply to Sara that I agree.', steps: ['Found two people named Sara'], end: 'Which Sara do you mean: Sara Khan, about the contract, or Sara Lee, about dinner?' }
 ];
-const uses = [
-  ['Research','Gather sources and prepare a briefing.','Research the latest changes to renewable energy and cite official sources.'],
-  ['Browser','Search and navigate using the managed browser.','Find the official Python documentation for asyncio.'],
-  ['Office','Create or edit supported Office files.','Create a spreadsheet named Inventory with Item and Quantity columns.'],
-  ['Connectors','Work with services after connecting an account.','Summarize my upcoming calendar events.'],
-  ['Desktop','Work in a selected Windows app or display.','Find the settings button in the window I select.'],
-  ['Voice','Start a spoken conversation and redirect a task.','Start voice conversation, then ask Scold to summarize a document.']
-];
-let index = 0, timer = null;
-function showExample() {
-  clearInterval(timer); timer = null;
-  const [app,title,prompt,result] = examples[index];
-  $('demo-app').textContent = app; $('demo-title').textContent = title;
-  $('demo-prompt').textContent = prompt; $('demo-result').textContent = result;
-  $('demo-status').textContent = 'Ready'; $('demo-steps').textContent = '';
-  $('play-demo').textContent = '▶ Run example';
+let current = 0, run = 0;
+const answer = (text, asks = false) => { $('demo-answer').textContent = text; $('demo-answer').classList.toggle('ask', asks); $('demo-answer').hidden = false; };
+function show(index) {
+  current = index; run++; const demo = demos[index];
+  [...$('demo-tabs').children].forEach((tab, i) => tab.setAttribute('aria-selected', String(i === index)));
+  $('demo-you').textContent = demo.you; $('demo-steps').replaceChildren(...demo.steps.map(text => make('li', text)));
+  $('demo-answer').hidden = true; $('demo-no').hidden = true; $('demo-state').textContent = 'Ready'; $('demo-play').textContent = 'Play'; $('demo-play').dataset.next = '';
 }
-$('play-demo').onclick = () => {
-  if (timer) { showExample(); return; }
-  let step = 0;
-  const phases = [['Thinking','Request understood'],['Working','Using available tools'],['Done','Result checked']];
-  $('play-demo').textContent = '↺ Restart';
-  const tick = () => {
-    const [status,label] = phases[step++];
-    $('demo-status').textContent = status;
-    const row = document.createElement('div'); row.textContent = '✓ ' + label; $('demo-steps').append(row);
-    if (step === phases.length) { clearInterval(timer); timer = null; $('play-demo').textContent = '▶ Run again'; }
-  };
-  $('demo-steps').textContent = ''; timer = setInterval(tick, 950); tick();
-};
-$('next-demo').onclick = () => { index = (index + 1) % examples.length; showExample(); };
-function selectUse(i) {
-  [...$('use-tabs').children].forEach((tab,n) => { tab.setAttribute('aria-selected', String(n === i)); tab.tabIndex = n === i ? 0 : -1; });
-  const panel = $('use-panel'); panel.replaceChildren();
-  panel.setAttribute('aria-labelledby', 'use-tab-' + i);
-  for (const [tag,value] of [['h3',uses[i][0]],['p',uses[i][1]],['blockquote',uses[i][2]]]) {
-    const node = document.createElement(tag); node.textContent = value; panel.append(node);
-  }
+function finish(text) { answer(text); $('demo-no').hidden = true; $('demo-state').textContent = 'Done'; $('demo-play').textContent = 'Play again'; $('demo-play').dataset.next = ''; }
+async function play() {
+  show(current); const mine = run, demo = demos[current]; $('demo-state').textContent = 'Working'; $('demo-play').textContent = 'Restart';
+  for (const item of $('demo-steps').children) { await new Promise(done => setTimeout(done, calm ? 0 : 850)); if (mine !== run) return; item.classList.add('done'); }
+  await new Promise(done => setTimeout(done, calm ? 0 : 500)); if (mine !== run) return;
+  if (!demo.ask) return finish(demo.end);
+  answer(demo.ask, true); $('demo-state').textContent = 'Asking you'; $('demo-play').textContent = 'Send'; $('demo-play').dataset.next = 'send'; $('demo-no').hidden = false;
 }
-uses.forEach(([name],i) => {
-  const tab = document.createElement('button'); tab.type = 'button'; tab.id = 'use-tab-' + i;
-  tab.setAttribute('role','tab'); tab.textContent = name; tab.setAttribute('aria-controls','use-panel');
-  tab.onclick = () => selectUse(i);
-  tab.onkeydown = event => {
-    if (!['ArrowRight','ArrowLeft','Home','End'].includes(event.key)) return;
-    event.preventDefault();
-    const next = event.key === 'Home' ? 0 : event.key === 'End' ? uses.length - 1 :
-      (i + (event.key === 'ArrowRight' ? 1 : -1) + uses.length) % uses.length;
-    selectUse(next); $('use-tab-' + next).focus();
-  };
-  $('use-tabs').append(tab);
-});
-selectUse(0); showExample();
-const menu = document.querySelector('.menu');
-menu.onclick = () => { const open = $('nav').classList.toggle('open'); menu.setAttribute('aria-expanded',String(open)); };
-$('nav').addEventListener('click', event => {
-  if (event.target.closest('a')) { $('nav').classList.remove('open'); menu.setAttribute('aria-expanded','false'); }
-});
-$('copy-code').onclick = async () => {
-  const button = $('copy-code');
-  try { await navigator.clipboard.writeText($('install-code').textContent); button.textContent = 'Copied'; }
-  catch { button.textContent = 'Select code to copy'; const range = document.createRange(); range.selectNodeContents($('install-code')); const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range); }
-  setTimeout(() => { button.textContent = 'Copy'; }, 2200);
+$('demo-tabs').append(...demos.map((demo, i) => { const tab = make('button', demo.name, { type: 'button', onclick: () => { show(i); play(); } }); tab.setAttribute('role', 'tab'); return tab; }));
+$('demo-play').onclick = () => $('demo-play').dataset.next ? finish(demos[current].end) : play();
+$('demo-no').onclick = () => finish(demos[current].no);
+show(0);
+// The first example is shown half way, so the page never opens on an empty demo.
+[...$('demo-steps').children].forEach(item => item.classList.add('done')); answer(demos[0].ask, true); $('demo-state').textContent = 'Asking you'; $('demo-play').textContent = 'Send'; $('demo-play').dataset.next = 'send'; $('demo-no').hidden = false;
+
+const tasks = {
+  Browser: ['Compare these two products and give me the main differences with sources.', 'Search the web for the weather this weekend.', 'Open this page and list its main points.', 'Find a song on YouTube and play it.', 'Show me the tabs that are open in Scold’s browser.', 'Find the phone number of Dr Malik in the list on this page.'],
+  Email: ['What did Sara email me about this week?', 'Draft a reply that Thursday at 15:30 works.', 'Read notes.txt and email the address to Ana.', 'Find the invoice from the electricity company in Gmail.'],
+  Calendar: ['Add gym tomorrow from 7 to 8 am and lunch with Omar at 1 pm.', 'What is on my calendar this week?', 'Book an hour with Lena at the first free time tomorrow after 2 pm.'],
+  Meetings: ['Join this meeting for me and take notes.', 'Turn this transcript into decisions and tasks.', 'Write a follow-up message from my last meeting notes.'],
+  Office: ['Create a Word report about our project with a summary and action items.', 'Make a five-slide presentation about healthy sleep.', 'Make a weekly budget spreadsheet with totals.', 'Create a chart from the selected range in Excel.', 'Create a PivotTable of sales by region.', 'In the selected Word file, replace “draft” with “final”.', 'Export this report as a PDF.'],
+  Files: ['Read budget.txt and tell me the rent.', 'Look through these files and tell me which mention the contract.', 'Create a CSV checklist for moving house in this folder.', 'Summarise the text on my clipboard.'],
+  Windows: ['Open Notepad and write a shopping list.', 'In this window, click Save.', 'Find the setting for dark mode and turn it on.', 'Switch to the calculator and work out 18 percent of 240.', 'Scroll down until you see Contact.'],
+  Routines: ['Record this workflow so I can use it again.', 'Run my weekly report skill.', 'Remember that I prefer short answers.', 'Plan only: how would you organise my Downloads folder?']
 };
+let kind = 'All', every = false;
+function list() {
+  const words = $('find').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const found = Object.entries(tasks).flatMap(([group, items]) => items.map(text => [group, text])).filter(([group, text]) => (kind === 'All' || kind === group) && words.every(word => (group + ' ' + text).toLowerCase().includes(word)));
+  // The unfiltered list opens with two examples of each kind.
+  const short = kind === 'All' && !words.length && !every, seen = {};
+  const shown = short ? found.filter(([group]) => (seen[group] = (seen[group] || 0) + 1) <= 2) : found;
+  $('more').hidden = !short;
+  $('tasks').replaceChildren(...shown.map(([group, text]) => { const row = make('li', ''), words = make('p', text), button = make('button', 'Copy', { type: 'button' }); words.append(make('small', group)); button.setAttribute('aria-label', 'Copy: ' + text); button.onclick = () => copy(button, text); row.append(words, button); return row; }));
+  $('none').hidden = found.length > 0;
+}
+$('chips').append(...['All', ...Object.keys(tasks)].map(name => { const chip = make('button', name, { type: 'button' }); chip.setAttribute('aria-pressed', String(name === kind)); chip.onclick = () => { kind = name; [...$('chips').children].forEach(item => item.setAttribute('aria-pressed', String(item === chip))); list(); }; return chip; }));
+$('more').onclick = () => { every = true; list(); };
+$('find').oninput = list; list();
+
+for (const [label, before, now, total] of [['Requests with several parts', 4, 5, 5], ['When something goes wrong', 6, 8, 10], ['Knowing when to stop or ask', 3, 7, 7]]) {
+  const group = make('div', ''), title = make('h3', label); title.style.fontSize = '17px'; group.append(title);
+  for (const [name, value, style] of [['0.4.3', before, 'old'], ['0.4.4', now, '']]) { const line = make('span', ''), bar = make('div', '', { className: 'bar' }), fill = make('i', '', { className: style }); line.append(make('b', name), make('span', value + ' of ' + total)); fill.style.width = value / total * 100 + '%'; bar.append(fill); group.append(line, bar); }
+  $('bars').append(group);
+}
+const heads = [...$('table').tHead.rows[0].cells].map(cell => cell.textContent);
+for (const row of $('table').tBodies[0].rows) [...row.cells].forEach((cell, i) => { if (i) cell.dataset.l = heads[i]; });
+$('copy-code').onclick = () => copy($('copy-code'), $('code').textContent);
+}

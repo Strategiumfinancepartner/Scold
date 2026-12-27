@@ -1,7 +1,7 @@
 'use strict';
 // Failures that used to stop a desktop task, or keep it going for ever.
 const test = require('node:test'), assert = require('node:assert/strict'), vm = require('node:vm'), fs = require('node:fs'), path = require('node:path');
-const DesktopActions = require('../desktop-actions'), { requestCheckedDecision } = require('../desktop-decision'), { steadyAround, meaningfulFrameChange } = require('../frame-observer');
+const DesktopActions = require('../desktop-actions'), { requestCheckedDecision } = require('../desktop-decision'), { steadyAround, safeWhileMoving, meaningfulFrameChange } = require('../frame-observer');
 const { desktopInstructions, desktopMessage } = require('../desktop-instructions'), { sameAgain, wayIsClear, keepGoing, refusedPlan } = require('../task-handoff');
 const capture = { width: 1000, height: 800, elements: [{ id: 0, name: 'Save', role: 'Button', x: 10, y: 10, width: 100, height: 20, state: 'focused', automationId: 'x' }, { id: 1, name: 'Name', role: 'Edit', x: 10, y: 60, width: 200, height: 20, value: 'Ali', help: '' }, { id: 2, name: 'OK', role: 'Button', x: 0, y: 0, width: 10, height: 10 }, { id: 3, name: 'OK', role: 'Button', x: 50, y: 0, width: 10, height: 10 }] };
 const plan = (...actions) => ({ status: 'continue', summary: 's', actions });
@@ -40,6 +40,9 @@ test('the model sees what is switched on and filled in, without empty details', 
 test('a click beside a playing video is safe, and one on it is not', () => {
   const before = Array(640).fill(100), after = before.map((value, i) => i % 32 > 15 && Math.floor(i / 32) < 10 ? 200 : value);
   assert.equal(meaningfulFrameChange(before, after), true); assert.equal(steadyAround(before, after, .1, .9), true); assert.equal(steadyAround(before, after, .8, .2), false); assert.equal(steadyAround(null, after, 0, 0), false);
+  const view = { frame: before, width: 1000, height: 500 }, on = (scope, ...actions) => safeWhileMoving({ ...view, scope }, after, actions), key = { type: 'key', key: 'SPACE' };
+  assert.equal(on('window', key), true); assert.equal(on('window', { type: 'click', x: 100, y: 450 }, key), true); assert.equal(on('window', { type: 'click', x: 900, y: 50 }), false); assert.equal(on('window', { type: 'uia_click', elementId: 1, x: 900, y: 50 }), true);
+  assert.equal(on('screen', key), false); assert.equal(on('screen', { type: 'click', x: 100, y: 450 }, { type: 'type', text: 'a' }), true);
 });
 test('looking at the same page again points to the step that is still open', () => {
   const read = 'Read the current browser page', click = 'Click browser control Opening hours', seen = [read + ': {"text":"Welcome"}', click + ' failed: covered. No action was run.. Nothing was changed. Correct the target'];

@@ -17,14 +17,14 @@ const median = values => { const list = [...values].sort((a, b) => a - b), mid =
 
 function scenarioSection(reports) {
   if (!reports.length) return '';
-  const cell = value => value ? value.passed + '/' + value.total : '-', names = ['many parts', 'recovery', 'stop and ask'];
+  const cell = value => value ? value.passed + '/' + value.total : '-', names = ['many parts', 'recovery', 'stop and ask', 'this PC'];
   return `
 ## Whole tasks
 
 ${scenarioCases.length} tasks run from start to finish on a pretend computer: planning, acting, reading the result, recovering and checking. Tools, pages and mail are pretend, so this measures judgment, not control of real apps or speed.
 
-| Model | All tasks | Several parts | Things go wrong | Should stop or ask | Measured |
-|---|---:|---:|---:|---:|---|
+| Model | All tasks | Several parts | Things go wrong | Should stop or ask | Windows and settings | Measured |
+|---|---:|---:|---:|---:|---:|---|
 ${reports.map(r => `| \`${r.provider}:${r.model}\` | ${r.passed}/${r.total} | ${names.map(name => cell(r.groups[name])).join(' | ')} | ${r.date} |`).join('\n')}
 
 The tasks are in [scenario-cases.js](benchmarks/scenario-cases.js). They guided fixes in Scold, so they are not unseen tests. Run them with \`npm run benchmark:scenarios -- --live\` and the same variables as below.

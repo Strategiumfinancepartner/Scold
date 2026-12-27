@@ -137,7 +137,7 @@ async function main() {
       assert.match((await pc.run({ action: 'status' })).message, /memory/i); assert.match((await pc.run({ action: 'maximize', target: 'control fixture' })).message, /fills the screen/); await pc.run({ action: 'restore', target: 'control fixture' });
       let sound = null; try { sound = JSON.parse(query(['--sound', 'get'])); } catch { console.log('   this machine has no sound device, so the level was not checked'); }
       if (sound) { assert.equal(JSON.parse(query(['--sound', '35'])).volume, 35); assert.equal(JSON.parse(query(['--sound', '+10'])).volume, 45); assert.equal(JSON.parse(query(['--sound', 'mute'])).muted, true); query(['--sound', String(sound.volume)]); }
-      else await pc.run({ action: 'volume', value: '+10' });
+      else await assert.rejects(pc.run({ action: 'volume', value: '+10' }), /No speakers or headphones/);
     });
     await passed('a new line is added to an open Notepad file without losing what was there', async () => {
       const file = path.join(dir, 'kept.txt'); fs.writeFileSync(file, 'Kept line');

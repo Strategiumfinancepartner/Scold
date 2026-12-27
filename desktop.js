@@ -12,7 +12,7 @@ const { parseDecision } = require('./decision-models');
 const { verifyDesktopOutcome } = require('./outcome-verification');
 const { useDeliberateDecision } = require('./desktop-context');
 const { sensitive: sensitiveWorkflowLabel } = require('./desktop-workflow');
-const { frameSignature, frameDifference, meaningfulFrameChange, steadyAround, maskFrameSignature, watchSelectedFrame } = require('./frame-observer');
+const { frameSignature, frameDifference, meaningfulFrameChange, safeWhileMoving, maskFrameSignature, watchSelectedFrame } = require('./frame-observer');
 const { captureWindowPreview, preparePreview, PREVIEW_MAX_WIDTH, PREVIEW_MAX_HEIGHT } = require('./window-preview');
 const { requestCheckedDecision } = require('./desktop-decision');
 const { desktopInstructions, desktopMessage } = require('./desktop-instructions');
@@ -132,7 +132,7 @@ function captureWithHelper(handle, signal) {
     });
   });
 }
-function elementsWithHelper(args, timeoutMs = 1500) {
+function elementsWithHelper(args, timeoutMs = 1100) {
   return new Promise(resolve => {
     const child = spawn(desktopExecutable(), args.map(String), { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
     let pending = '', done = false;
@@ -272,11 +272,7 @@ module.exports = function registerDesktop({ readSettings, modelKey, getWindows =
     if (difference == null)
       throw new Error('The selected app or display could not be checked against its preview. Capture a fresh preview before acting.');
     if (meaningfulFrameChange(capture.frame, current) !== true) return;
-    // Part of this window keeps moving, such as a video. Named controls and keys are still safe,
-    // and a pointer position is safe where the picture around it has not changed.
-    const pointers = actions && actions.flatMap(action => ['x', 'toX'].filter(key => Number.isFinite(action[key]) && !String(action.type).startsWith('uia_'))
-      .map(key => [action[key] / capture.width, action[key === 'x' ? 'y' : 'toY'] / capture.height]));
-    if (capture.moving && (!actions || pointers.every(([x, y]) => steadyAround(capture.frame, current, x, y)))) return;
+    if (capture.moving && (!actions || safeWhileMoving(capture, current, actions))) return;
     throw new Error(capture.moving ? 'The picture keeps changing where this step would click, so nothing was done. Use a named control or a key instead.'
       : 'The selected app or display changed after its preview. Capture a fresh preview before acting.');
   }

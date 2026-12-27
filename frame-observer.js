@@ -47,6 +47,15 @@ function steadyAround(a, b, x, y) {
   }
   return changed <= 1;
 }
+// Part of the view keeps moving, such as a video. Named controls and keys for one app are still safe,
+// and a pointer position is safe where the picture around it has not changed. On a whole display
+// another window may have come forward, so keys alone are not.
+function safeWhileMoving(capture, current, actions) {
+  const pointers = actions.flatMap(action => ['x', 'toX'].filter(key => Number.isFinite(action[key]) && !String(action.type).startsWith('uia_'))
+    .map(key => [action[key] / capture.width, action[key === 'x' ? 'y' : 'toY'] / capture.height]));
+  if (capture.scope === 'screen' && !(Number.isFinite(actions[0]?.x) && pointers.length)) return false;
+  return pointers.every(([x, y]) => steadyAround(capture.frame, current, x, y));
+}
 // Ignore the agent's own windows when observing an entire display.
 function maskFrameSignature(signature, windows, display) {
   if (!signature || signature.length !== 640 || !display?.width || !display?.height) return signature;
@@ -118,6 +127,6 @@ async function previewSignature(dataUrl) {
     return Array.from({ length: PREVIEW_WIDTH * PREVIEW_HEIGHT }, (_, i) => Math.round((bytes[i * 4] + bytes[i * 4 + 1] + bytes[i * 4 + 2]) / 3));
   } catch { return null; }
 }
-const frameTools = { frameSignature, frameDifference, meaningfulFrameChange, steadyAround, maskFrameSignature, watchSelectedFrame, previewSignature };
+const frameTools = { frameSignature, frameDifference, meaningfulFrameChange, steadyAround, safeWhileMoving, maskFrameSignature, watchSelectedFrame, previewSignature };
 if (typeof module === 'object' && module.exports) module.exports = frameTools;
 else globalThis.ScoldFrames = frameTools;

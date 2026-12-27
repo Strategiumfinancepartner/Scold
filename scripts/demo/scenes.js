@@ -151,6 +151,7 @@ const scenes = {
           if (plans === 2) return { route: 'tools', reply: 'Opening the lab.', steps: [{ tool: 'browser_click', args: { text: 'Linux basics lab' } }], continue: true };
           if (plans === 3) return { route: 'tools', reply: 'It needs your Ubuntu machine.', steps: [{ tool: 'virtual_machine', args: { action: 'start', name: 'Ubuntu' } }], continue: true };
           if (plans === 4) return { route: 'desktop', reply: 'I’ll do the four steps in Ubuntu.', targetApp: 'Ubuntu [Running]', steps: [], continue: false };
+          if (plans > 5) return { route: 'chat', reply: 'Your draft is ready. Check it, then hand it in yourself.', steps: [], outcome: 'done', continue: false };
           return { route: 'tools', reply: 'I’ll write it up for you to check.', steps: [{ tool: 'create_artifact', args: { kind: 'document', title: 'Linux basics lab', body: report } }], continue: false };
         }
         if (options.task === 'desktop-planning') {
@@ -158,6 +159,7 @@ const scenes = {
           return command ? { summary: ['Making the folder.', 'Writing the numbers 1 to 10.', 'Counting the lines.', 'Adding the numbers up.'][rounds - 1], status: 'continue', confidence: 'high', actions: [{ type: 'type', text: command }, { type: 'key', key: 'ENTER' }] }
             : { summary: 'The lab is finished in Ubuntu: 10 lines, and the numbers add up to 55.', status: 'done', confidence: 'high', actions: [], evidence: 'The terminal shows 10 numbers.txt and 55.' };
         }
+        if (options.task === 'tool-verification') return { complete: true, checks: [check('The write-up exists', 'Write it up in a document', 'Scold made the document', proof(messages, /[^"\\]{0,30}Linux basics lab/))] };
         if (options.task === 'desktop-verification') return { complete: true, checks: [check('The lab is done in Ubuntu', 'Do my Linux lab', 'The terminal shows 10 and 55'), check('It was done in the machine', 'in my Ubuntu machine', 'The Ubuntu window shows the commands')] };
         return null;
       },

@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const Module = require('node:module');
 
-test('Notepad launch passes only its fixed AppsFolder identifier to Windows', async () => {
+test('Notepad opens by the name that works on Windows 10 and 11', async () => {
   const handlers = new Map();
   const spawns = [];
   const parserLoads = [];
@@ -18,7 +18,7 @@ test('Notepad launch passes only its fixed AppsFolder identifier to Windows', as
     if (request === 'electron') return electron;
     if (request === 'mammoth' || request === 'exceljs') parserLoads.push(request);
     if (request === 'node:child_process') return {
-      spawn: (...args) => { spawns.push(args); return { unref() {} }; }
+      spawn: (...args) => { spawns.push(args); return { unref() {}, once(event, done) { if (event === 'spawn') done(); } }; }
     };
     return load.call(this, request, parent, isMain);
   };
@@ -33,9 +33,7 @@ test('Notepad launch passes only its fixed AppsFolder identifier to Windows', as
 
     assert.equal(result.opened, 'notepad');
     assert.deepEqual(spawns, [[
-      'explorer.exe',
-      ['shell:AppsFolder\\Microsoft.WindowsNotepad_8wekyb3d8bbwe!App'],
-      { detached: true, windowsHide: true, stdio: 'ignore' }
+      'notepad.exe', [], { detached: true, windowsHide: false, stdio: 'ignore' }
     ]]);
   } finally {
     Module._load = load;

@@ -70,7 +70,13 @@ iso.write(r'$Folder' + '\\seed.iso')
 foreach ($bar in 'MenuBar', 'StatusBar') { & $vbox setextradata $Name "GUI/$bar/Enabled" false }
 if ($Boot) {
   # Start it and sign in, as the person would, before the recording begins.
-  & $vbox startvm $Name --type gui
+  # The build machine sometimes refuses to create a virtual machine the first time.
+  for ($try = 1; $try -le 5; $try++) {
+    & $vbox startvm $Name --type gui; Start-Sleep 6
+    if ((& $vbox showvminfo $Name --machinereadable) -match '^VMState="running"') { break }
+    if ($try -eq 5) { throw 'The virtual machine could not start.' }
+    Get-Process VirtualBoxVM -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 10
+  }
   for ($i = 0; $i -lt 50; $i++) { Start-Sleep 5; if ((Get-Content "$Folder\serial.log" -Raw -ErrorAction SilentlyContinue) -match 'DEMO-READY') { "Ready after $($i * 5) seconds"; break } }
   if ($i -ge 50) { Get-Content "$Folder\serial.log" -Tail 25 }
   foreach ($line in 'sara', 'demo', 'clear') { & $vbox controlvm $Name keyboardputstring "$line`n"; Start-Sleep 5 }

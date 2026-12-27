@@ -37,6 +37,7 @@ VirtualBox with Ubuntu is checked on a Windows build machine. Hyper-V, VMware an
 
 Good to know:
 
+- If the machine is already running, keep its window open, not minimized.
 - The machine must already be installed. Scold does not create one, and it does not type the login password.
 - Scold sees a machine only as a picture, so it is slower there than in a Windows app. A larger text size helps.
 - It types with your Windows keyboard layout. Set the same layout in the machine.

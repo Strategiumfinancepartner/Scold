@@ -22,9 +22,9 @@ const gaveUpEarly = (plan, observations = []) => !!plan && !plan.steps?.length &
   /\b(?:could ?n[o'’]t|can ?not|can['’]t|unable to|did(?: not|n['’]t))\s+(?:\w+\s+)?(?:find|locate|determine)\b/i.test(String(plan.reply || ''));
 // A refused plan ran nothing, so the task can go on another way. After two of these it stops.
 function refusedPlan(error, observations = []) {
-  const found = String(error?.message || '').match(/The proposed action repeats a failed or uncertain step\. No new action was run\.\s*(.*)$/);
+  const found = String(error?.message || '').match(/(?:The proposed action repeats a failed or uncertain step\. No new action was run\.|Invalid task plan:|Groq returned an invalid task plan\. No steps were run\.)\s*(.*)$/);
   if (!found || observations.filter(item => String(item).startsWith('Scold note: your last plan was refused')).length >= 2) return '';
-  return 'Scold note: your last plan was refused and nothing in it ran. ' + found[1].slice(0, 400) + ' Look at the current state, take a different step, or give the answer from what is already recorded.';
+  return 'Scold note: your last plan was refused and nothing in it ran. ' + found[1].slice(0, 400) + ' Use only the listed tools with their arguments. Look at the current state, take a different step, or give the answer from what is already recorded.';
 }
 // “Checking the page now” with no step in it does nothing. The step has to be in the plan.
 const noStep = 'Scold note: you described an action but put no step in the plan, so nothing happened. Put the next step in steps, or give the answer.';

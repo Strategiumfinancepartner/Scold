@@ -5,7 +5,6 @@ const { assessRisk, fastDecision, fastSettings, roleSettings } = require('./deci
 const { validatePlan: checkPlan } = require('./plan-validation');
 const { completeShape, refinePlan } = require('./plan-quality');
 const { buildInstructions, localTime } = require('./planner-instructions');
-const validatePlan = (output, ...rest) => checkPlan(completeShape(output), ...rest);
 const { runParallelAnalysis } = require('./parallel-analysis');
 const { DecisionCache } = require('./decision-cache');
 const { partialChatReply, completedSteps } = require('./model-stream');
@@ -185,6 +184,8 @@ function registerPlanner({ readSettings, modelKey, getMemoryContext = () => '', 
       // What this task is about decides which longer rules are sent.
       task: [prompt, ...(payload?.history || []).slice(-4).filter(item => item?.role === 'user').map(item => item.content), ...(payload?.ledger || []).map(entry => entry?.tool), ...(payload?.observations || []).map(item => String(item).slice(0, 300))].join('\n').slice(0, 20000) });
     const ledger = cleanLedger(payload?.ledger);
+    const browsing = !payload?.selectedDesktopTarget && ledger.some(entry => /^browser_/.test(entry.tool) && entry.status === 'completed');
+    const validatePlan = (output, ...rest) => checkPlan(completeShape(output, { browsing }), ...rest);
     let history = (Array.isArray(payload?.history) ? payload.history : []).slice(-12).map(item => ({
       role: item.role === 'assistant' ? 'assistant' : 'user',
       content: String(item.content || '').slice(0, 8000)

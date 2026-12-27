@@ -2,7 +2,22 @@
 
 ## Whole tasks
 
-Added in version 0.4.4. A set of 22 tasks runs from start to finish on a pretend computer. Five have several parts, ten have something go wrong (a site is down, a button has another name, a form rejects a date), and seven should end in stopping or asking.
+### Version 0.4.7
+
+One run on 27 December 2026 with the same model finished 26 of 27 tasks: the 22 below plus five about windows, sound, brightness and battery. The set is not the same as before, because the pretend browser now words a refused click as the real one does.
+
+| Seen in a run | Change |
+| --- | --- |
+| A page was read again and again after a cookie banner was closed | The step that was blocked is named, and a third identical read is refused |
+| "I will open the page" with no step in the plan | Scold asks for the step |
+| A refused or invalid plan ended the task | The model is told why and takes another way, twice at most |
+| A right click on a web page was labelled as desktop work and dropped | It runs as browser work once a page is in use |
+
+The miss was a task that ended on an invalid plan. It passed when repeated after that fix.
+
+### Version 0.4.4
+
+A set of 22 tasks runs from start to finish on a pretend computer. Five have several parts, ten have something go wrong (a site is down, a button has another name, a form rejects a date), and seven should end in stopping or asking.
 
 One run each on 26 December 2026 with `gemini-3.5-flash-lite` on a free key:
 

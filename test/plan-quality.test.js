@@ -33,6 +33,10 @@ test('a finished step is not repeated when the task is being checked', () => {
 test('harmless omissions are filled in locally, unusable plans are not', () => {
   assert.deepEqual(JSON.parse(completeShape('{"route":"chat","reply":"43.2"}')).steps, []);
   assert.deepEqual(JSON.parse(completeShape('{"route":"desktop","reply":"ok","steps":[{"tool":"open_app","args":{"name":"Spotify"}}]}')), { route: 'desktop', reply: 'ok', steps: [], targetApp: 'Spotify' });
+  assert.deepEqual(JSON.parse(completeShape('{"route":"chat","reply":"Saved to Downloads. outcome: done","steps":[]}')), { route: 'chat', reply: 'Saved to Downloads.', steps: [], outcome: 'done' });
+  assert.equal(JSON.parse(completeShape('{"route":"chat","reply":"The outcome: done deals only.","steps":[]}')).reply, 'The outcome: done deals only.');
+  const web = '{"route":"desktop","reply":"ok","targetApp":"Billing","steps":[{"tool":"browser_click","args":{"text":"Get PDF"}}]}';
+  assert.deepEqual(JSON.parse(completeShape(web, { browsing: true })), { route: 'tools', reply: 'ok', steps: [{ tool: 'browser_click', args: { text: 'Get PDF' } }] }); assert.equal(JSON.parse(completeShape(web)).route, 'desktop');
   assert.deepEqual(JSON.parse(completeShape('{"route":"desktop","reply":"ok","targetApp":"Spotify","steps":[{"tool":"desktop_click","args":{}},{"tool":"browser_click","args":{"text":"Shuffle"}}]}')).steps, []);
   for (const raw of ['{"route":"desktop","reply":"x","steps":[{"tool":"connector_read","args":{"name":"gmail"}}]}', '{"route":"tools","reply":"Opening."}', 'no json', '{"route":"chat","reply":"x","steps":[]}']) assert.equal(completeShape(raw), raw);
 });

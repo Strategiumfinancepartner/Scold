@@ -91,7 +91,7 @@ flowchart LR
   F -- yes --> G[Tell you]
 ```
 
-With Gemini 3.5 Flash-Lite, Scold finished 20 of 22 test tasks on a pretend computer. Those tasks also guided fixes, so they are not an unseen test. [Method and results](BENCHMARKS.md).
+With Gemini 3.5 Flash-Lite, Scold 0.4.7 finished 26 of 27 test tasks on a pretend computer. Those tasks also guided fixes, so they are not an unseen test. [Method and results](BENCHMARKS.md).
 
 ## Build from source
 

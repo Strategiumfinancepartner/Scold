@@ -60,6 +60,7 @@ test('the same page is not read a third time in a row', () => {
 test('a refused plan leads to another way, twice at most', () => {
   const error = Error('The proposed action repeats a failed or uncertain step. No new action was run. Already completed open_app. Use its recorded result.');
   const first = refusedPlan(error, []); assert.match(first, /Already completed open_app/); assert.ok(refusedPlan(error, [first])); assert.equal(refusedPlan(error, [first, first]), ''); assert.equal(refusedPlan(Error('Add an API key.'), []), '');
+  assert.match(refusedPlan(Error('Invalid task plan: step 1: each step needs a supported tool name.'), []), /supported tool name/);
 });
 
 async function runLoop({ analyze, execute, elements = [] }) {

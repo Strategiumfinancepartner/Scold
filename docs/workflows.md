@@ -40,7 +40,7 @@ Timers run while Scold is open and are lost when you quit it. Sound, desktop and
 
 ## Scold in Windows
 
-Under **Settings › Look** in the installed app:
+Under **Settings › Companion** in the installed app:
 
 - **Start Scold when I sign in.** Only the cloud appears.
 - **Add "Ask Scold" when I right-click a document.** Works for Word, Excel, PowerPoint, PDF and text files. On Windows 11 it is under **Show more options**. The file is attached to your next message, and nothing is sent until you press send.

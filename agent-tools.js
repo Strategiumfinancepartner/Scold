@@ -647,7 +647,7 @@ async function runAgentTask(text, history, answer, mode, officeContext = null, r
         if (!note) throw error;
         await reconcileEarlySteps(run, { steps: [] }, observations);
         observations.push(note); recovering = true; verifying = false;
-        stage.textContent = 'That step was already tried. I’ll take another way.';
+        stage.textContent = 'That step cannot run. I’ll take another way.';
         continue;
       }
       if (run.stopped) break;

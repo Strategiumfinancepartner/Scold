@@ -90,6 +90,8 @@ internal static class FluffyDesktop
     }
     [StructLayout(LayoutKind.Sequential)] private struct Input { public uint type; public InputData data; }
 
+    [DllImport("user32.dll")] private static extern uint MapVirtualKey(uint code, uint type);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern short VkKeyScan(char ch);
     [DllImport("user32.dll")] private static extern bool IsWindow(IntPtr window);
     [DllImport("user32.dll")] private static extern IntPtr GetParent(IntPtr window);
     [DllImport("user32.dll")] private static extern int GetDlgCtrlID(IntPtr window);
@@ -297,7 +299,8 @@ internal static class FluffyDesktop
         Input item = new Input();
         item.type = 1;
         item.data.key.vk = vk;
-        item.data.key.scan = scan;
+        // Virtual machines read the key's hardware code, not only its Windows name.
+        item.data.key.scan = scan == 0 && (flags & 4) == 0 ? (ushort)MapVirtualKey(vk, 0) : scan;
         item.data.key.flags = flags;
         return item;
     }
@@ -358,6 +361,7 @@ internal static class FluffyDesktop
         if (standard && text.Length > 60 && InsertText(box, style, text)) return;
         // Some apps lose or repeat letters when many arrive at once, so send one at a time.
         IntPtr window = GetForegroundWindow();
+        bool machine = IsMachine(window);
         for (int i = 0; i < text.Length; i++)
         {
             CheckCancelled();
@@ -372,14 +376,31 @@ internal static class FluffyDesktop
                 ushort vk = (ushort)(ch == '\t' ? 9 : 13);
                 Send(new Input[] { KeyEvent(vk, 0, 0), KeyEvent(vk, 0, 2) });
             }
+            else if (machine) TypeMachineKey(ch);
             else if (Char.IsHighSurrogate(ch) && i + 1 < text.Length && Char.IsLowSurrogate(text[i + 1]))
             {
                 char low = text[++i];
                 Send(new Input[] { KeyEvent(0, ch, 4), KeyEvent(0, ch, 6), KeyEvent(0, low, 4), KeyEvent(0, low, 6) });
             }
             else Send(new Input[] { KeyEvent(0, ch, 4), KeyEvent(0, ch, 6) });
-            Thread.Sleep(15);
+            Thread.Sleep(machine ? 30 : 15);
         }
+    }
+    // A virtual machine only understands real keys, so each letter is pressed as on this PC's keyboard.
+    private static void TypeMachineKey(char ch)
+    {
+        short key = VkKeyScan(ch);
+        if (key == -1) throw new InvalidOperationException("This keyboard has no key for \"" + ch + "\", so it cannot be typed into the virtual machine.");
+        ushort vk = (ushort)(key & 0xFF);
+        int shift = (key >> 8) & 0xFF;
+        List<Input> keys = new List<Input>();
+        bool altGr = (shift & 6) == 6;
+        if ((shift & 1) != 0) keys.Add(KeyEvent(16, 0, 0));
+        if (altGr) keys.Add(KeyEvent(0xA5, 0, 1));
+        keys.Add(KeyEvent(vk, 0, 0)); keys.Add(KeyEvent(vk, 0, 2));
+        if (altGr) keys.Add(KeyEvent(0xA5, 0, 3));
+        if ((shift & 1) != 0) keys.Add(KeyEvent(16, 0, 2));
+        Send(keys.ToArray());
     }
     private static IntPtr FocusedBox(out string kind, out int style)
     {
@@ -414,6 +435,9 @@ internal static class FluffyDesktop
     // What kind of window this is, by its program rather than its title.
     private static readonly Regex PrivatePrograms = new Regex(@"^(?:1Password|Bitwarden|KeePass|KeePassXC|KeeWeb|Dashlane|LastPass|Proton ?Pass|NordPass|Enpass|RoboForm|Keeper ?Password ?Manager|CredentialUIBroker)$", RegexOptions.IgnoreCase);
     private static readonly Regex TerminalPrograms = new Regex(@"^(?:WindowsTerminal|OpenConsole|conhost|cmd|powershell|powershell_ise|pwsh|wsl|bash|mintty|alacritty|wezterm-gui|putty|kitty|hyper|tabby|warp|ConEmu(?:64)?)$", RegexOptions.IgnoreCase);
+    // Commands typed in a virtual machine are reviewed as in a terminal.
+    private static readonly Regex MachinePrograms = new Regex(@"^(?:VirtualBoxVM|vmconnect|vmware|vmplayer|vmware-view|qemu-system-\w+)$", RegexOptions.IgnoreCase);
+    private static bool IsMachine(IntPtr window) { return MachinePrograms.IsMatch(ProgramOf(window)); }
     private static readonly Dictionary<uint, string> Programs = new Dictionary<uint, string>();
     private static uint ProcessOf(IntPtr window)
     {
@@ -461,7 +485,7 @@ internal static class FluffyDesktop
         GetClassName(RootOf(window), name, name.Capacity);
         // The Run box (Windows+R) starts programs and commands too.
         if (name.ToString() == "#32770" && ProgramOf(window).Equals("explorer", StringComparison.OrdinalIgnoreCase)) return true;
-        return name.ToString() == "ConsoleWindowClass" || TerminalPrograms.IsMatch(ProgramOf(window));
+        return name.ToString() == "ConsoleWindowClass" || IsMachine(window) || TerminalPrograms.IsMatch(ProgramOf(window));
     }
     // Windows integrity level: 0x2000 for normal apps, 0x3000 for administrator. -1 when it may not be read.
     private static int LevelOf(IntPtr process)
@@ -542,7 +566,7 @@ internal static class FluffyDesktop
             }
         }
         Console.WriteLine("{\"private\":" + Json(IsPrivate(window)) + ",\"admin\":" + Json(IsProtected(window)) +
-            ",\"terminal\":" + Json(IsTerminal(window)) + ",\"areas\":[" + String.Join(",", areas.ToArray()) + "]}");
+            ",\"terminal\":" + Json(IsTerminal(window)) + ",\"machine\":" + Json(IsMachine(window)) + ",\"areas\":[" + String.Join(",", areas.ToArray()) + "]}");
     }
     private static void Run(DesktopAction action)
     {

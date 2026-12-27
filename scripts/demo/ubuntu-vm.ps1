@@ -25,10 +25,6 @@ write_files:
     content: |
       blacklist vmwgfx
       blacklist vboxvideo
-  - path: /etc/default/grub.d/99-text.cfg
-    content: |
-      GRUB_TERMINAL=console
-      GRUB_GFXPAYLOAD_LINUX=text
   - path: /etc/sysctl.d/99-quiet.conf
     content: |
       kernel.printk = 1 1 1 1
@@ -43,7 +39,6 @@ write_files:
       [Install]
       WantedBy=graphical.target
 runcmd:
-  - update-grub
   - touch /home/sara/.hushlogin /etc/demo-prepared
   - systemctl enable demo-ready.service
   - systemctl disable --now snapd.service snapd.socket unattended-upgrades.service

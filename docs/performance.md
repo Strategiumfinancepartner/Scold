@@ -2,6 +2,16 @@
 
 ## Whole tasks
 
+### Version 0.5.0
+
+The whole-task set was not run again: 0.5.0 changes how Scold works inside app windows, and that set tests planning. The numbers below are from 0.4.7.
+
+Measured on 27 December 2026 with Gemini Flash-Lite models on a free key, one run each, with a pretend form of four fields and a button:
+
+- All five steps came in one plan. The first was ready after 1.09 seconds and the whole answer after 1.25, so starting early saved 0.15 seconds. Longer plans and slower models save more.
+- An earlier wording of the new instructions made the model fill one field per plan. That was found in this check and corrected before release.
+- Six single desktop decisions, such as answering a dialog first or leaving a switch that is already on, all passed with the final wording. In an earlier try, Scold selected the file to delete before it asked. Deleting itself always asks.
+
 ### Version 0.4.7
 
 One run on 27 December 2026 with the same model finished 26 of 27 tasks: the 22 below plus five about windows, sound, brightness and battery. The set is not the same as before, because the pretend browser now words a refused click as the real one does.

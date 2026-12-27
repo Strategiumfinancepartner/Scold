@@ -3,6 +3,8 @@
 Scold can attend a Google Meet, Microsoft Teams or Zoom meeting for you. It joins as your AI assistant, writes down what is said, answers when someone asks it by name, and tells you afterwards what needs your decision.
 
 > **How far this is tested.** The whole path (joining, hearing, answering, leaving) is checked in a real browser against a pretend meeting page with a true two-way call, on Linux and in the Windows checks. It has not been tested inside a live Google Meet, Teams or Zoom call. Those services change their pages without notice, so try it in a test meeting before you rely on it.
+>
+> **Is everything ready?** in the Meeting window checks the browser, speech and voice. It also shows, for each service, what has really worked in a call on your PC: joined, heard people, answered, wrote the notes. A service without an entry is unproven there.
 
 ## Send Scold to a meeting
 

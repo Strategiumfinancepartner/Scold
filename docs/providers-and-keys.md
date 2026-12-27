@@ -4,7 +4,19 @@ You can save several keys for one service, and keys for several services. Scold 
 
 ## The first key
 
-When Scold opens for the first time it asks for your name, then for a key. It recognises the service from the key, tests it with one very short request and saves it only if the service accepts it. If the service is busy or you are offline, the key is saved and Scold says it could not be tested yet. Choose **Use OpenRouter or a local model** to set up one of those in Settings.
+When Scold opens for the first time it asks for your name, then for a key. It recognises the service from the key, tests it with one very short request and saves it only if the service accepts it. If the service is busy or you are offline, the key is saved and Scold says it could not be tested yet. Choose **Use OpenRouter** to set that up in Settings.
+
+A free Gemini key is the easiest start, because its models can read pictures. Tasks in your apps need that.
+
+## A model on this PC
+
+Choose **Use a model on this PC** in the first window, or **Settings > AI > Local model > Find models on this PC**. Scold asks Ollama and LM Studio on this computer which models they have, and recommends one that can read pictures and fits in memory. Nothing needs to be typed, and no address outside this PC is contacted. Without a model, it names the one to download.
+
+A text-only model works for chat, files and browser tasks, but not for tasks in your apps. Local models are usually slower and less accurate than the online ones.
+
+## When a connection fails
+
+**Test my keys** and **Check my setup** say what is wrong and what to do: a refused key, a used-up limit, no credit, a model that no longer exists, no internet, a proxy that blocks the connection, or a local server that is not running.
 
 ## Add more keys
 

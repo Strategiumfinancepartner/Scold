@@ -22,7 +22,7 @@
   <div class="text"><h1>Talk. It&nbsp;clicks.</h1>
     <p class="lead">Fluffy Scold is a free assistant that uses your Windows PC for you. Say what you need, and it works in your apps, browser and files while you watch.</p>
     <div class="row"><a class="btn" href="https://github.com/realahmad07/Scold/releases/latest/download/Scold-Setup.exe">Download for Windows</a><a class="btn line" href="#demo">Play the demo</a></div>
-    <small>Version 0.4.7 · Windows 10 and 11, 64-bit · 150 MB · Open source under MIT</small></div>
+    <small>Version 0.5.0 · Windows 10 and 11, 64-bit · 150 MB · Open source under MIT</small></div>
   <div class="show"><div id="film" class="film" role="img" aria-label="Animation: Scold sorts a desktop into folders, sends an email after asking, and takes notes in a meeting"><div class="screen"><div class="top"><b>Scold</b></div><div class="scene"></div></div></div>
     <div class="under"><div id="film-tabs" role="group" aria-label="Scenes"><button type="button">Tidy up<i></i></button><button type="button">Email<i></i></button><button type="button">Meeting<i></i></button></div><button id="film-pause" type="button">Pause</button></div>
     <p class="note">Illustration with made-up data, shown faster than real use.</p></div>
@@ -35,7 +35,7 @@
   <p class="note mid" id="clip-note">The app, files and windows are real. The AI’s answers were prepared for the recording.</p>
   <ul class="facts">
   <li><b>Speak or type</b><span>Press the cloud and talk. It knows when you have finished.</span></li>
-  <li><b>Use your own AI key</b><span>Groq, Gemini, OpenAI, Anthropic, OpenRouter or a local model.</span></li>
+  <li><b>Use your own AI key</b><span>Groq, Gemini, OpenAI, Anthropic, OpenRouter or a model on your PC.</span></li>
   <li><b>Stops at once</b><span>Press Esc twice, in any app, while a task runs.</span></li>
   <li><b>Asks first</b><span>Before it sends, deletes, pays or hands in your work.</span></li>
 </ul></div></section>
@@ -44,14 +44,22 @@
   <div class="stage" role="tabpanel" aria-live="polite"><div class="who"><img id="cloud" src="cloud.gif" alt="Fluffy, the cloud companion"><b id="demo-state">Ready</b></div>
   <div class="chat"><p class="you" id="demo-you"></p><ul id="demo-steps"></ul><p class="answer" id="demo-answer" hidden></p><div class="row"><button class="btn" id="demo-play" type="button">Play</button><button class="btn line" id="demo-no" type="button" hidden>Don’t send</button></div></div></div></div>
 </div></section>
-<section class="band" id="ask"><div class="in"><h2>What you can ask</h2><p class="lead">Copy a request, change the details and say or paste it into Scold.</p>
+<section class="band" id="track"><div class="in"><h2>Stays on track</h2><p class="lead">Computers don’t stand still while you work. Scold follows along, and you can change its mind at any time.</p><div class="cards three grid">
+  <div><h3>Sees what changed</h3><p>A question, an error or a finished page is noticed as it happens. The next step starts from there.</p></div>
+  <div><h3>Listens while it works</h3><p>Say or type “pause”, “undo that”, “skip this” or “let me do it”. It is told what you changed when you hand back.</p></div>
+  <div><h3>Fits the app</h3><p>It uses an app’s own buttons and fields first, then the keyboard, then the pointer.</p></div>
+  <div><h3>Recovers with a reason</h3><p>A surprise question stops the remaining steps. A click that did nothing isn’t simply repeated.</p></div>
+  <div><h3>Checks the result</h3><p>It reads back what it typed or switched, and looks for signs that a task isn’t done.</p></div>
+  <div><h3>Picks up again</h3><p>The goal, finished steps and notes survive a restart. An interrupted step is checked first, not repeated.</p></div>
+</div></div></section>
+<section class="band pale" id="ask"><div class="in"><h2>What you can ask</h2><p class="lead">Copy a request, change the details and say or paste it into Scold.</p>
   <div class="tools"><input id="find" type="search" placeholder="Search tasks, such as email or Excel" aria-label="Search tasks"></div>
   <div class="chips" id="chips" role="group" aria-label="Kind of task" style="margin-bottom:24px"></div><ul id="tasks"></ul><button class="btn line" id="more" type="button">Show every example</button><p id="none" hidden>No example matches. Scold may still be able to do it, so try asking.</p>
 </div></section>
 <section class="band field" id="meetings"><div class="in"><h2>Send it to a meeting</h2><p class="lead">Paste a Google Meet, Teams or Zoom link. Scold joins as your AI assistant, takes notes and answers when someone says its name.</p>
   <div class="show"><div id="call" class="film" role="img" aria-label="Animation: Scold joins a call as an AI assistant, answers a question, writes notes and passes a budget question on to Sam"><div class="screen"><div class="scene"></div></div></div><div class="under"><p class="note">Illustration with made-up people.</p><button id="call-pause" type="button">Pause</button></div></div>
   <ul class="facts"><li><b>Never pretends to be you</b><span>It says who it is when it joins, and leaves if it can’t.</span></li><li><b>Never agrees for you</b><span>Prices, dates and promises are passed back to you.</span></li><li><b>You can step in</b><span>Say “catch me up”, “tell them I’m late” or “my answer is Friday”.</span></li><li><b>You get the notes</b><span>A summary, decisions, tasks and the questions that need you.</span></li></ul>
-  <p class="note">New. Tested in a pretend meeting but not yet in a live call, so try a test meeting first. People in the call should agree to being written down. You sign in yourself, on the service’s own page. <a href="https://github.com/realahmad07/Scold/blob/main/docs/meeting-assistant.md">Read the meeting guide</a></p></div></section>
+  <p class="note">Tested in a practice meeting but not yet in a live Meet, Teams or Zoom call, so try a test meeting first. The app shows what has worked on your PC. People in the call should agree to being written down. You sign in yourself, on the service’s own page. <a href="https://github.com/realahmad07/Scold/blob/main/docs/meeting-assistant.md">Read the meeting guide</a></p></div></section>
 <section class="band" id="safety"><div class="in"><h2>It looks out for you</h2><p class="lead">Scold Guard warns you just before a costly mistake, even when you work by yourself. It runs on your PC and uses no AI.</p>
   <div class="cards three">
   <div><div class="view" aria-hidden="true"><div class="sheet"><b>To Lena</b><p>Hi Lena, the report is <mark>attached</mark>.</p><span class="fake">Send</span></div><p class="warn"><img src="cloud.gif" alt="">You forgot the file</p></div><h3>Forgotten attachment</h3><p>You wrote “attached”, but nothing is.</p></div>

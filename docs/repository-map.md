@@ -54,6 +54,8 @@ Where to find things. The app has no bundler: files in the root folder are loade
 | `outcome-evidence.js`, `outcome-verification.js`, `quality-metrics.js` | Is it really done, and how well it went |
 | `local-commands.js`, `desktop-direct.js`, `office-fast-plan.js`, `office-pivot-command.js` | Plain commands that need no model |
 | `parallel-analysis.js` | Independent read-only workers |
+| `screen-awareness.js`, `desktop-diagnosis.js`, `window-state-check.js` | What changed, what went wrong, and what speaks against "done" |
+| `steering.js`, `task-context.js` | Orders during a task, and what a task remembers |
 
 ## Scold Guard
 
@@ -70,13 +72,14 @@ Where to find things. The app has no bundler: files in the root folder are loade
 | `model-client.js`, `model-stream.js`, `model-tuning.js` | Requests, streaming and settings for each service |
 | `model-switching.js`, `provider-health.js` | Moving between keys, models and services |
 | `provider-keys.js` | Encrypted storage for one or more keys per service |
+| `local-models.js`, `local-models-ui.js`, `connection-diagnosis.js` | Finding models on this PC, and explaining a failed connection |
 
 ## Doing the work
 
 | Files | Role |
 | --- | --- |
 | `browser.js`, `browser-sessions.js`, `page-observation.js`, `media-selection.js` | Managed Chrome or Edge |
-| `desktop.js`, `desktop-*.js`, `screen-agent.js`, `window-preview.js`, `window-targets.js`, `frame-observer.js`, `input-guard.js`, `window-inspection.js`, `terminal-safety.js` | Seeing and controlling Windows apps, hiding password managers and reviewing commands |
+| `desktop.js`, `desktop-*.js`, `screen-agent.js`, `window-preview.js`, `window-targets.js`, `frame-observer.js`, `window-watcher.js`, `app-frameworks.js`, `input-guard.js`, `window-inspection.js`, `terminal-safety.js` | Seeing and controlling Windows apps, hiding password managers and reviewing commands |
 | `documents.js`, `workspace.js`, `windows-apps.js` | Files, clipboard and opening apps |
 | `artifacts.js`, `artifact-ui.js`, `spreadsheet-formulas.js` | Creating Word, PDF, Excel and PowerPoint files |
 | `office.js`, `office-ui.js` | Editing files already open in Office |
@@ -84,7 +87,7 @@ Where to find things. The app has no bundler: files in the root folder are loade
 | `workflow.js`, `desktop-workflow.js`, `desktop-workflow-ui.js`, `skill-*.js` | Recorded workflows and reusable skills |
 | `agent-state.js`, `memory-policy.js`, `suggestions.js`, `agent-tools-panel.js` | Memory, saved tasks and suggestions |
 | `meeting-calendar.js`, `meeting-candidates.js`, `meeting-monitor.js` | Calendar monitoring |
-| `meeting-service.js`, `meeting-assistant.js`, `meeting-brain.js`, `meeting-join.js`, `meeting-page.js`, `meeting-window.js`, `meeting-assistant-ui.js` | Attending a call |
+| `meeting-service.js`, `meeting-assistant.js`, `meeting-brain.js`, `meeting-join.js`, `meeting-page.js`, `meeting-window.js`, `meeting-assistant-ui.js`, `meeting-readiness.js` | Attending a call |
 | `meeting-notes.js`, `meeting-notes-ui.js` | Meeting notes |
 | `tidy-files.js`, `free-space.js`, `pc-care-service.js`, `pc-care-ui.js`, `native/FluffyCare.cs` | Tidying and freeing space |
 | `report-answer.js` | Reporting an AI answer |

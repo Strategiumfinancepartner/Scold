@@ -7,8 +7,8 @@ This roadmap follows the requested order: core agent items 1–10, intelligence 
 | # | Capability | Status | Current behavior and boundary |
 |---:|---|---|---|
 | 1 | Background computer use | Partial | Browser tasks use isolated background Chromium profiles. Selected app windows use supported Windows UI Automation patterns; apps such as Chromium/Electron may expose only labels and bounds, so Scold verifies the target and falls back to native input that brings the selected app forward. |
-| 2 | Real-time screen understanding | Partial | Selected-window frame signatures are sampled during analysis and stale work is cancelled. This is not continuous video processing. |
-| 3 | Faster action execution | Partial | Reuses browser targets and observations, limits each plan to three steps, and executes one interruptible input at a time. Provider and app response time still dominate many tasks. |
+| 2 | Real-time screen understanding | Partial | Windows change events report changes, dialogs and rest in the chosen window, and the difference is described to the planner. This is not continuous video processing. |
+| 3 | Faster action execution | Partial | Reuses browser targets and observations, starts harmless named steps while the plan is streamed, and executes one interruptible input at a time. Provider and app response time still dominate many tasks. |
 | 4 | Continuous voice interaction | Partial | Speech can stop or redirect active work and can speak short progress. Recognition depends on Windows Speech; this is not full-duplex streaming audio. |
 | 5 | Persistent agent memory | Implemented | User-managed memories, writing preferences, skills, checkpoints and bounded measurements persist locally. |
 | 6 | Independent cloud computer | Setup required | Apps Script queue and read-only Chromium worker source are included. The Apps Script web app and an always-on Node/Chromium host must be configured separately. It cannot operate Windows apps. |

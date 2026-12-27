@@ -25,14 +25,16 @@ Say what you want. Scold opens the apps, clicks, types and tells you when it is 
 ## Features
 
 - **Uses your apps.** Works in Windows apps, your browser, and Word, Excel and PowerPoint.
+- **Follows the screen.** Notices a dialog, an error or a finished page [as it happens](docs/general-windows.md#following-the-screen), and checks each step against what the app really shows.
+- **Takes corrections while it works.** Type or say “pause”, “undo that”, “skip this” or “let me do it”. It remembers where it was, even after a restart.
 - **Listens and talks.** Press the cloud and speak. It starts when you stop talking, and you can interrupt it. “Volume down”, “next song” or “remind me in an hour to call Ali” run [at once](docs/workflows.md#quick-voice-commands).
 - **Runs your PC.** Arranges and closes windows, sets the volume, brightness and dark mode, opens the right Settings page, and tells you the battery level. Right-click a document and choose [Ask Scold](docs/workflows.md#scold-in-windows).
 - **Helps with assignments.** Reads your Google Classroom work, does it with you in Word, an app or an Ubuntu [virtual machine](docs/classroom-and-virtual-machines.md), and leaves a draft to check. It always asks before handing in. *New: tried on a practice class page, not yet on a live Classroom account.*
 - **Tidies your desktop.** Sorts loose files into folders by what belongs together. One click puts everything back.
 - **Frees up space.** Finds leftovers, duplicates and large files, and removes only what you tick.
-- **Attends meetings.** Joins Google Meet, Teams or Zoom as your assistant, takes notes and passes decisions to you. Say “catch me up”, “tell them I’m late” or “any questions for me” [while it is there](docs/meeting-assistant.md#commands-during-a-meeting). *New: tested in a pretend meeting, not yet in a live call.*
+- **Attends meetings.** Joins Google Meet, Teams or Zoom as your assistant, takes notes and passes decisions to you. Say “catch me up”, “tell them I’m late” or “any questions for me” [while it is there](docs/meeting-assistant.md#commands-during-a-meeting). *Tested in a practice meeting, not yet in a live Meet, Teams or Zoom call. The Meeting window shows what has worked on your PC.*
 - **Warns you in time.** Scold Guard spots a missing attachment, a fake sign-in page, or remote control while your bank is open. It works without AI.
-- **Works with your key.** Gemini, Groq, OpenAI, Anthropic, OpenRouter or a local model. It switches keys when one runs out.
+- **Works with your key.** Gemini, Groq, OpenAI, Anthropic, OpenRouter, or a model on your own PC: Scold finds Ollama and LM Studio by itself. It switches keys when one runs out.
 - **Connects.** Gmail, Calendar, Drive, Outlook, Teams, Slack, Notion and Dropbox, plus [MCP](docs/mcp.md) for Claude Code, Codex and Cursor.
 
 ## More demos
@@ -84,14 +86,17 @@ flowchart LR
   A[You speak or type] --> B[Plan]
   B --> C{Risky?}
   C -- yes --> D[Ask you]
-  C -- no --> E[Act in apps, files or browser]
+  C -- no --> E[Act: app controls, files, browser or pointer]
   D --> E
-  E --> F{Did it work?}
-  F -- no --> B
-  F -- yes --> G[Tell you]
+  E --> F[See what changed]
+  F -- not done or something came up --> B
+  F -- looks done --> G[Check the result]
+  G -- no --> B
+  G -- yes --> H[Tell you]
+  I[You step in at any time] -.-> E
 ```
 
-With Gemini 3.5 Flash-Lite, Scold 0.4.7 finished 26 of 27 test tasks on a pretend computer. Those tasks also guided fixes, so they are not an unseen test. [Method and results](BENCHMARKS.md).
+The Windows checks run the same steps in a classic, a WPF and an Electron app on every change. With Gemini 3.5 Flash-Lite, Scold 0.4.7 finished 26 of 27 test tasks on a pretend computer. Those tasks also guided fixes, so they are not an unseen test. [Method and results](BENCHMARKS.md).
 
 ## Build from source
 

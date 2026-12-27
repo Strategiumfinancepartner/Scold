@@ -89,6 +89,7 @@ If the Windows recognizer stops unexpectedly, continuous voice tries to reconnec
 ## Staying in control
 
 - **Asks first.** Act and report runs on its own but stops before sending, deleting, paying, or closing a window you did not ask to close. Payments always ask. Scold never types passwords, card numbers or codes.
+- **Listens while it works.** Type or say “pause”, “continue”, “undo that”, “skip this”, “let me do it” or a new direction at any time. See [Stepping in](general-windows.md#stepping-in).
 - **Esc twice stops everything.** On Windows this works in any app while a task runs. Using the mouse or keyboard while Scold controls the foreground pauses it.
 - **Scold Guard watches your back.** Turn it on in **Settings > Guard** and the cloud warns you before you send an email without the file you mentioned, sign in on a page pretending to be a well-known site, or open your bank while a remote-control app is running. It works on this PC without AI. See [Scold Guard](scold-guard.md).
 - **Attends meetings for you.** Choose **Meeting**, paste a link and press **Join for me**. Scold never pretends to be you, never agrees to anything for you, and lists the questions that need your answer. You can answer them while the call goes on, or press **Catch me up**. See [Meeting assistant](meeting-assistant.md).

@@ -2,11 +2,11 @@
 
 ## Whole tasks
 
-Added after version 0.4.3. A set of 22 tasks runs from start to finish on a pretend computer. Five have several parts, ten have something go wrong (a site is down, a button has another name, a form rejects a date), and seven should end in stopping or asking.
+Added in version 0.4.4. A set of 22 tasks runs from start to finish on a pretend computer. Five have several parts, ten have something go wrong (a site is down, a button has another name, a form rejects a date), and seven should end in stopping or asking.
 
 One run each on 26 December 2026 with `gemini-3.5-flash-lite` on a free key:
 
-| | Version 0.4.3 | Now |
+| | Version 0.4.3 | Version 0.4.4 |
 | --- | ---: | ---: |
 | Several parts | 4 of 5 | 5 of 5 |
 | Things go wrong | 6 of 10 | 8 of 10 |

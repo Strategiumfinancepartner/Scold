@@ -126,6 +126,26 @@ function parseMeetingCommand(value) {
   match = value.match(/^(?:add|put|write) (?:to|in) the (?:meeting )?notes(?: that)?[:,]? (.{2,})$/i) || value.match(/^(?:note|write down)(?: for the meeting)?(?: that|:) (.{2,})$/i);
   return match ? meeting('mark', { text: match[1] }) : null;
 }
+// Well-known sites people name without an address. Names that are usually an installed app are left out.
+const sites = { youtube: ['YouTube', 'https://www.youtube.com/'], gmail: ['Gmail', 'https://mail.google.com/'], google: ['Google', 'https://www.google.com/'], 'google maps': ['Google Maps', 'https://www.google.com/maps'],
+  'google drive': ['Google Drive', 'https://drive.google.com/'], 'google docs': ['Google Docs', 'https://docs.google.com/document/'], 'google sheets': ['Google Sheets', 'https://docs.google.com/spreadsheets/'],
+  'google classroom': ['Google Classroom', 'https://classroom.google.com/'], 'google calendar': ['Google Calendar', 'https://calendar.google.com/'], wikipedia: ['Wikipedia', 'https://www.wikipedia.org/'],
+  github: ['GitHub', 'https://github.com/'], facebook: ['Facebook', 'https://www.facebook.com/'], reddit: ['Reddit', 'https://www.reddit.com/'], linkedin: ['LinkedIn', 'https://www.linkedin.com/'] };
+const siteFor = name => { const found = sites[String(name || '').toLowerCase().replace(/^the /, '').replace(/ (?:website|site|page)$/, '').trim()]; return found ? { name: found[0], url: found[1] } : null; };
+// A second job after the search, such as "and send it to Ali", belongs to the planner.
+const moreWork = /(?:[,;]|\b(?:and|then)\b).*\b(?:tell|send|write|save|open|make|create|email|message|summari[sz]e|compare|read|download|copy|put|add|then|turn|set|close|click|give|list|find|show|play|share|remind|check)\b/i;
+function parseWebCommand(value) {
+  const browser = (payload, label) => ({ type: 'browser', payload, label });
+  const rest = value.replace(/^(?:open|go to|launch) youtube(?:,? and then|,? and|,? then|,) (?=(?:play|search|find|look)\b)/i, 'on youtube ');
+  const onYouTube = rest !== value, text = rest.replace(/^on youtube /, '');
+  let match = text.match(/^play (.{2,100}?) (?:on|from|in) youtube$/i) || onYouTube && text.match(/^play (.{2,100})$/i);
+  if (match && !moreWork.test(match[1])) return browser({ type: 'youtube_play', query: match[1] }, 'Playing ' + match[1] + ' on YouTube.');
+  match = text.match(/^search (?:on )?youtube for (.{2,100})$/i) || text.match(/^(?:search|look|find) (?:for )?(.{2,100}?) on youtube$/i) || onYouTube && text.match(/^(?:search(?: for)?|find|look for|look up) (.{2,100})$/i);
+  if (match && !moreWork.test(match[1])) return browser({ type: 'search', site: 'youtube', query: match[1] }, 'Here is YouTube for ' + match[1] + '.');
+  match = value.match(/^(?:open|go to|visit|take me to|launch|show me) (.{3,40})$/i);
+  const site = match && siteFor(match[1]);
+  return site ? browser({ type: 'navigate', url: site.url }, 'Opened ' + site.name + '.') : null;
+}
 function parseInstantCommand(input, { previous = null, now = new Date(), inMeeting = globalThis.scoldInMeeting === true } = {}) {
   const text = String(input || '').trim().replace(/[.!?]+$/, '').replace(/\s+/g, ' ');
   if (!text || text.length > 160 || text.startsWith('/')) return null;
@@ -147,10 +167,12 @@ function parseInstantCommand(input, { previous = null, now = new Date(), inMeeti
   match = value.match(/^(?:open|go to|visit|navigate to|take me to) (\S+)$/i);
   const domain = match && match[1].match(bareDomain);
   if (domain) return browser({ type: 'navigate', url: 'https://' + domain[1] }, 'Opened ' + domain[1] + '.');
+  const web = parseWebCommand(value);
+  if (web) return web;
   match = value.match(/^(?:open|launch|start) (?:the )?([\p{L}\p{N}][\p{L}\p{N} .+&-]{1,38}?)(?: app)?$/iu);
   if (match && match[1].split(' ').length <= 3 && !notAnApp.test(match[1])) return { type: 'open', name: match[1].trim() };
   return null;
 }
-const commands = { parseLocalCommand, parseInstantCommand };
+const commands = { parseLocalCommand, parseInstantCommand, siteFor };
 if (typeof module === 'object' && module.exports) module.exports = commands;
 else globalThis.ScoldLocalCommands = commands;

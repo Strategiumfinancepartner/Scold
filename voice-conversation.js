@@ -94,14 +94,18 @@ function hearEarlyStep(session, text, { paused = false, steady: complete = false
     if (wanted) session.earlyDoubt = 0;
     else if (paused || (session.earlyDoubt = (session.earlyDoubt || 0) + 1) >= 2) takeBackEarlyStep(session);
   }
-  if (session.early || (session.earlyTries || 0) >= 3 || confidence < 0.72 || !mayStartEarly()) return;
-  const step = early.readEarly(text, { paused }), key = step ? step.kind + ':' + step.name.toLowerCase() : '';
+  if (session.early || (session.earlyTries || 0) >= 3 || confidence < 0.55 || !mayStartEarly()) return;
+  let step = early.readEarly(text, { paused });
+  // With the invisible browser there is nothing to show early.
+  if (step?.kind === 'web' && document.querySelector('#background-browser')?.checked === true) step = null;
+  const key = step ? step.kind + ':' + step.name.toLowerCase() : '';
   // Words that are still being recognised can change, so they must be heard the same way twice.
   const steady = paused || complete || session.earlyKey === key;
   session.earlyKey = key;
   if (!step || !steady) return;
   session.earlyTries = (session.earlyTries || 0) + 1;
   const mine = session.early = { step, name: '' };
+  void window.fluffy.stepAside?.()?.catch?.(() => {});
   mine.done = Promise.resolve(window.fluffy.earlyStart(step)).then(started => {
     if (started) mine.name = started.name;
     else if (session.early === mine) session.early = null;
@@ -305,7 +309,14 @@ function receiveConversationVoice(event) {
   const combined = [...session.parts, text].join(' ').trim();
   hearEarlyStep(session, combined, { paused: event.type === 'final' || event.paused === true, steady: event.steady === true, confidence: event.confidence });
   status.textContent = 'Listening · ' + combined;
-  if (event.type === 'partial') { window.fluffy.warmModel?.(); if (!event.paused && !event.steady) prepareVoicePreview(session, combined); return; }
+  if (event.type === 'partial') {
+    window.fluffy.warmModel?.();
+    const said = globalThis.ScoldEarly?.corrected(combined) ?? combined;
+    if (!event.paused && !event.steady) prepareVoicePreview(session, combined);
+    // A sentence that sounds finished is planned at the first short pause. These words are reused if nothing follows.
+    else if (event.paused && globalThis.ScoldVoiceTurns?.turnDelay?.(combined) <= 350 && !globalThis.ScoldEarly?.cancelled(combined)) prepareVoicePreview(session, said, 0);
+    return;
+  }
   session.parts.push(text);
   // The words are final, so plan during the pause that follows them.
   prepareVoicePreview(session, globalThis.ScoldEarly?.corrected(session.parts.join(' ')) ?? session.parts.join(' '), 60);

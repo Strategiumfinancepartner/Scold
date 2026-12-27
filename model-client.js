@@ -25,6 +25,9 @@ function setFallbackKeyProvider(provider, configured = () => [], keys = async ()
 
 const MAX_RETRIES = 2;
 const REQUEST_TIMEOUT_MS = 90000;
+// Online models usually begin a short streamed answer within 1 to 3 seconds. One that stays silent this long is stuck, so ask again.
+const SILENT_MS = 8000;
+const quickAnswer = (provider, options) => !!options.onDelta && ['none', 'low'].includes(options.reasoningEffort) && !['local', 'compatible'].includes(provider);
 const RETRYABLE_STATUS = new Set([408, 429, 500, 502, 503, 504, 529]);
 const RATE_LIMIT_HEADERS = {
   retryAfter: 'retry-after',
@@ -36,6 +39,11 @@ const RATE_LIMIT_HEADERS = {
   tokenReset: 'x-ratelimit-reset-tokens'
 };
 
+// Groq's free plan counts tokens per minute, and one request may not be larger than that. The real
+// number for this key comes with every answer; until then, assume the usual free limit.
+let groqTokens = 8000;
+const groqTokenLimit = () => groqTokens;
+function learnGroqLimit(value) { const limit = Number(value); if (Number.isFinite(limit) && limit >= 1000) groqTokens = limit; }
 function rateLimitHeaders(response) {
   const result = {};
   for (const [key, header] of Object.entries(RATE_LIMIT_HEADERS)) {
@@ -106,6 +114,7 @@ function formatProviderError(provider, status, data = {}) {
     return name + ' is temporarily at capacity (HTTP ' + status + '). The request did not complete. Check the current task progress before retrying with a fresh preview or choosing another provider in Settings.';
   }
   if (status === 429) {
+    if (provider === 'groq' && /per minute|\bTPM\b|\bRPM\b/i.test(detail)) return 'Groq’s limit per minute is used up (HTTP 429). Your daily limit can still be fine. Wait a minute, or add a free Gemini key in Settings so that Scold can switch by itself. Provider message: ' + detail;
     return name + ' returned HTTP 429 (rate or quota limit). Check the current task progress and provider usage before retrying. Provider message: ' + detail;
   }
   if (status === 401 || status === 403) {
@@ -140,7 +149,7 @@ function modelFetch(endpoint, options) {
   return globalThis.fetch(endpoint, options);
 }
 
-async function fetchWithRetry(endpoint, options, signal, interactiveGroq = false, onAttempt = null, preferFallback = false, timeoutMs = REQUEST_TIMEOUT_MS) {
+async function fetchWithRetry(endpoint, options, signal, interactiveGroq = false, onAttempt = null, preferFallback = false, timeoutMs = REQUEST_TIMEOUT_MS, silentMs = 0) {
   const retries = interactiveGroq ? 1 : MAX_RETRIES;
   for (let attempt = 0; attempt <= retries; attempt++) {
     onAttempt?.({ attempt, phase: 'start' });
@@ -152,7 +161,7 @@ async function fetchWithRetry(endpoint, options, signal, interactiveGroq = false
     const timer = setTimeout(() => {
       timedOut = true;
       controller.abort();
-    }, timeoutMs);
+    }, silentMs && attempt === 0 ? Math.min(silentMs, timeoutMs) : timeoutMs);
     try {
       const requestSignal = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
       const response = await modelFetch(endpoint, { ...options, signal: requestSignal });
@@ -176,6 +185,7 @@ async function fetchWithRetry(endpoint, options, signal, interactiveGroq = false
     } catch (error) {
       onAttempt?.({ attempt, phase: 'transport-error', kind: signal?.aborted ? 'cancelled' : timedOut ? 'timeout' : 'network' });
       if (signal?.aborted) throw new Error('Request cancelled.');
+      if (timedOut && silentMs && attempt === 0) continue;
       if (preferFallback) throw new Error(timedOut ? 'The model provider timed out.' : 'Could not reach the model provider: ' + (error.message || 'network error'));
       if (timedOut && attempt === retries) {
         throw new Error('The model provider timed out after 90 seconds. Retry the task or switch providers.');
@@ -276,12 +286,13 @@ async function requestModelCore(settings, key, instructions, messages, image = n
       options._attemptCount = priorAttempts + event.attempt + 1;
       if (options._trace) options._trace.calls++;
     } else if (event.phase === 'response') {
+      if (provider === 'groq' && base === presets.groq.base) learnGroqLimit(event.rateLimits?.tokenLimit);
       options._trace?.httpStatuses.push(event.status);
       options._trace?.responseDetails.push({ status: event.status, rateLimits: event.rateLimits || {} });
     }
     else if (event.phase === 'retry') options._trace?.retryWaitMs.push(event.waitMs || 0);
     else if (event.phase === 'transport-error') options._trace?.transportErrors.push(event.kind);
-  }, options._switching || Boolean(settings.fallbackProvider && settings.fallbackProvider !== provider), options._switching || REQUEST_TIMEOUT_MS);
+  }, options._switching || Boolean(settings.fallbackProvider && settings.fallbackProvider !== provider), options._switching || REQUEST_TIMEOUT_MS, options._moreRoutes || !quickAnswer(provider, options) ? 0 : options._silentMs || SILENT_MS);
   if (streaming && response.ok && response.body?.getReader) {
     try {
       return await readModelStream(response.body, options.onDelta, data => {
@@ -317,6 +328,11 @@ async function requestModelCore(settings, key, instructions, messages, image = n
   if (!response.ok) {
     const error = new Error(formatProviderError(provider, response.status, data));
     error.status = response.status; error.retryAfterMs = retryAfterMs(response, data);
+    if (provider === 'groq') {
+      const detail = String(data?.error?.message || ''), limit = detail.match(/tokens per minute[^:]*: Limit (\d+)/i)?.[1];
+      if (limit) learnGroqLimit(limit);
+      error.tooLarge = response.status === 413 || !!limit && Number(detail.match(/Requested (\d+)/i)?.[1]) > Number(limit);
+    }
     if (provider === 'groq' && response.status === 400 &&
         (data?.error?.code === 'json_validate_failed' || /failed to validate json/i.test(String(data?.error?.message || '')))) {
       error.code = 'MODEL_JSON_INVALID';
@@ -343,7 +359,10 @@ async function requestModel(settings, key, instructions, messages, image = null,
   let success = false;
   try {
     const own = options.onlyThisKey || !fallbackKeyProvider ? [key] : await keysFor(settings.provider, key);
-    if (settings.autoSwitch && fallbackKeyProvider && !options.onlyThisKey) {
+    // Groq's free limits are small and counted per model, so its second model helps out even when
+    // switching is off. The text stays with Groq.
+    const siblings = settings.provider === 'groq' && !settings.roleModels?.[settings.provider]?.deep && providerConfig(settings).base === presets[settings.provider].base;
+    if ((settings.autoSwitch || siblings && !canFallback) && fallbackKeyProvider && !options.onlyThisKey) {
       const result = await requestWithSwitching(settings, own, instructions, messages, image, signal, options, trace);
       success = true;
       return result;
@@ -398,7 +417,7 @@ async function requestWithSwitching(settings, own, instructions, messages, image
     }
     keys[provider] = list.map(value => ({ id: value && keyId(value), value }));
   }
-  const routes = switcher.routes(settings, config, presets, configured, keys), failures = [], skip = new Set();
+  const routes = switcher.routes(settings.autoSwitch ? settings : { ...settings, siblings: true }, config, presets, configured, keys), failures = [], skip = new Set();
   if (!routes.length) throw new Error('Add an API key for the selected provider in Settings.');
   let shown = false;
   for (const [index, route] of routes.entries()) {
@@ -407,7 +426,7 @@ async function requestWithSwitching(settings, own, instructions, messages, image
     const last = index === routes.length - 1, short = options.maxOutputTokens <= 1024 || options.onDelta;
     const attempt = { ...options, _attemptCount: 0,
       // A silent model should not hold everything up while another is ready.
-      _switching: last ? REQUEST_TIMEOUT_MS : short ? 15000 : 45000,
+      _moreRoutes: !last, _switching: last ? REQUEST_TIMEOUT_MS : quickAnswer(route.provider, options) ? SILENT_MS : short ? 15000 : 45000,
       // Groq reserves its limit from this number, and its small default cuts plans short.
       ...(route.provider === 'groq' && !options.maxOutputTokens ? { maxOutputTokens: 1536 } : {}),
       // Never mix the text of two models in one visible reply.
@@ -424,6 +443,13 @@ async function requestWithSwitching(settings, own, instructions, messages, image
       if (reason === 'key') skip.add(keyName(route)); else if (reason === 'model') skip.add(modelName(route));
       failures.push({ route, error, reason });
     }
+  }
+  // A limit per minute refills soon. Waiting a few seconds beats giving up.
+  const wait = Math.min(...failures.filter(item => item.reason === 'limit' && item.error.retryAfterMs > 0).map(item => item.error.retryAfterMs));
+  if (wait <= 25000 && !options._waited && !shown) {
+    options.onWaiting?.(wait);
+    await abortableDelay(wait + 250, signal);
+    return requestWithSwitching(settings, own, instructions, messages, image, signal, { ...options, _waited: true }, trace);
   }
   if (failures.length === 1) throw failures[0].error;
   const lines = failures.map(item => label(item.route) + ': ' + (item.reason === 'limit' ? 'limit reached' : item.reason === 'key' ? 'the key was not accepted'
@@ -468,5 +494,5 @@ function warmConnection(settings, session, now = Date.now()) {
   return true;
 }
 
-module.exports = { modelFetch, warmConnection, presets, providerConfig, providerDestination, providerDestinations, requestModel, setModelObserver, setFallbackKeyProvider,
+module.exports = { groqTokenLimit, modelFetch, warmConnection, presets, providerConfig, providerDestination, providerDestinations, requestModel, setModelObserver, setFallbackKeyProvider,
   formatProviderError, MAX_RETRIES, REQUEST_TIMEOUT_MS };

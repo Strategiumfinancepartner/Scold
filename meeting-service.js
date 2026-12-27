@@ -16,11 +16,12 @@ function wavHeader(bytes, rate) {
   return head;
 }
 const speechModels = ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts'];
-async function geminiSpeech(text, key, request = modelFetch) {
+const naturalNames = ['Kore', 'Puck', 'Aoede', 'Charon', 'Fenrir', 'Leda'];
+async function geminiSpeech(text, key, request = modelFetch, voiceName = 'Kore') {
   let failure;
   for (const model of speechModels) {
     const response = await request(presets.gemini.base + '/models/' + model + ':generateContent', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, signal: AbortSignal.timeout(12000),
-      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } } } }) });
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } } } }) });
     const data = await response.json().catch(() => ({})), sound = data.candidates?.[0]?.content?.parts?.find(part => part.inlineData)?.inlineData;
     if (response.ok && sound?.data) {
       const pcm = Buffer.from(sound.data, 'base64');
@@ -29,6 +30,12 @@ async function geminiSpeech(text, key, request = modelFetch) {
     failure = Object.assign(new Error('Gemini speech failed (HTTP ' + response.status + ').'), { nextKey: [401, 403, 429].includes(response.status) });
   }
   throw failure;
+}
+// A spoken reply in the natural voice the person chose, as a WAV file in base64.
+async function naturalSpeech(keys, text, voice, request) {
+  const value = String(text || '').trim().slice(0, 1500);
+  if (!value) throw new Error('There is nothing to say.');
+  return (await withEachKey(keys, 'gemini', key => geminiSpeech(value, key, request, naturalNames.includes(voice) ? voice : 'Kore'))).toString('base64');
 }
 // The Windows voice answers at once and for free. It cannot pronounce other scripts,
 // so those use Gemini's voice, which also stands in where there is no Windows voice.
@@ -99,4 +106,4 @@ function registerMeetingAssistant(ipcMain, { keys, readSettings, modelKey, agent
   for (const [name, run] of Object.entries(handlers)) ipcMain.handle('fluffy:meeting-assistant:' + name, (_event, value) => run(value));
   return { handlers, active, stop: () => { void assistant.leave().catch(() => {}); window.stop(); } };
 }
-module.exports = { registerMeetingAssistant, createSpeech, geminiSpeech, writeNotes };
+module.exports = { registerMeetingAssistant, createSpeech, geminiSpeech, naturalSpeech, writeNotes };

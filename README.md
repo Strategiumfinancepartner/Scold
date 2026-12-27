@@ -27,6 +27,7 @@ Say what you want. Scold opens the apps, clicks, types and tells you when it is 
 - **Uses your apps.** Works in Windows apps, your browser, and Word, Excel and PowerPoint.
 - **Follows the screen.** Notices a dialog, an error or a finished page [as it happens](docs/general-windows.md#following-the-screen), and checks each step against what the app really shows.
 - **Takes corrections while it works.** Type or say “pause”, “undo that”, “skip this” or “let me do it”. It remembers where it was, even after a restart.
+- **A voice and a personality you choose.** Natural voices, speaking speed, and styles from focused to sarcastic.
 - **Starts while you are still talking.** Say “open Notepad and write a list” and Notepad opens before you finish. Change your mind mid-sentence (“open Word… no, Excel”) and it closes Word again. [How it stays safe](docs/user-guide.md#start-while-you-are-talking).
 - **Listens and talks.** Press the cloud and speak. You can interrupt it at any time. “Volume down”, “next song” or “remind me in an hour to call Ali” run [at once](docs/workflows.md#quick-voice-commands).
 - **Runs your PC.** Arranges and closes windows, sets the volume, brightness and dark mode, opens the right Settings page, and tells you the battery level. Right-click a document and choose [Ask Scold](docs/workflows.md#scold-in-windows).

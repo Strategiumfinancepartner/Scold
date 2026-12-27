@@ -157,6 +157,7 @@ function summarizeBrowserResult(tool, value) {
       (playback.verified ? '. Playback started and was verified.' : '. The video opened, but playback could not be verified.');
   }
   if (tool === 'browser_search') {
+    if (result.opened) return 'Opened the best match for "' + (result.search || '') + '": ' + (page.title || result.opened) + ' (' + result.opened + ').' + (excerpt ? ' Preview: ' + excerpt : '');
     return 'Searched ' + (result.site || 'the web') + ' for "' + (result.search || '') +
       '". Page: ' + (page.title || 'search results') + (page.url ? ' (' + page.url + ')' : '') +
       (excerpt ? '. Preview: ' + excerpt : '.');
@@ -763,6 +764,7 @@ async function runAgentTask(text, history, answer, mode, officeContext = null, r
         setPhase('executing', describeAgentStep(step));
         list.children[index].classList.add('running');
         run.currentStep = describeAgentStep(step);
+        if (/^(?:open_|browser_(?:start|search|navigate|youtube_play)|pick_open)/.test(step.tool) && typeof makeRoom === 'function') await makeRoom();
         run.firstActionMs ??= Date.now() - run.startedAt;
         const policy = globalThis.ScoldDecisionPolicy;
         if (policy) run.ledger.push(policy.ledgerEntry(step, 'uncertain'));

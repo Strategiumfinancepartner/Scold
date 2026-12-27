@@ -103,7 +103,18 @@ jobs:
           body: |
             Electron desktop release for Windows.
 
-            New in 0.6.1:
+            New in 0.6.2:
+            - Starts while you talk in many more cases: YouTube, Gmail and other known sites, web searches, and speech that Groq recognised correctly but scored low.
+            - Plans sooner: no extra model check before requests with several steps, and no long thinking for plain lists of steps.
+            - "Open YouTube and play ..." and "open Gmail" run without a plan.
+            - If the AI service stays silent, Scold asks again after 8 seconds instead of waiting 30.
+            - A large Scold window no longer covers what it opens. It moves to the corner, and Scold's browser is visible by default.
+            - Groq: requests are sized to your limit per minute. When it runs out, Scold uses Groq's second model or waits a few seconds instead of stopping with an HTTP error.
+            - Search puts the best match first, leaves out advertisements and opens the right page when you ask for it.
+            - Choose a voice and its speed, with six natural voices for a Gemini key. New Funny and Sarcastic personalities.
+            - A Paste button and a right-click menu for keys, and a clear note when a key is saved.
+
+            In 0.6.1:
             - Fixes an old Scold that kept opening after an update. The installer closes any copy that is still open, and offers to remove an older one that was installed for all users. Chats, keys and settings stay.
             - If a different copy is already open, Scold says which one and offers to switch.
             - Settings, Help shows your version.

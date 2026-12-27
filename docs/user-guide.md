@@ -17,7 +17,7 @@ The detailed reference for Scold: what it can do, example requests, voice, keys,
 - Scold can replan after a failed step or an unchanged desktop image. It limits recovery attempts and stops before repeating the same action on an unchanged screen. YouTube searches can retry a corrected query and playback is checked for advancing time.
 - Animate Fluffy's companion differently while researching, reading, writing, waiting for a model, working, or paused; reduced-motion settings are respected.
 - Automate Chrome or Edge through a dedicated browser profile: search the web or YouTube, inspect pages, click visible controls, type into safe fields, manage tabs, and control media.
-- Keep browser tasks isolated in separate managed sessions. Background Chromium does not take focus from the user's usual browser profile.
+- Keep browser tasks isolated in separate managed sessions. Scold's browser is visible while it works; turn on **Keep Scold’s browser hidden while it works** under More options to run it out of sight. A large Scold window moves to the corner when it opens something.
 - Completed desktop tasks include expandable timing for capture, analysis and actions, excluding your review time.
 - Ask Scold to find and play a named YouTube song. The configured model interprets the request and visible titles, including spelling variants, and can suggest one revised search. Scold reports whether playback was verified.
 - Open installed desktop applications by name using known Windows paths or Start Menu shortcuts.
@@ -88,11 +88,11 @@ Say “open Notepad and write a shopping list”. Notepad opens while you are st
 
 Say “open Word, no, Excel, and make a budget” and Scold closes the Word window it just opened and opens Excel. “Never mind” at the end drops the request.
 
-- **Only opening starts early.** An app or a Windows Settings page can be closed again. Typing, sending, deleting, buying and everything else waits for the whole sentence.
+- **Only opening starts early.** An app, a Windows Settings page, a site such as YouTube or Gmail, or Scold’s browser for a web search can be closed again. Typing, sending, deleting, buying and everything else waits for the whole sentence.
 - **The words must be complete.** Scold waits for the next step (“and write …”) or a short pause, and for a name that fits one app. “If”, “when”, “later”, “tomorrow” and “don’t” mean that nothing starts early.
 - **It closes only its own window.** A window that was open before, or one with unsaved text marked by a star, stays open. If the app opened as a tab in a window you already had, that tab stays too.
 - **It needs “Just do it”.** With “Ask me before each step” nothing starts early. Turn it off under **More voice options → Start while I am still talking**.
-- **English only for now**, and only on Windows. Chrome and Edge wait, because browser tasks use Scold’s own browser window. OpenAI Live does not use this.
+- **English only for now**, and only on Windows. Websites open in Scold’s own browser window. If that window is already open, it is left as it is until your sentence is complete. OpenAI Live does not use this.
 
 With Gemini or Groq recognition, Scold also listens at your first short pause, and once during a long sentence, so an answer is ready sooner. This can use up to five extra speech requests a minute. A local Whisper server has no such limit.
 
@@ -116,6 +116,8 @@ If the Windows recognizer stops unexpectedly, continuous voice tries to reconnec
 - **Instant window commands.** With an app window selected, “click Save” or “type Ali into Name” runs without a model when exactly one visible control has that name. Follow-up commands within two minutes reuse the same window. Sending, deleting and paying still ask first.
 - **Hands-free start.** Turn on **Only respond after “Hey Scold”** in task settings while voice conversation is running. Follow-ups within 20 seconds need no wake phrase, and “stop” always works. The microphone stays on, so with Gemini or Groq selected your speech is still sent there for transcription.
 - **Several keys at once.** Paste as many keys as you like in **Settings > AI**. Scold sorts them by service and uses the next one when a key is used up or refused. With **Switch models and providers automatically** on, it can also move to another model or service. See [Several keys, automatic switching](#several-keys-automatic-switching).
+- **Your choice of voice.** Under **Settings > Companion**, pick a Windows voice or one of six natural voices, set the speed and press **Listen**. The natural voices need a Gemini key: the reply text goes to Google, speech starts about two seconds later, and a daily limit applies. When it is used up, the Windows voice takes over.
+- **A personality that talks back.** **Funny** adds jokes and **Sarcastic** teases you, both with follow-up questions. They never change what Scold does, and stay serious about problems and in anything written for other people.
 - **Voice you can interrupt.** Talk over a reply to stop it, and answer yes or no when Scold asks. Choose Windows, a Whisper server on this PC, Gemini, Groq, or OpenAI Live.
 - **Something wrong?** **Settings > Check my setup** lists what needs fixing.
 
@@ -260,6 +262,7 @@ Open **Settings > AI** and paste one key or several at once. Scold recognises Gr
 - **One service, several keys:** when a key reaches its limit or is refused, the same model continues with the next key.
 - **Several services:** with **Switch models and providers automatically** on, Scold also moves to another model or service, and returns when the limit resets.
 - **Voice too:** Groq and Gemini speech recognition use the next key in the same way.
+- **Groq's limit per minute:** the free plan allows only a few thousand tokens a minute for each model, even while your daily limit is fine. Scold sizes each request to that limit, moves to Groq's second model, and then waits up to 25 seconds for the limit to refill. Long tasks run more smoothly with a Gemini key saved as well and switching on.
 - **Test my keys** says which keys work and which are used up.
 
 Keys from the same account usually share one limit, so a second key helps only when it has its own. While switching is on, requests, screenshots and voice can go to any service you saved a key for, and paid ones may bill you. Meeting notes stay with the service you confirmed. [More about keys](providers-and-keys.md).

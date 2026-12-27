@@ -1,6 +1,6 @@
 const { ipcMain } = require('electron');
 const { compactPageObservation } = require('./page-observation');
-const { requestModel, providerDestination, warmConnection } = require('./model-client');
+const { requestModel, providerDestination, warmConnection, groqTokenLimit } = require('./model-client');
 const { assessRisk, fastDecision, fastSettings, roleSettings } = require('./decision-models');
 const { validatePlan: checkPlan } = require('./plan-validation');
 const { completeShape, refinePlan } = require('./plan-quality');
@@ -12,7 +12,7 @@ const { partialChatReply, completedSteps } = require('./model-stream');
 const EARLY_TOOLS = new Set(['browser_search', 'browser_navigate', 'browser_read_page', 'find_apps', 'connector_read', 'read_folder_file']);
 const { verifyToolOutcome } = require('./outcome-verification');
 const { parseDirect } = require('./desktop-direct');
-const { planningSettings, isComplexTask } = require('./model-routing');
+const { planningSettings, isComplexTask, isSingleRequest, needsThought } = require('./model-routing');
 const { assessPlan, cleanLedger } = require('./decision-policy');
 const { validateInput } = require('./plugin-sdk');
 const { selectedOfficePlan } = require('./office-fast-plan');
@@ -194,8 +194,11 @@ function registerPlanner({ readSettings, modelKey, getMemoryContext = () => '', 
       .map(item => compactPageObservation(item, 12000) ?? String(item).slice(0, 12000));
     if (settings.provider === 'groq') {
       // Older conversation gives way first, so longer instructions never push the request over the limit.
-      history = recentContext(history, Math.max(6000, Math.min(14000, 25000 - instructions.length)), 4000);
-      observations = recentContext(observations, 14000, 4000);
+      // About 3.3 characters make a token. The request and its answer have to fit into one minute of this key's limit.
+      const room = Math.floor((groqTokenLimit() - 900) * 3.3) - instructions.length - prompt.length - Math.min(4000, String(payload?.workspaceContext || '').length);
+      observations = recentContext(observations, Math.max(2500, Math.min(14000, room - 1500)), 4000);
+      const used = observations.reduce((sum, item) => sum + item.length, 0);
+      history = recentContext(history, Math.max(800, Math.min(14000, room - used)), Math.max(800, Math.min(4000, Math.floor(room / 3))));
     }
     const skillMatch = prompt.match(/^\/skill\s+([^\n]+?)(?:\s+--\s+([\s\S]*))?$/i);
     const skill = skillMatch && getSkills().find(item => item.name.toLowerCase() === skillMatch[1].trim().toLowerCase());
@@ -251,11 +254,13 @@ function registerPlanner({ readSettings, modelKey, getMemoryContext = () => '', 
     };
     const groq = settings.provider === 'groq';
     let expired = false;
-    const deadline = groq ? setTimeout(() => { expired = true; controller.abort(); }, 25000) : null;
+    // Long enough to wait once for a limit per minute to refill.
+    const deadline = groq ? setTimeout(() => { expired = true; controller.abort(); }, 60000) : null;
+    const onWaiting = ms => event.sender.send?.('fluffy:agent:progress', { taskId, text: 'The free limit per minute is used up. Continuing in ' + Math.ceil(ms / 1000) + ' seconds.' });
     if (requestKey) activeRequests.set(requestKey, controller);
     try {
       const key = await modelKey(settings);
-      const fast = fastSettings(settings) && !isComplexTask(prompt, payload) && !payload?.verifyCompletion && !payload?.recovery && !observations.length && !ledger.length && prompt.length < 500
+      const fast = fastSettings(settings) && isSingleRequest(prompt) && !isComplexTask(prompt, payload) && !payload?.verifyCompletion && !payload?.recovery && !observations.length && !ledger.length && prompt.length < 500
         ? await fastDecision(settings, key, history, input, controller.signal, taskId) : null;
       if (controller.signal.aborted) throw new Error('Request cancelled.');
       const messages = [...history, { role: 'user', content: input }];
@@ -269,7 +274,7 @@ function registerPlanner({ readSettings, modelKey, getMemoryContext = () => '', 
         try {
           output = await requestModel(planSettings, key, instructions, messages, null, controller.signal,
             { responseFormat: 'json', reasoningEffort: effort, maxOutputTokens, deadlineMs: 25000, task: 'planning', taskId,
-              onProviderFallback: provider => event.sender.send?.('fluffy:agent:progress', { taskId, text: 'Continuing with ' + provider + '.' }),
+              onWaiting, onProviderFallback: provider => event.sender.send?.('fluffy:agent:progress', { taskId, text: 'Continuing with ' + provider + '.' }),
               onDelta: onReplyDelta });
         } catch (error) {
           if (error.code !== 'MODEL_JSON_INVALID') throw error;
@@ -297,7 +302,7 @@ function registerPlanner({ readSettings, modelKey, getMemoryContext = () => '', 
         }
       }
       if (!output) output = await requestModel(planSettings, key, instructions, messages, null, controller.signal,
-        { onProviderFallback: provider => event.sender.send?.('fluffy:agent:progress', { taskId, text: 'Continuing with ' + provider + '.' }), responseFormat: 'json', reasoningEffort: isComplexTask(prompt, payload) ? 'medium' : 'low', deadlineMs: 30000, task: 'planning', taskId, onDelta: onReplyDelta });
+        { onWaiting, onProviderFallback: provider => event.sender.send?.('fluffy:agent:progress', { taskId, text: 'Continuing with ' + provider + '.' }), responseFormat: 'json', reasoningEffort: needsThought(prompt, payload) ? 'medium' : 'low', deadlineMs: 30000, task: 'planning', taskId, onDelta: onReplyDelta });
       if (!groq) {
         let issue = '';
         try { refinePlan(validatePlan(output, prompt, hasArtifactContext), { connected, planOnly }); } catch (error) { issue = error.message; }
@@ -331,7 +336,7 @@ function registerPlanner({ readSettings, modelKey, getMemoryContext = () => '', 
       if (cacheKey && !controller.signal.aborted) cache.put(cacheKey, output);
       return { output, provider: providerDestination(settings) };
     } catch (error) {
-      if (expired) throw new Error('Groq planning exceeded 25 seconds. Try again or select another provider.');
+      if (expired) throw new Error('Groq did not finish the plan within a minute. Try again, or add a free Gemini key in Settings so that Scold can switch by itself.');
       throw error;
     } finally {
       if (deadline) clearTimeout(deadline);

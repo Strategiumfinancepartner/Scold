@@ -2,6 +2,7 @@
 {
 const $ = id => document.getElementById(id), make = (tag, text, props = {}) => Object.assign(document.createElement(tag), { textContent: text }, props);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+for (const video of document.querySelectorAll('video')) if (calm) { video.autoplay = false; video.pause(); }
 const copy = async (button, text) => { try { await navigator.clipboard.writeText(text); button.textContent = 'Copied'; } catch { button.textContent = 'Select it'; } setTimeout(() => { button.textContent = 'Copy'; }, 1500); };
 
 $('menu').onclick = () => { const open = $('top').classList.toggle('open'); $('menu').setAttribute('aria-expanded', String(open)); };

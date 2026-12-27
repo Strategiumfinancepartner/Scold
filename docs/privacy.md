@@ -2,6 +2,8 @@
 
 Scold stores conversations in local SQLite and keeps agent memory, task checkpoints, metrics, skills and settings on the PC. Provider keys and connector tokens are stored separately using Windows-backed Electron storage. You can save several keys per provider. With **Switch models and providers automatically** on, a request, screenshot or voice recording can go to any provider you saved a key for. Local data can contain sensitive material from your work.
 
+The name you give on first open stays on this PC and is not sent to an AI provider, except that Scold uses it to introduce itself as your assistant in a meeting you send it to.
+
 Memory scopes and retention are described in [Memory and privacy](memory.md). Memory is selected locally for each request. Relevant entries may be included in model requests.
 
 Model requests send your prompt and relevant context to the selected provider. Depending on the task, context can include selected files, browser content, clipboard text or window previews. Review the preview before sharing. Permission to share fresh previews of the same target can last for the task. Continuous voice mode can send stable interim transcripts to the provider. Windows speech recognition runs locally.

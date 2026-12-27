@@ -2,9 +2,9 @@
 
 ## Try a task
 
-Start with a prompt from the [README](../README.md#try-a-task). Choose **Ask first** to review a plan, **Act and report** to run supported steps, or **Plan only** to inspect a proposal. The selected work method guides the agent.
+Start with a prompt from the [user guide](user-guide.md#try-a-task). Choose **Ask first** to review a plan, **Act and report** to run supported steps, or **Plan only** to inspect a proposal. The selected work method guides the agent.
 
-For desktop tasks, select an app window or display under **Full desktop & app control**. Review the preview and model destination before sharing. Use **Take control** to work manually and **Return control to Fluffy** to resume with a fresh preview. Scold may pause for sensitive actions. File replacements and Office edits and saves require approval.
+For desktop tasks, select an app window or display under **Full desktop & app control**. Review the preview and model destination before sharing. Use **Take control** to work manually and **Return control to Scold** to resume with a fresh preview. Scold may pause for sensitive actions. File replacements and Office edits and saves require approval.
 
 For a stopped task, use the resume control on its task card. If an action was interrupted, inspect the current state before continuing. Voice conversation accepts stop and redirect commands, and typing remains available in the same chat. A redirect keeps the original goal and, when a checkpoint is available, continues with saved observations, completed actions, and the task’s existing approval mode. Uncertain work is checked before Scold reports completion.
 
@@ -125,13 +125,13 @@ The action set includes click, double-click, right-click, drag, text entry, scro
 
 You can send a new direction while the task is waiting for its next decision. If the direction arrives while a model request is in flight, Fluffy discards the stale plan and requests a fresh decision rather than executing a plan that no longer matches your goal.
 
-Select **Take control** to pause at a safe checkpoint. Fluffy hides the chat and corner companion and leaves the computer to you. Reopen the chat and select **Return control to Fluffy**; it captures the current screen and continues from the updated state. The same task state is saved locally and can be offered for recovery after an app restart.
+Select **Take control** to pause at a safe checkpoint. Scold hides the chat and corner companion and leaves the computer to you. Reopen the chat and select **Return control to Scold**; it captures the current screen and continues from the updated state. The same task state is saved locally and can be offered for recovery after an app restart.
 
 For security, Fluffy hands control back before potentially sensitive actions such as sending, submitting, purchasing, paying, transferring, deleting, publishing, booking, entering credentials, or changing security/permission settings. Do not ask the agent to type passwords, one-time codes, recovery codes, payment credentials, or private keys.
 
 Local commands such as “scroll down,” “press tab,” “type hello,” and “click at 200, 120” can run in the chosen window or display without a model request. Their previews remain on the PC. For example: “double click at 200, 120,” “right click at 200, 120,” “drag from 100, 120 to 400, 120,” “press ctrl+f,” “press alt+tab,” or “scroll down at 200, 120.”
 
-A desktop segment pauses after up to 32 input actions and saves progress. Select **Return control to Fluffy** to begin another segment. The task can continue through multiple segments, but it still depends on the local Windows session, model/API availability, and the target app being available. It is not a continuous video feed, remote cloud computer, or unattended scheduler. Some protected, elevated, minimized, or hardware-accelerated app surfaces may not provide a usable preview or accept input.
+A desktop segment pauses after up to 32 input actions and saves progress. Select **Return control to Scold** to begin another segment. The task can continue through multiple segments, but it still depends on the local Windows session, model/API availability, and the target app being available. It is not a continuous video feed, remote cloud computer, or unattended scheduler. Some protected, elevated, minimized, or hardware-accelerated app surfaces may not provide a usable preview or accept input.
 
 ## Spaces and recent activity
 

@@ -2,8 +2,6 @@
 
 Ask in the chat or by voice. There is no separate button.
 
-> These need a version newer than 0.4.4.
-
 ## Tidy the desktop
 
 Say "tidy my desktop" or "sort my Downloads folder". You can add wishes, such as "keep my photos where they are".

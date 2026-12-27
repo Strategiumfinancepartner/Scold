@@ -1,6 +1,6 @@
 # Scold website
 
-The static site lives in `docs/site/`. It uses Scold’s animated cloud, pictures of the real app, and plain HTML, CSS and JavaScript without outside files. No build step is needed to preview or publish it.
+The static site lives in `docs/site/`. It uses Scold’s animated cloud, a recording of the real app, and plain HTML, CSS and JavaScript without outside files. No build step is needed to preview or publish it.
 
 ## Preview
 

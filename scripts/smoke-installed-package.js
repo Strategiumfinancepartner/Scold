@@ -37,6 +37,32 @@ async function waitForRemoval(file, timeout = 15000) {
   return !fs.existsSync(file);
 }
 
+// The reason people kept seeing an old Scold: a copy for all users stayed, and stayed open, when a new one was installed for one user.
+async function checkOldCopyLeaves(target) {
+  const { findOtherCopies } = require('../other-copies');
+  const oldDir = path.join(target, 'old copy'), newDir = path.join(target, 'new copy'), userData = path.join(target, 'shared-data');
+  const oldExe = path.join(oldDir, 'Fluffy Scold.exe'), newExe = path.join(newDir, 'Fluffy Scold.exe');
+  const keep = path.join(userData, 'keep.txt');
+  await run(installer, ['/S', '/allusers', '/D=' + oldDir]);
+  if (!fs.existsSync(oldExe)) throw new Error('The copy for all users was not installed.');
+  fs.mkdirSync(userData, { recursive: true }); fs.writeFileSync(keep, 'mine');
+  const env = { ...process.env, SCOLD_APP_USER_DATA: userData };
+  const old = spawn(oldExe, [], { env, stdio: 'ignore' });
+  let closed = false; old.once('exit', () => { closed = true; });
+  let found = [];
+  for (const end = Date.now() + 40000; !found.length && Date.now() < end;) found = await findOtherCopies({ userData, executable: newExe });
+  if (found.length !== 1 || found[0].pid !== old.pid || !found[0].version) throw new Error('The open old copy was not recognised: ' + JSON.stringify(found));
+  if ((await findOtherCopies({ userData, executable: oldExe })).length) throw new Error('A copy was mistaken for another one.');
+  await run(installer, ['/S', '/currentuser', '/D=' + newDir]);
+  if (!fs.existsSync(newExe)) throw new Error('The new copy was not installed.');
+  for (const end = Date.now() + 10000; !closed && Date.now() < end;) await new Promise(resolve => setTimeout(resolve, 200));
+  if (!closed) throw new Error('The old copy was still open after installing the new one.');
+  if (!await waitForRemoval(oldExe)) throw new Error('The old copy for all users was still installed.');
+  if (!fs.existsSync(keep)) throw new Error('Replacing the old copy touched personal data.');
+  await run(path.join(newDir, fs.readdirSync(newDir).find(name => /^uninstall .*\.exe$/i.test(name))), ['/S', '/currentuser']);
+  if (!await waitForRemoval(newExe)) throw new Error('The new copy could not be removed.');
+}
+
 async function main() {
   if (process.platform !== 'win32') throw new Error('The installed package smoke test requires Windows.');
   if (!fs.existsSync(installer) || !fs.statSync(installer).isFile()) throw new Error('Windows installer not found: ' + installer);
@@ -74,6 +100,7 @@ async function main() {
     await run(path.join(installDir, uninstaller), ['/S']);
     if (!await waitForRemoval(executable)) throw new Error('The uninstaller left the packaged app executable behind.');
     if (types.some(type => registered(menuKey(type)))) throw new Error('The uninstaller left the right-click entry behind.');
+    await checkOldCopyLeaves(target);
     let cleanup = 'removed';
     try {
       fs.rmSync(target, { recursive: true, force: true, maxRetries: 12, retryDelay: 250 });
@@ -82,7 +109,7 @@ async function main() {
       // Installation, launch, persistence and uninstall have already been checked.
       cleanup = 'temporary directory could not be removed: ' + String(error.code || error.message || error);
     }
-    console.log(JSON.stringify({ scope: 'Silent NSIS install, clean first launch, offline key save, restart, right-click entry, and uninstall',
+    console.log(JSON.stringify({ scope: 'Silent NSIS install, clean first launch, offline key save, restart, right-click entry, uninstall, and replacing an open older copy for all users',
       passed: true, phases, cleanup }, null, 2));
   } catch (error) {
     console.error('Installed package smoke failed. Temporary files are at ' + target);

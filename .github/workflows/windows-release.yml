@@ -103,7 +103,12 @@ jobs:
           body: |
             Electron desktop release for Windows.
 
-            New in 0.6.0:
+            New in 0.6.1:
+            - Fixes an old Scold that kept opening after an update. The installer closes any copy that is still open, and offers to remove an older one that was installed for all users. Chats, keys and settings stay.
+            - If a different copy is already open, Scold says which one and offers to switch.
+            - Settings, Help shows your version.
+
+            In 0.6.0:
             - Scold starts while you are still talking. Say "open Notepad and write a list" and Notepad opens before you finish.
             - Change your mind mid-sentence: "open Word, no, Excel" closes the Word window it just opened and opens Excel. "Never mind" drops the request.
             - Only opening an app or a Settings page starts early. Typing, sending, deleting and paying wait for the whole sentence. You can turn this off under More voice options.

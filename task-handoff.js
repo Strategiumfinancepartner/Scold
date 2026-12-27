@@ -20,6 +20,12 @@ const offersToLook = plan => !!plan && !plan.steps?.length && plan.route !== 'de
 const tryAgain = 'Scold note: one attempt is not enough to give up. Try once more with other words, another source or the next result. If that fails too, say what you tried.';
 const gaveUpEarly = (plan, observations = []) => !!plan && !plan.steps?.length && plan.route !== 'desktop' && observations.length > 0 && observations.length < 3 && !observations.includes(tryAgain) &&
   /\b(?:could ?n[o'’]t|can ?not|can['’]t|unable to|did(?: not|n['’]t))\s+(?:\w+\s+)?(?:find|locate|determine)\b/i.test(String(plan.reply || ''));
+// A refused plan ran nothing, so the task can go on another way. After two of these it stops.
+function refusedPlan(error, observations = []) {
+  const found = String(error?.message || '').match(/The proposed action repeats a failed or uncertain step\. No new action was run\.\s*(.*)$/);
+  if (!found || observations.filter(item => String(item).startsWith('Scold note: your last plan was refused')).length >= 2) return '';
+  return 'Scold note: your last plan was refused and nothing in it ran. ' + found[1].slice(0, 400) + ' Look at the current state, take a different step, or give the answer from what is already recorded.';
+}
 // “Checking the page now” with no step in it does nothing. The step has to be in the plan.
 const noStep = 'Scold note: you described an action but put no step in the plan, so nothing happened. Put the next step in steps, or give the answer.';
 const onlyAnnounces = plan => !!plan && !plan.steps?.length && plan.route !== 'desktop' && !plan.outcome && String(plan.reply || '').length < 240 &&
@@ -55,6 +61,6 @@ function readPageFirst(plan, prompt, observations = []) {
   if (observations.length || !plan || plan.steps?.length || plan.route === 'desktop' || !/\b(?:this|the current|the open)\s+(?:web\s?)?(?:page|site|website|tab)\b/i.test(String(prompt)) || !isHandoff(plan)) return plan;
   return { ...plan, route: 'tools', reply: 'I’ll read the page first.', outcome: undefined, continue: true, steps: [{ tool: 'browser_read_page', args: {} }] };
 }
-if (typeof module === 'object' && module.exports) module.exports = { isHandoff, readPageFirst, keepGoing, sameAgain, wayIsClear };
-else globalThis.ScoldHandoff = { isHandoff, readPageFirst, keepGoing, sameAgain, wayIsClear };
+if (typeof module === 'object' && module.exports) module.exports = { isHandoff, readPageFirst, keepGoing, sameAgain, wayIsClear, refusedPlan };
+else globalThis.ScoldHandoff = { isHandoff, readPageFirst, keepGoing, sameAgain, wayIsClear, refusedPlan };
 })();

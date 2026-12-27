@@ -192,7 +192,8 @@ function registerPlanner({ readSettings, modelKey, getMemoryContext = () => '', 
     let observations = (Array.isArray(payload?.observations) ? payload.observations : []).slice(-12)
       .map(item => compactPageObservation(item, 12000) ?? String(item).slice(0, 12000));
     if (settings.provider === 'groq') {
-      history = recentContext(history, 14000, 4000);
+      // Older conversation gives way first, so longer instructions never push the request over the limit.
+      history = recentContext(history, Math.max(6000, Math.min(14000, 25000 - instructions.length)), 4000);
       observations = recentContext(observations, 14000, 4000);
     }
     const skillMatch = prompt.match(/^\/skill\s+([^\n]+?)(?:\s+--\s+([\s\S]*))?$/i);
@@ -316,7 +317,7 @@ function registerPlanner({ readSettings, modelKey, getMemoryContext = () => '', 
               { role: 'user', content: 'Decision checks: ' + assessment.problems.join(' ') }],
             null, controller.signal, { responseFormat: 'json', maxOutputTokens, deadlineMs: 20000, task: 'decision-repair', taskId });
           assessment = assessPlan(refine(output), ledger);
-          if (!assessment.accepted) throw new Error('The proposed action repeats a failed or uncertain step. No new action was run.');
+          if (!assessment.accepted) throw new Error('The proposed action repeats a failed or uncertain step. No new action was run. ' + assessment.problems.slice(0, 2).join(' '));
         }
       }
       const checked = refine(output);

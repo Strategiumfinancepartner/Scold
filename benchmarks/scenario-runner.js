@@ -5,12 +5,14 @@ const { validatePlan } = require('../plan-validation');
 const policy = require('../decision-policy');
 const { recoveryAdvice } = require('../recovery-policy');
 const { outcomeEvidence } = require('../outcome-evidence');
-const { isHandoff, readPageFirst, keepGoing, sameAgain, wayIsClear } = require('../task-handoff');
+const { isHandoff, readPageFirst, keepGoing, sameAgain, wayIsClear, refusedPlan } = require('../task-handoff');
 async function runScenario({ plan, verify, scenario, maxRounds = 12 }) {
   const world = scenario.world(), observations = [], ledger = [];
   let verifying = false, recovering = false, failedInRow = 0, failed = 0, unverified = 0, reply = '', outcome = 'rounds';
   for (let round = 0; round < maxRounds; round++) {
-    const response = await plan({ taskId: scenario.id, prompt: scenario.prompt, history: scenario.history || [], observations, workMethod: 'tools', taskMode: 'act', ledger, verifyCompletion: verifying, recovery: recovering });
+    let response;
+    try { response = await plan({ taskId: scenario.id, prompt: scenario.prompt, history: scenario.history || [], observations, workMethod: 'tools', taskMode: 'act', ledger, verifyCompletion: verifying, recovery: recovering }); }
+    catch (error) { const note = refusedPlan(error, observations); if (!note) throw error; observations.push(note); recovering = true; verifying = false; continue; }
     const next = readPageFirst(validatePlan(response.output, scenario.prompt, true), scenario.prompt, observations);
     reply = next.reply || '';
     if (next.route === 'desktop') { outcome = 'desktop'; break; }

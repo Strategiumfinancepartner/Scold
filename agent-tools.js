@@ -629,7 +629,8 @@ async function runAgentTask(text, history, answer, mode, officeContext = null, r
       const prepared = round === 0 && voicePlan ? await voicePlan.catch(() => null) : null;
       if (run.stopped) break;
       run.early = []; run.acceptEarly = !prepared;
-      const response = prepared || await window.fluffy.planTask({
+      let response;
+      try { response = prepared || await window.fluffy.planTask({
         taskId: run.taskId,
         prompt: text,
         history: run.history,
@@ -641,7 +642,14 @@ async function runAgentTask(text, history, answer, mode, officeContext = null, r
         recovery: recovering,
         ledger: run.ledger, selectedDesktopTarget: $('#screen-window-select')?.value || '',
         selectedOfficeKind: officeContext?.kind || ''
-      });
+      }); } catch (error) {
+        const note = run.stopped ? '' : globalThis.ScoldHandoff?.refusedPlan?.(error, observations);
+        if (!note) throw error;
+        await reconcileEarlySteps(run, { steps: [] }, observations);
+        observations.push(note); recovering = true; verifying = false;
+        stage.textContent = 'That step was already tried. I’ll take another way.';
+        continue;
+      }
       if (run.stopped) break;
       const parsed = parseAgentPlan(response.output), plan = globalThis.ScoldHandoff?.readPageFirst(parsed, text, observations) || parsed;
       await reconcileEarlySteps(run, plan, observations);

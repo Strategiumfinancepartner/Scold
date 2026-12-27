@@ -2,7 +2,7 @@
 // Failures that used to stop a desktop task, or keep it going for ever.
 const test = require('node:test'), assert = require('node:assert/strict'), vm = require('node:vm'), fs = require('node:fs'), path = require('node:path');
 const DesktopActions = require('../desktop-actions'), { requestCheckedDecision } = require('../desktop-decision'), { steadyAround, meaningfulFrameChange } = require('../frame-observer');
-const { desktopInstructions, desktopMessage } = require('../desktop-instructions'), { sameAgain, wayIsClear, keepGoing } = require('../task-handoff');
+const { desktopInstructions, desktopMessage } = require('../desktop-instructions'), { sameAgain, wayIsClear, keepGoing, refusedPlan } = require('../task-handoff');
 const capture = { width: 1000, height: 800, elements: [{ id: 0, name: 'Save', role: 'Button', x: 10, y: 10, width: 100, height: 20, state: 'focused', automationId: 'x' }, { id: 1, name: 'Name', role: 'Edit', x: 10, y: 60, width: 200, height: 20, value: 'Ali', help: '' }, { id: 2, name: 'OK', role: 'Button', x: 0, y: 0, width: 10, height: 10 }, { id: 3, name: 'OK', role: 'Button', x: 50, y: 0, width: 10, height: 10 }] };
 const plan = (...actions) => ({ status: 'continue', summary: 's', actions });
 const resolve = (value, background = true, target = capture) => DesktopActions.resolvePlan(value, target, background).actions;
@@ -48,6 +48,10 @@ test('looking at the same page again points to the step that is still open', () 
   const note = wayIsClear([...seen, 'Click Accept all: {}']); assert.match(note, /Click browser control Opening hours/); assert.equal(wayIsClear([...seen, note]), ''); assert.equal(wayIsClear([...seen, click + ': {}']), '');
   const says = reply => keepGoing({ route: 'chat', reply, steps: [] }, ['a', 'b', 'c']);
   assert.match(says('Checking the page content to confirm.'), /no step in the plan/); assert.match(says('I’ll open the page now.'), /no step/); assert.equal(says('They close at 9:30 pm.'), ''); assert.equal(says('Opened the file and saved it.'), '');
+});
+test('a refused plan leads to another way, twice at most', () => {
+  const error = Error('The proposed action repeats a failed or uncertain step. No new action was run. Already completed open_app. Use its recorded result.');
+  const first = refusedPlan(error, []); assert.match(first, /Already completed open_app/); assert.ok(refusedPlan(error, [first])); assert.equal(refusedPlan(error, [first, first]), ''); assert.equal(refusedPlan(Error('Add an API key.'), []), '');
 });
 
 async function runLoop({ analyze, execute, elements = [] }) {

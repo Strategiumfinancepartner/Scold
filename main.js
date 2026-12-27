@@ -117,7 +117,11 @@ const getConnectorNames = registerConnectors(app.getPath('userData'), url => she
 const modelClient = require('./model-client');
 modelClient.setModelObserver(metric => agentState.recordMetric(metric));
 const configuredProviders = () => Object.keys(presets).filter(id => id !== 'local' && providerKeys.configured(id));
-modelClient.setFallbackKeyProvider(provider => providerKeys.read(provider), configuredProviders, provider => providerKeys.readAll(provider));
+modelClient.setFallbackKeyProvider(provider => providerKeys.read(provider), configuredProviders, provider => providerKeys.readAll(provider), {
+  // Holds model names, a fingerprint of the key and a time. Never a key.
+  read: () => JSON.parse(fs.readFileSync(dataPath('model-rests.json'), 'utf8')),
+  write: value => fs.writeFileSync(dataPath('model-rests.json'), JSON.stringify(value))
+});
 
 function readSettings() {
   try {
@@ -443,7 +447,17 @@ ipcMain.handle('fluffy:settings:connect-local', async (_event, choice) => {
   return { ok: true };
 });
 ipcMain.handle('fluffy:settings:save-key', async (_event, provider, key) => {
-  return { saved: true, providers: await providerKeys.add(provider, key) };
+  const providers = await providerKeys.add(provider, key), current = readSettings();
+  // A saved key is there to be used, so switching starts on. A choice to keep it off stays, and a
+  // model on this PC or at a private address never hands over to an online one by itself.
+  if (current.autoSwitch !== true && !current.autoSwitchOff && !['local', 'compatible'].includes(current.provider)) writeSettings({ ...current, autoSwitch: true });
+  return { saved: true, providers, autoSwitch: readSettings().autoSwitch === true };
+});
+// One press on "Switch automatically".
+ipcMain.handle('fluffy:settings:auto-switch', (_event, on) => { writeSettings({ ...readSettings(), autoSwitch: on === true, autoSwitchOff: on !== true }); return { autoSwitch: on === true }; });
+ipcMain.handle('fluffy:settings:switch-order', (_event, provider, model) => {
+  const current = readSettings(), chosen = Object.hasOwn(presets, provider) && provider !== current.provider ? { provider, model: String(model || presets[provider].model), apiBase: presets[provider].base, apiMode: presets[provider].mode } : {};
+  return modelClient.switchingOrder({ ...current, ...chosen });
 });
 ipcMain.handle('fluffy:settings:keys', () => providerKeys.describe());
 ipcMain.handle('fluffy:settings:remove-key', async (_event, provider, id) => { await providerKeys.remove(provider, String(id)); return providerKeys.describe(); });
@@ -465,6 +479,7 @@ ipcMain.handle('fluffy:settings:save', async (_event, values) => {
   const provider = Object.hasOwn(presets, values.provider) ? values.provider : 'openai';
   const preset = presets[provider];
   const next = { ...current, provider, autoSwitch: values.autoSwitch === undefined ? current.autoSwitch === true : values.autoSwitch === true,
+    autoSwitchOff: values.autoSwitch === true ? false : values.autoSwitch === false && current.autoSwitch === true || current.autoSwitchOff === true,
     fallbackProvider: Object.hasOwn(presets, values.fallbackProvider) && values.fallbackProvider !== provider ? values.fallbackProvider : '',
     apiBase: String(values.apiBase || preset.base).trim().replace(/\/+$/, ''),
     apiMode: values.apiMode === 'chat-completions' ? 'chat-completions' : preset.mode, model: String(values.model || preset.model).trim(),

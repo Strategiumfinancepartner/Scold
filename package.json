@@ -1,6 +1,6 @@
 {
   "name": "fluffy-scold",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "description": "A floating Windows desktop agent with voice and connected tools.",
   "main": "main.js",
   "author": "Fluffy Scold contributors",

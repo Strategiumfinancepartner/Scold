@@ -714,10 +714,9 @@ function flushProviderKey() {
   const promise = window.fluffy.saveProviderKey(provider, key).then(result => {
     const providers = result?.providers || [provider];
     if (settings) {
-      const before = settings.configuredProviders;
-      settings.configuredProviders = [...new Set([...before, ...providers])];
-      // A second service is only useful when Scold may move to it. The box shows the change.
-      if (settings.configuredProviders.length > before.length && settings.configuredProviders.filter(id => switchable.includes(id)).length > 1) $('#auto-switch').checked = true;
+      settings.configuredProviders = [...new Set([...settings.configuredProviders, ...providers])];
+      // The box shows what Scold just turned on, unless the person set it themselves.
+      if (result?.autoSwitch && !$('#auto-switch').dataset.touched) $('#auto-switch').checked = true;
     }
     void refreshSpeechEngine();
     if (keyEditingProvider === provider && input.value.trim() === key) {
@@ -797,7 +796,21 @@ function describeSwitching() {
   $('#auto-switch-note').textContent = 'Several keys for one service always take turns. With this on, Scold also moves to another model or service when one is busy or out of quota' +
     (ready.length ? ' (ready: ' + ready.join(', ') + ')' : '') + '. Your requests, screenshots and voice may then go to any of them, and paid ones may bill you. ' +
     'Keys from the same account usually share one limit.';
+  void showSwitchOrder();
 }
+async function showSwitchOrder() {
+  await null; // The fields for a newly chosen service are filled in first.
+  const list = $('#switch-order'), on = $('#auto-switch').checked;
+  let order = [];
+  try { if (on) order = await window.fluffy.switchOrder($('#provider').value, $('#model').value.trim()); } catch {}
+  list.hidden = order.length < 2;
+  list.replaceChildren(...order.map(item => {
+    const row = document.createElement('li'); row.textContent = item.name;
+    if (item.until) { const rest = document.createElement('small'); rest.textContent = 'used up until ' + new Date(item.until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); row.append(rest); }
+    return row;
+  }));
+}
+$('#auto-switch').addEventListener('change', event => { event.currentTarget.dataset.touched = 'yes'; void showSwitchOrder(); });
 function populateProvider(changed = false) {
   describeSwitching();
   const id = $('#provider').value, preset = settings.providers[id];
@@ -853,7 +866,7 @@ $('#settings-open').onclick = async () => {
       ...Object.keys(settings.providers).filter(id => id !== 'local').map(id => new Option(providerLabels[id] || id, id)));
     $('#provider').value = settings.provider; $('#model').value = settings.model; $('#api-base').value = settings.apiBase;
     $('#fallback-provider').value = settings.fallbackProvider || '';
-    $('#auto-switch').checked = settings.autoSwitch === true;
+    $('#auto-switch').checked = settings.autoSwitch === true; delete $('#auto-switch').dataset.touched;
     $('#api-key').value = ''; $('#api-key').type = 'password'; $('#api-key-toggle').textContent = 'Show'; $('#api-key-toggle').setAttribute('aria-pressed', 'false'); $('#personality').value = settings.personality; $('#speak-replies').checked = speakReplies;
     $('#settings-error').textContent = ''; populateProvider(); void showSavedKeys(); showSettingsTab('ai'); dialog.showModal();
   } catch (error) { toast(error.message); }

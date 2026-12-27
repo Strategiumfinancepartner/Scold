@@ -6,9 +6,17 @@
       const settings = await window.fluffy.getSettings();
       el('setup-hint').hidden = settings.provider === 'local' || (settings.configuredProviders || []).includes(settings.provider) ||
         settings.autoSwitch === true && (settings.configuredProviders || []).length > 0;
+      // Several services, but Scold stays with one: offer to use them all.
+      const names = (settings.configuredProviders || []).filter(id => switchable.includes(id)).map(id => providerLabels[id]);
+      el('switch-hint').hidden = names.length < 2 || settings.autoSwitch === true || settings.autoSwitchOff === true || ['local', 'compatible'].includes(settings.provider);
+      el('switch-hint').firstElementChild.textContent = 'You have keys for ' + names.join(', ') + '. Scold can move to the next one when a limit is reached. Your requests and screenshots may then go to any of them, and paid ones may bill you.';
     } catch { el('setup-hint').hidden = false; }
   }
   el('settings-dialog').addEventListener('close', () => void updateHint());
+  for (const [id, on] of [['switch-on', true], ['switch-off', false]]) el(id).onclick = async () => {
+    try { await window.fluffy.setAutoSwitch(on); if (on) toast('Done. Scold now switches models by itself.'); } catch (error) { toast(error.message); }
+    void updateHint();
+  };
   el('setup-open').onclick = () => el('settings-open').click();
   el('test-provider').onclick = async () => {
     const button = el('test-provider'), status = el('test-provider-status');

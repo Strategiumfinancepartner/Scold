@@ -103,7 +103,12 @@ jobs:
           body: |
             Electron desktop release for Windows.
 
-            New in 0.6.2:
+            New in 0.6.3:
+            - Add your Gemini, Groq and OpenAI keys and Scold uses them in turn. When a model reaches its limit, the next one continues the same task. Already have several keys? One press on "Switch automatically" turns it on.
+            - Settings shows the order and which models are used up, and until when.
+            - Fewer wasted requests: a model that is used up for the day rests until it resets, also after a restart, and requests are shortened to fit Groq's limit.
+
+            In 0.6.2:
             - Starts while you talk in many more cases: YouTube, Gmail and other known sites, web searches, and speech that Groq recognised correctly but scored low.
             - Plans sooner: no extra model check before requests with several steps, and no long thinking for plain lists of steps.
             - "Open YouTube and play ..." and "open Gmail" run without a plan.

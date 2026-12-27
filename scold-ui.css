@@ -309,3 +309,11 @@ body.app-body { background: linear-gradient(180deg, #fbfaff 0%, #f1ecff 100%); }
 #attend-checks { display: grid; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; }
 #attend-checks li { padding-left: 16px; position: relative; } #attend-checks li::before { content: ""; position: absolute; left: 0; top: 6px; width: 8px; height: 8px; border-radius: 50%; background: #c9c1e6; }
 #attend-checks li[data-state="ok"]::before { background: #3f9d6a; } #attend-checks li[data-state="fix"]::before { background: #c4672a; }
+
+/* Using every saved AI service in turn. */
+#switch-hint:not([hidden]) { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 430px; margin: 0 auto 18px; padding: 12px 14px; border-radius: 16px; background: #f5f2ff; font-size: 12.5px; line-height: 1.45; text-align: center; }
+#switch-hint span { width: 100%; }
+#switch-hint button { padding: 7px 14px; border: 1px solid #6b4ef0; border-radius: 99px; background: #6b4ef0; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+#switch-hint button.plain { border-color: var(--line); background: #fff; color: var(--ink); }
+.switch-order { margin: 0; padding: 0 0 0 22px; font-size: 13px; line-height: 1.7; }
+.switch-order small { margin-left: 8px; color: #a35a00; }

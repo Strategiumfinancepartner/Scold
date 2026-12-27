@@ -49,8 +49,9 @@ async function fingerprint(file, size, until) {
 function junkRoots(env, home, temp) {
   const local = env.LOCALAPPDATA || path.join(home, 'AppData', 'Local');
   return {
-    // TEMP can be set to anything. Only a folder that is plainly for temporary files is touched.
-    temp: /(?:^|[\\/])te?mp(?:[\\/]|$)/i.test(temp) && path.resolve(temp).split(/[\\/]/).filter(Boolean).length > 1 ? [temp] : [],
+    // TEMP can be set to anything. Only a folder that is plainly for temporary files is touched,
+    // and never one directly on a drive, such as C:\Temp, where people keep files of their own.
+    temp: /(?:^|[\\/])te?mp(?:[\\/]|$)/i.test(temp) && path.relative(path.parse(path.resolve(temp)).root, path.resolve(temp)).split(path.sep).length > 1 ? [temp] : [],
     crash_reports: [path.join(local, 'CrashDumps')],
     browsers: [['Google', 'Chrome'], ['Microsoft', 'Edge'], ['BraveSoftware', 'Brave-Browser']].map(parts => path.join(local, ...parts, 'User Data')), firefox: path.join(local, 'Mozilla', 'Firefox', 'Profiles')
   };

@@ -556,7 +556,8 @@ async function startDesktopRoute(text, answer, mode, decisionSummary = '', optio
   }
   if (mode === 'act') {
     select.onchange = () => { if (select.value) void start.onclick(); };
-    if (validChosenTarget && select.value) queueMicrotask(() => { void start.onclick(); });
+    // The window is already chosen, so the picker would only cover the chat.
+    if (validChosenTarget && select.value) { panel.hidden = true; queueMicrotask(() => { void start.onclick(); }); }
     else {
       const displays = [...select.options].filter(option => option.value.startsWith('screen:'));
       if (displays.length === 1 && !options.mcpTaskId) {

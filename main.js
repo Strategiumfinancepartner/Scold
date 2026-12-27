@@ -43,6 +43,7 @@ const { cleanName, connectFirstKey } = require('./first-run');
 const { renameSyncWithRetry } = require('./rename-retry');
 const { resetLocalData } = require('./reset-local-data');
 const { registerAgentState } = require('./agent-state');
+const { createQuickActions } = require('./quick-actions');
 const { registerMeetingNotes } = require('./meeting-notes');
 const { registerMeetingAssistant } = require('./meeting-service');
 const { registerPcCare } = require('./pc-care-service');
@@ -140,6 +141,15 @@ const meetingAssistant = registerMeetingAssistant(ipcMain, { keys: providerKeys,
     notice.on('click', () => { showAgent(); agentWindow?.webContents.send('fluffy:meeting-assistant:open'); }); notice.show();
   },
   send: (channel, value) => { if (agentWindow && !agentWindow.isDestroyed()) agentWindow.webContents.send(channel, value); } });
+const quickActions = createQuickActions({ onTimer: item => {
+  if (agentWindow && !agentWindow.isDestroyed()) agentWindow.webContents.send('fluffy:quick:timer', item);
+  if (!Notification.isSupported() || agentWindow?.isFocused()) return;
+  const notice = new Notification({ title: item.text ? 'Reminder' : 'Your timer is over', body: item.text || 'Time is up.' }); notice.on('click', () => showAgent()); notice.show();
+} });
+ipcMain.handle('fluffy:quick:pc', (_event, { name, value } = {}) => quickActions.pc(name, value));
+ipcMain.handle('fluffy:quick:timer-start', (_event, value) => quickActions.startTimer(value));
+ipcMain.handle('fluffy:quick:timer-list', () => quickActions.timers());
+ipcMain.handle('fluffy:quick:timer-cancel', () => quickActions.cancelTimers());
 registerPcCare(ipcMain, { app, shell, helperPath: () => nativePath('FluffyCare.exe'), readSettings, modelKey,
   send: (channel, value) => { if (agentWindow && !agentWindow.isDestroyed()) agentWindow.webContents.send(channel, value); } });
 async function modelKey(settings) {
@@ -667,7 +677,7 @@ else {
       Promise.race([closing.catch(() => {}), new Promise(resolve => setTimeout(resolve, 2000))]).then(() => setTimeout(() => app.quit(), 0));
       return;
     }
-    meetingAssistant.stop(); stopWindowsVoice(); stopSpeech(); inputGuard.stop(); scoldGuard.stop(); guardAlert.close(); globalShortcut.unregisterAll(); tray?.destroy(); chatStore?.close(); mcpBridge?.close().catch(() => {});
+    quickActions.stop(); meetingAssistant.stop(); stopWindowsVoice(); stopSpeech(); inputGuard.stop(); scoldGuard.stop(); guardAlert.close(); globalShortcut.unregisterAll(); tray?.destroy(); chatStore?.close(); mcpBridge?.close().catch(() => {});
   });
   app.on('window-all-closed', () => {});
 }

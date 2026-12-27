@@ -357,6 +357,8 @@ function matchInstantCommand(text) {
   const chosenWindow = !!document.querySelector('#screen-window-select')?.value;
   const mode = $('#task-mode')?.value;
   // With an app window selected, "scroll down" means that window, not the browser.
+  // Timers and meeting commands do only what was just said, so they also run in Ask first.
+  if (command && ['timer', 'meeting'].includes(command.type) && mode !== 'plan') return command;
   if (!command || command.type !== 'reply' && (mode !== 'act' || command.type === 'browser' && chosenWindow)) { lastInstantCommand = null; return null; }
   return command;
 }
@@ -365,6 +367,7 @@ async function runInstantCommand(text, command) {
   let result = '';
   try {
     if (command.type === 'reply') result = command.text;
+    else if (['pc', 'timer', 'meeting'].includes(command.type)) result = await runQuickCommand(command);
     else if (command.type === 'open') {
       const opened = await window.fluffy.openApp(command.name);
       result = opened?.launchRequested || opened?.opened ? 'Opened ' + opened.opened + '.' : '';

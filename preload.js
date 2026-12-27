@@ -28,6 +28,8 @@ contextBridge.exposeInMainWorld('fluffy', {
   agentState: (action, ...args) => invoke('state:' + action, ...args),
   connectors: (action, ...args) => invoke('connectors:' + action, ...args),
   meetings: (action, ...args) => invoke('meetings:' + action, ...args),
+  quickAction: (action, value) => invoke('quick:' + action, value),
+  onTimer: callback => listen('quick:timer', callback),
   meetingAssistant: (action, value) => invoke('meeting-assistant:' + action, value),
   care: (action, value) => invoke('care:' + action, value),
   onCareProgress: callback => listen('care:progress', callback),

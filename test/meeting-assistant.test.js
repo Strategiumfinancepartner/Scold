@@ -152,3 +152,14 @@ test('sums up the meeting while it goes on', async () => {
   await it.assistant.join(details); await settle(); await assert.rejects(it.assistant.catchUp(), /Nothing has been said/); await it.talk();
   assert.equal(await it.assistant.catchUp(), 'Blue was chosen.'); assert.match(given.lines.join(), /We chose blue/); await it.assistant.leave();
 });
+
+test('notes asked for in the call are confirmed, and private notes are never spoken', async () => {
+  let written; const call = room({ heard: ['Scold, write down that Sara sends the budget.'], notes: async note => { written = note; return { id: 'n1' }; } });
+  assert.throws(() => call.assistant.mark('early'), /not in a meeting/);
+  await call.assistant.join({ link: 'https://meet.google.com/abc-defg-hij', user: 'Ahmad Raza', consent: true }); await settle();
+  await call.talk(); await settle(); await settle();
+  assert.equal(call.spoken.at(-1), 'Noted.');
+  const before = call.spoken.length; call.assistant.mark('Ask about the price later'); await call.assistant.leave();
+  assert.equal(call.spoken.length, before);
+  assert.match(written.transcript, /Sara sends the budget/); assert.match(written.transcript, /Private note from Ahmad Raza, not said aloud: Ask about the price later/);
+});

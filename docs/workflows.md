@@ -13,6 +13,21 @@ For a stopped task, use the resume control on its task card. If an action was in
 
 Click the animated Fluffy icon in the desktop corner or press Ctrl+Shift+Space. The companion stays available when you minimize or hide the frameless chat. Click the microphone or press Ctrl+Shift+D to toggle Windows dictation. Interim text appears near the input. Final text is inserted into the composer so you can edit it before sending. Settings can enable spoken replies when a matching local voice is available. During Voice conversation, Scold speaks complete reply sentences as they arrive from streaming providers; providers that do not stream text are spoken after the response finishes.
 
+### Quick voice commands
+
+These run at once, by voice or text, without an AI model. The words are fixed and in English.
+
+| Say | What happens |
+| --- | --- |
+| "Volume up", "turn it down", "set the volume to 40", "mute the sound" | Changes the sound |
+| "Next song", "previous track" | Controls the player |
+| "Set a timer for 10 minutes", "remind me in an hour to call Ali" | Starts a timer. Scold speaks when it is over |
+| "How long is left on the timer", "cancel the timer" | Checks or stops timers |
+| "Show the desktop", "lock my computer" | Does just that |
+| "Open Calculator", "go to example.com", "scroll down" | Opens or moves |
+
+Timers run while Scold is open and are lost when you quit it. Sound, desktop and lock commands need **Act and report** and Windows. There are also [commands for a meeting](meeting-assistant.md#commands-during-a-meeting).
+
 ## Customize the companion
 
 Open **Settings** and expand **Corner companion appearance**. Choose a local PNG, GIF, or WebP image up to 5 MB, or select **Use default** to restore the cloud. Choose a size and whether to animate the companion or show its status label. Save settings to apply the changes.

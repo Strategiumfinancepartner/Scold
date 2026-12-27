@@ -42,6 +42,7 @@ function commandFor(text) {
       .replace(/(?:\s+(?:please|now|for now|thanks|thank you|again))+$/, '').trim();
     if (/^(?:leave|go away|get out|disconnect|hang up|drop off|log off)(?: (?:the|this|our))?(?: (?:meeting|call|room|us))?$|^(?:stop|don t|do not|quit) (?:recording|listening|transcribing|taking notes|writing(?: this| it| everything)?(?: down)?|record|listen)(?: (?:to )?(?:us|this|me|the meeting|the call))?$/.test(words)) return 'leave';
     if (/^(?:stop|be quiet|quiet|shut up|stay quiet|stay silent|stop talking|stop speaking|stop answering|mute yourself|just listen|only listen|(?:don t|do not) (?:talk|speak|answer))$/.test(words)) return 'quiet';
+    if (/^(?:(?:write|note|put)(?: (?:that|this|it))? down|(?:note|write down|make a note|take a note|add (?:a note|an action item|a task))(?: (?:that|to|of|for))?) \S+ \S+/.test(words)) return 'note';
     if (/^(?:unmute yourself|(?:start )?(?:talk|speak|answer|talking|speaking|answering)(?: to us)?)$/.test(words)) return 'talk';
   }
   return '';

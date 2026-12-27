@@ -25,10 +25,10 @@ Say what you want. Scold opens the apps, clicks, types and tells you when it is 
 ## Features
 
 - **Uses your apps.** Works in Windows apps, your browser, and Word, Excel and PowerPoint.
-- **Listens and talks.** Press the cloud and speak. It starts when you stop talking, and you can interrupt it.
+- **Listens and talks.** Press the cloud and speak. It starts when you stop talking, and you can interrupt it. “Volume down”, “next song” or “remind me in an hour to call Ali” run [at once](docs/workflows.md#quick-voice-commands).
 - **Tidies your desktop.** Sorts loose files into folders by what belongs together. One click puts everything back.
 - **Frees up space.** Finds leftovers, duplicates and large files, and removes only what you tick.
-- **Attends meetings.** Joins Google Meet, Teams or Zoom as your assistant, takes notes and passes decisions to you. *New: tested in a pretend meeting, not yet in a live call.*
+- **Attends meetings.** Joins Google Meet, Teams or Zoom as your assistant, takes notes and passes decisions to you. Say “catch me up”, “tell them I’m late” or “any questions for me” [while it is there](docs/meeting-assistant.md#commands-during-a-meeting). *New: tested in a pretend meeting, not yet in a live call.*
 - **Warns you in time.** Scold Guard spots a missing attachment, a fake sign-in page, or remote control while your bank is open. It works without AI.
 - **Works with your key.** Gemini, Groq, OpenAI, Anthropic, OpenRouter or a local model. It switches keys when one runs out.
 - **Connects.** Gmail, Calendar, Drive, Outlook, Teams, Slack, Notion and Dropbox, plus [MCP](docs/mcp.md) for Claude Code, Codex and Cursor.

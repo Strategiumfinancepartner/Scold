@@ -80,6 +80,10 @@ async function main() {
       assert.deepEqual(await act({ handle }, [{ type: 'uia_type', elementId: page.id, expectedName: page.name, text: '\nMilk', ...at }, { type: 'key', key: 'CTRL+S' }], { backgroundControl: true }), { ok: true, error: '' });
       await delay(500); assert.equal(fs.readFileSync(file, 'utf8').replace(/\r/g, ''), 'Kept line\nMilk');
     });
+    await passed('spoken volume and desktop commands are accepted by Windows', async () => {
+      const quick = require('../quick-actions').createQuickActions();
+      for (const [name, value] of [['volume-up'], ['volume-down'], ['volume-set', 30], ['desktop']]) assert.equal(await quick.pc(name, value), true);
+    });
     await passed('terminals need a review before typing', async () => {
       const terminal = await open('mintty', 'Terminal fixture', 40);
       assert.equal((await inspectWindow({ executable: helper, handle: terminal.handle })).terminal, true);

@@ -29,7 +29,7 @@ function createMeetingAssistant({ openPage, transcribe, speech, reply = decideRe
   const tell = () => onUpdate(status());
   const set = (item, state, message = '') => { if (item.state === state && item.message === message) return; item.state = state; item.message = message; tell(); };
   const add = (item, who, text) => { item.lines.push({ at: now(), who, text }); if (item.lines.length > 4000) item.lines.shift(); store(item); tell(); };
-  const spokenLines = item => item.lines.filter(line => line.who !== 'note').map(line => (line.who === 'scold' ? 'Scold (AI assistant for ' + item.user + '): ' : 'Participant: ') + line.text);
+  const spokenLines = item => item.lines.filter(line => line.who !== 'note').map(line => (line.who === 'scold' ? 'Scold (AI assistant for ' + item.user + '): ' : line.who === 'user' ? 'Private note from ' + item.user + ', not said aloud: ' : 'Participant: ') + line.text);
   const open = item => item.passOn.filter(entry => !entry.answered).map(entry => entry.text);
   // The words are kept on this PC during the call, so a crash or a failed request does not lose them.
   function store(item, force = false) {
@@ -90,6 +90,8 @@ function createMeetingAssistant({ openPage, transcribe, speech, reply = decideRe
       if (item.muted && item.saying && !item.saying.intro) { item.saying.done(false); void item.page.hush().catch(() => {}); }
       add(item, 'note', item.muted ? 'Someone in the meeting asked Scold to be quiet. It only listens now.' : 'Someone in the meeting asked Scold to speak again.'); return;
     }
+    // The words are in the transcript already, so this only confirms it, without waiting for a model.
+    if (order === 'note' && !/\?\s*$/.test(text)) { if (!item.muted && !item.saying) await say(item, 'Noted.').catch(() => {}); return; }
     const call = addressed(text, { user: item.user, others: item.others });
     // Straight after an answer, a follow-up question often leaves the name out.
     const followUp = call === 'no' && item.answeredAt && now() - item.answeredAt < 20000 && /\?\s*$/.test(text);
@@ -99,7 +101,7 @@ function createMeetingAssistant({ openPage, transcribe, speech, reply = decideRe
     try {
       const { settings, key } = await model();
       const result = await reply(settings, key, { user: item.user, brief: item.brief, heard: text, certain: call === 'yes',
-        recent: item.lines.slice(-400, -1).filter(line => line.who !== 'note').map(line => (line.who === 'scold' ? 'Scold: ' : 'Someone: ') + line.text) }, item.abort.signal);
+        recent: item.lines.slice(-400, -1).filter(line => !['note', 'user'].includes(line.who)).map(line => (line.who === 'scold' ? 'Scold: ' : 'Someone: ') + line.text) }, item.abort.signal);
       // While it only listens, a question for the user still reaches the user.
       ask(item, result.passOn || (item.muted && result.answer ? text.slice(0, 400) : ''));
       if (result.answer && !item.muted) { await say(item, result.say); item.answeredAt = now(); }
@@ -213,6 +215,13 @@ function createMeetingAssistant({ openPage, transcribe, speech, reply = decideRe
       const item = current, said = await say(item, 'About the question “' + entry.text.slice(0, 140) + '”, ' + item.user + ' answers: ' + words);
       if (said) { entry.answered = true; store(item, true); tell(); }
       return status();
+    },
+    // A private note by the user. It goes into the notes and is never spoken or used in an answer.
+    mark(text) {
+      if (current?.state !== 'in-call') throw new Error('Scold is not in a meeting.');
+      const words = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 600);
+      if (!words) throw new Error('Say what to note.');
+      add(current, 'user', words); return status();
     },
     async catchUp() {
       if (!current?.lines.some(line => line.who === 'meeting')) throw new Error('Nothing has been said yet.');

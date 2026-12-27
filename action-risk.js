@@ -23,7 +23,7 @@ const startsLabel = Object.fromEntries(order.map(kind => [kind, leading(words[ki
 const goals = {
   pay: /\b(?:buy|purchase|pay|order|checkout|check out|subscribe|donate|transfer|send (?:\$|£|€|money))\b/i,
   delete: /\b(?:delete|remove|erase|uninstall|wipe|empty|clear|cancel my|close my)\b/i,
-  send: /\b(?:send|submit|publish|post|tweet|reply|message|email|e-mail|text|whatsapp|book|reserve|invite|share|rsvp|apply)\b/i
+  send: /\b(?:send|submit|publish|post|tweet|reply|message|email|e-mail|text|whatsapp|book|reserve|invite|share|rsvp|apply|(?:tell|answer) (?:them|everyone|the (?:meeting|call|question)))\b/i
 };
 const generic = /^(?:ok|okay|yes|confirm|proceed|accept|agree|agree and continue|i agree|si|sí|oui|ja|ہاں|ठीक है)$/i;
 

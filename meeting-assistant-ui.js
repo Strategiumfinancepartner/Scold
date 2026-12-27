@@ -22,7 +22,7 @@ if (typeof document !== 'undefined' && document.querySelector('#attend-dialog'))
     return item;
   };
   const showSession = session => {
-    const busy = live(session.state); lastId = session.id;
+    const busy = live(session.state); globalThis.scoldInMeeting = busy; lastId = session.id;
     box('form').hidden = busy; box('live').hidden = !busy && !session.lines.length;
     box('state').textContent = session.message || ''; box('controls').hidden = !busy; box('say-form').hidden = session.state !== 'in-call';
     box('mute').textContent = session.muted ? 'Let Scold answer' : 'Only listen'; box('mute').setAttribute('aria-pressed', String(!!session.muted));
@@ -36,7 +36,7 @@ if (typeof document !== 'undefined' && document.querySelector('#attend-dialog'))
     shownLines = key;
     // Reading back must not be interrupted by every new line.
     const list = box('lines'), follow = list.scrollHeight - list.scrollTop - list.clientHeight < 60;
-    const row = (who, text, at) => { const item = document.createElement('li'), name = document.createElement('strong'); item.className = 'said-by-' + who; name.textContent = { scold: 'Scold', meeting: 'Meeting', note: 'Note' }[who] + ': '; const when = document.createElement('time'); when.textContent = time(at); item.append(when, name, text); return item; };
+    const row = (who, text, at) => { const item = document.createElement('li'), name = document.createElement('strong'); item.className = 'said-by-' + who; name.textContent = { scold: 'Scold', meeting: 'Meeting', note: 'Note', user: 'You' }[who] + ': '; const when = document.createElement('time'); when.textContent = time(at); item.append(when, name, text); return item; };
     box('lines').replaceChildren(...session.lines.map(line => row(line.who, line.text, line.at)));
     if (follow) box('lines').scrollTop = box('lines').scrollHeight;
     // A half-typed answer survives when another question arrives.

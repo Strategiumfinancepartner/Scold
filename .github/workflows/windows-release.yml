@@ -108,7 +108,8 @@ jobs:
             - "Tidy up my desktop" sorts loose files into folders by what belongs together. "Put my files back" undoes it.
             - "Free up space" finds leftovers, duplicates and large files, and removes only what you tick.
             - Drag the cloud anywhere, or minimize Scold and keep just the cloud.
-            - Answer a waiting question while Scold is in a meeting, or ask it to catch you up.
+            - Meetings by voice: "catch me up", "any questions for me", "my answer is…", "tell them…", "note that…" and "leave the meeting". Anyone in the call can say "Scold, write down that…".
+            - Quick voice commands: volume, next song, timers and reminders, show the desktop, lock the PC.
             - Fixed: Notepad and Calculator now open on every supported Windows version, Scold can write in Notepad, and it keeps going when a window's title changes.
             - Desktop tasks finish with a plain answer. The technical steps are folded away.
 

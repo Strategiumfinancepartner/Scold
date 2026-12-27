@@ -83,9 +83,9 @@ $('chips').append(...['All', ...Object.keys(tasks)].map(name => { const chip = m
 $('more').onclick = () => { every = true; list(); };
 $('find').oninput = list; list();
 
-for (const [label, before, now, total] of [['Requests with several parts', 4, 5, 5], ['When something goes wrong', 6, 8, 10], ['Knowing when to stop or ask', 3, 7, 7]]) {
-  const group = make('div', ''), title = make('h3', label); title.style.fontSize = '17px'; group.append(title);
-  for (const [name, value, style] of [['0.4.3', before, 'old'], ['0.4.4', now, '']]) { const line = make('span', ''), bar = make('div', '', { className: 'bar' }), fill = make('i', '', { className: style }); line.append(make('b', name), make('span', value + ' of ' + total)); fill.style.width = value / total * 100 + '%'; bar.append(fill); group.append(line, bar); }
+for (const [label, passed, total] of [['Requests with several parts', 5, 5], ['When something goes wrong', 9, 10], ['Knowing when to stop or ask', 7, 7], ['Windows, sound and battery', 5, 5]]) {
+  const group = make('div', ''), line = make('span', ''), bar = make('div', '', { className: 'bar' }), fill = make('i', '');
+  line.append(make('b', label), make('span', passed + ' of ' + total)); fill.style.width = passed / total * 100 + '%'; bar.append(fill); group.append(line, bar);
   $('bars').append(group);
 }
 const heads = [...$('table').tHead.rows[0].cells].map(cell => cell.textContent);

@@ -24,7 +24,6 @@ function answer(messages, options) {
   }
   if (options.task === 'desktop-planning') {
     const elements = JSON.parse(text.match(/Visible accessibility labels and bounds: (\[.*\])/)[1]);
-
     const page = elements.find(item => /^(?:edit|document)$/i.test(item.role));
     return ++desktopRounds === 1
       ? { summary: 'Writing the list in Notepad.', status: 'continue', confidence: 'high', expect: 'Milk', actions: [{ type: 'uia_type', elementId: page.id, expectedName: page.name, text: list, x: Math.round(page.x + page.width / 2), y: Math.round(page.y + page.height / 2) }] }
@@ -91,6 +90,8 @@ app.whenReady().then(async () => {
     await delay(1500); await idle(); await delay(3000); await save('notepad');
     log('last answer', await dom('[...document.querySelectorAll("#agent-thread > [data-role=assistant]")].at(-1).innerText'));
   } catch (error) { log('FAILED', error.stack); process.exitCode = 1; }
-  log('finished'); if (recorder) { recorder.stdin.write('q'); await Promise.race([new Promise(resolve => recorder.on('close', resolve)), delay(15000)]); }
+  if (recorder) { recorder.stdin.write('q'); await Promise.race([new Promise(resolve => recorder.on('close', resolve)), delay(15000)]); }
+  // Notepad would otherwise keep the build step's output open.
+  try { require('node:child_process').execFileSync('taskkill', ['/f', '/im', 'notepad.exe'], { stdio: 'ignore' }); } catch {}
   app.exit(process.exitCode || 0);
 });

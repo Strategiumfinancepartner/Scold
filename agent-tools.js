@@ -81,7 +81,7 @@ const MAX_TASK_ROUNDS = 24;
 function parseAgentPlan(raw) {
   const plan = JSON.parse(String(raw || '').trim().replace(/^\x60{3}(?:json)?\s*/i, '').replace(/\s*\x60{3}$/, ''));
   const allowed = ['research_sources', 'parallel_analyze', 'create_artifact', 'pick_file', 'pick_folder', 'read_folder_file', 'write_folder_file', 'create_folder_artifact', 'read_clipboard', 'write_clipboard', 'pick_office_document', 'read_office_document', 'edit_office_document', 'save_office_document', 'open_app', 'open_url', 'open_meeting', 'browser_search', 'browser_navigate', 'browser_read_page', 'browser_click', 'browser_type', 'browser_press_key', 'browser_media', 'browser_youtube_play', 'browser_tabs', 'browser_start'];
-  allowed.push('attend_meeting', 'parallel_work', 'connector_read', 'connector_write', 'plugin_run', 'find_apps', 'pick_open_file', 'open_folder_file', 'browser_scroll');
+  allowed.push('attend_meeting', 'tidy_files', 'free_space', 'parallel_work', 'connector_read', 'connector_write', 'plugin_run', 'find_apps', 'pick_open_file', 'open_folder_file', 'browser_scroll');
   if (!Array.isArray(plan.steps) || plan.steps.length > 5 || plan.steps.some(step => !allowed.includes(step.tool) || !step.args || typeof step.args !== 'object')) {
     throw new Error('The model returned an unusable plan. Try again.');
   }
@@ -109,6 +109,8 @@ function describeAgentStep(step) {
     edit_office_document: 'Edit the selected Office file', save_office_document: 'Save the selected Office file',
     open_url: 'Open ' + (a.url || 'web page'),
     attend_meeting: 'Send Scold to the meeting',
+    tidy_files: a.undo ? 'Put the tidied files back' : 'Tidy ' + (a.folder === 'downloads' ? 'the Downloads folder' : 'the desktop'),
+    free_space: a.remove?.length || a.names?.length ? 'Remove what you asked for' : 'Find what can be removed from this PC',
     open_meeting: 'Open the ' + (a.provider || 'next') + ' meeting link',
     browser_search: 'Search ' + (a.site || 'the web') + ' for ' + (a.query || ''),
     browser_navigate: 'Navigate browser to ' + (a.url || 'web page'),
@@ -853,6 +855,11 @@ async function runAgentTask(text, history, answer, mode, officeContext = null, r
           const attended = await attendMeeting({ link, brief: String(step.args.brief || '') });
           terminalOutcome = attended.needs || attended.message; directTool = step.tool;
           result = JSON.stringify(attended);
+        } else if (step.tool === 'tidy_files' || step.tool === 'free_space') {
+          const care = globalThis.ScoldCare;
+          const done = await (step.tool === 'tidy_files' ? care.tidy(stage, step.args, run) : care.free(stage, step.args, run, text));
+          if (!done) { declineStep(run); break; }
+          terminalOutcome = done.message; directTool = step.tool; result = JSON.stringify(done);
         } else if (step.tool === 'open_meeting') {
           const state = await window.fluffy.meetings('status');
           const wanted = String(step.args.provider || '').toLowerCase();

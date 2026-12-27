@@ -86,6 +86,7 @@ Where to find things. The app has no bundler: files in the root folder are loade
 | `meeting-calendar.js`, `meeting-candidates.js`, `meeting-monitor.js` | Calendar monitoring |
 | `meeting-service.js`, `meeting-assistant.js`, `meeting-brain.js`, `meeting-join.js`, `meeting-page.js`, `meeting-window.js`, `meeting-assistant-ui.js` | Attending a call |
 | `meeting-notes.js`, `meeting-notes-ui.js` | Meeting notes |
+| `tidy-files.js`, `free-space.js`, `pc-care-service.js`, `pc-care-ui.js`, `native/FluffyCare.cs` | Tidying and freeing space |
 | `report-answer.js` | Reporting an AI answer |
 | `mcp-*.js`, `plugin-sdk.js` | Connections from other tools, and plugins |
 

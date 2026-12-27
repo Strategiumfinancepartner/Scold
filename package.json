@@ -102,6 +102,10 @@
           "to": "FluffyGuard.exe"
         },
         {
+          "from": "native/FluffyCare.exe",
+          "to": "FluffyCare.exe"
+        },
+        {
           "from": "native/FluffyWatch.exe",
           "to": "FluffyWatch.exe"
         }

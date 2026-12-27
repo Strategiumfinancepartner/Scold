@@ -18,6 +18,7 @@ const requiredFiles = [
   path.join(resources, 'FluffyVoice.exe'),
   path.join(resources, 'FluffyOffice.exe'),
   path.join(resources, 'FluffyGuard.exe'),
+  path.join(resources, 'FluffyCare.exe'),
   path.join(resources, 'FluffyWatch.exe')
 ];
 for (const file of [installer, ...requiredFiles]) {
@@ -48,5 +49,5 @@ console.log(JSON.stringify({
   installerBytes: fs.statSync(installer).size,
   sha256: digest,
   bundledApplicationFiles,
-  nativeResources: ['FluffyDesktop.exe', 'FluffyVoice.exe', 'FluffyOffice.exe', 'FluffyGuard.exe', 'FluffyWatch.exe']
+  nativeResources: ['FluffyDesktop.exe', 'FluffyVoice.exe', 'FluffyOffice.exe', 'FluffyGuard.exe', 'FluffyWatch.exe', 'FluffyCare.exe']
 }, null, 2));

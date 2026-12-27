@@ -7,6 +7,10 @@ const sizes = {
   normal: { width: 120, height: 138 },
   large: { width: 152, height: 174 }
 };
+// Keeps the cloud under the pointer and inside the screen that the pointer is on.
+function dragBounds(point, grip, size, area) {
+  return { ...size, x: Math.round(Math.max(area.x, Math.min(point.x - grip.x, area.x + area.width - size.width))), y: Math.round(Math.max(area.y, Math.min(point.y - grip.y, area.y + area.height - size.height))) };
+}
 const imagePath = () => path.join(app.getPath('userData'), 'companion-image.bin');
 const maxImageBytes = 5 * 1024 * 1024;
 
@@ -71,4 +75,4 @@ function registerCompanionConfig({ getWindow, readSettings }) {
     return imageData(fs.readFileSync(file));
   });
 }
-module.exports = { sizes, appearanceSettings, readAppearance, updateImage, registerCompanionConfig };
+module.exports = { dragBounds, sizes, appearanceSettings, readAppearance, updateImage, registerCompanionConfig };

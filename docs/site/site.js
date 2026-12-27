@@ -10,6 +10,8 @@ $('nav').onclick = () => { $('top').classList.remove('open'); $('menu').setAttri
 const demos = [
   { name: 'Answer an email', you: 'Reply to Grace that Thursday at 15:30 works.', steps: ['Found the email from Grace', 'Wrote the reply'], ask: 'Send this to Grace? “Thursday at 15:30 works well. See you then.”', end: 'Sent. Your reply to Grace is in Sent mail.', no: 'Not sent. The reply is saved as a draft.' },
   { name: 'Make a spreadsheet', you: 'Find the price of both bikes on this site and put them in a spreadsheet with a total.', steps: ['Opened both product pages', 'Read the prices: $640 and $915', 'Made “Bike prices” with a total', 'Checked the sum'], end: 'Done. Bike prices.xlsx shows a total of $1,555.' },
+  { name: 'Tidy my desktop', you: 'My desktop is a mess. Tidy it up.', steps: ['Read the names of 24 items', 'Found what belongs together'], ask: 'Sort them like this? Turkey trip: 7. Acme invoices: 6. Job applications: 4. Screenshots: 5. Two items stay where they are.', yes: 'Tidy 22 items', leave: 'Leave it', end: 'Done. 22 items are in 4 folders. Say “put my files back” to undo it.', no: 'I left your desktop as it was.' },
+  { name: 'Free up space', you: 'My PC is full. Free up some space.', steps: ['Looked through your folders', 'Found 3.2 GB of leftovers', 'Found 4 copies of the same videos, 5.1 GB'], ask: 'Remove the leftovers and move the 4 copies to the Recycle Bin?', yes: 'Remove 8.3 GB', leave: 'Leave everything', end: 'Freed 3.2 GB. The 4 copies (5.1 GB) are in the Recycle Bin, and that space is free once you empty it.', no: 'I removed nothing.' },
   { name: 'Join a meeting', you: 'Join this meeting for me and take notes.', steps: ['Joined as “Scold, AI assistant for Sam”', 'Said hello and explained who it is', 'Answered: “The report comes on Thursday.”', 'Saved the notes'], end: 'The meeting is over. One question needs you: can you pay $2,000 for the extra pages?' },
   { name: 'Handle a problem', you: 'Look up how long the ferry to Porto Alto takes.', steps: ['The first site did not load', 'Tried another source', 'Found the timetable'], end: 'The crossing takes 85 minutes.' },
   { name: 'Ask when unsure', you: 'Reply to Sara that I agree.', steps: ['Found two people named Sara'], end: 'Which Sara do you mean: Sara Khan, about the contract, or Sara Lee, about dinner?' }
@@ -28,7 +30,7 @@ async function play() {
   for (const item of $('demo-steps').children) { await new Promise(done => setTimeout(done, calm ? 0 : 850)); if (mine !== run) return; item.classList.add('done'); }
   await new Promise(done => setTimeout(done, calm ? 0 : 500)); if (mine !== run) return;
   if (!demo.ask) return finish(demo.end);
-  answer(demo.ask, true); $('demo-state').textContent = 'Asking you'; $('demo-play').textContent = 'Send'; $('demo-play').dataset.next = 'send'; $('demo-no').hidden = false;
+  answer(demo.ask, true); $('demo-state').textContent = 'Asking you'; $('demo-play').textContent = demo.yes || 'Send'; $('demo-no').textContent = demo.leave || 'Don’t send'; $('demo-play').dataset.next = 'send'; $('demo-no').hidden = false;
 }
 $('demo-tabs').append(...demos.map((demo, i) => { const tab = make('button', demo.name, { type: 'button', onclick: () => { show(i); play(); } }); tab.setAttribute('role', 'tab'); return tab; }));
 $('demo-play').onclick = () => $('demo-play').dataset.next ? finish(demos[current].end) : play();
@@ -45,6 +47,7 @@ const tasks = {
   Office: ['Create a Word report about our project with a summary and action items.', 'Make a five-slide presentation about healthy sleep.', 'Make a weekly budget spreadsheet with totals.', 'Create a chart from the selected range in Excel.', 'Create a PivotTable of sales by region.', 'In the selected Word file, replace “draft” with “final”.', 'Export this report as a PDF.'],
   Files: ['Read budget.txt and tell me the rent.', 'Look through these files and tell me which mention the contract.', 'Create a CSV checklist for moving house in this folder.', 'Summarise the text on my clipboard.'],
   Windows: ['Open Notepad and write a shopping list.', 'In this window, click Save.', 'Find the setting for dark mode and turn it on.', 'Switch to the calculator and work out 18 percent of 240.', 'Scroll down until you see Contact.'],
+  'Tidy up': ['Tidy my desktop.', 'Sort my Downloads folder, but leave the photos.', 'Put my files back.', 'Free up space on my PC.', 'Delete the temp files and browser cache.', 'Find duplicate files.', 'Remove holiday-video.mp4.'],
   Routines: ['Record this workflow so I can use it again.', 'Run my weekly report skill.', 'Remember that I prefer short answers.', 'Plan only: how would you organise my Downloads folder?']
 };
 let kind = 'All', every = false;

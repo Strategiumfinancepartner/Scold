@@ -7,7 +7,8 @@ const tools = new Set(['create_artifact', 'pick_file', 'pick_folder', 'read_fold
   'create_folder_artifact', 'read_clipboard', 'write_clipboard', 'pick_office_document', 'read_office_document',
   'edit_office_document', 'save_office_document', 'open_app', 'open_url', 'browser_search', 'browser_navigate',
   'browser_read_page', 'browser_click', 'browser_type', 'browser_press_key', 'browser_media',
-  'browser_youtube_play', 'browser_tabs', 'browser_start', 'browser_scroll', 'open_meeting', 'attend_meeting']);
+  'browser_youtube_play', 'browser_tabs', 'browser_start', 'browser_scroll', 'open_meeting', 'attend_meeting', 'tidy_files', 'free_space']);
+const spaceKinds = ['temp', 'browser_cache', 'crash_reports', 'recycle_bin', 'old_installers', 'duplicates', 'large_files'];
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const text = value => typeof value === 'string' && value.trim().length > 0;
 const oneOf = (value, choices) => choices.includes(value);
@@ -71,6 +72,10 @@ function validStep(step) {
     case 'browser_scroll': return oneOf(a.direction, ['up', 'down', 'top', 'bottom']);
     case 'open_meeting': return a.provider == null || oneOf(a.provider, ['zoom', 'teams', 'google-meet']);
     case 'attend_meeting': return (a.link == null || webUrl(a.link)) && (a.brief == null || typeof a.brief === 'string');
+    case 'tidy_files': return (a.folder == null || oneOf(a.folder, ['desktop', 'downloads'])) && (a.request == null || typeof a.request === 'string') &&
+      ['undo', 'shortcuts'].every(name => a[name] == null || typeof a[name] === 'boolean');
+    case 'free_space': return (a.remove == null || Array.isArray(a.remove) && a.remove.every(kind => oneOf(kind, spaceKinds))) &&
+      (a.names == null || Array.isArray(a.names) && a.names.length <= 20 && a.names.every(text));
     case 'browser_press_key': return text(a.key);
     case 'browser_media': return oneOf(a.action, ['play', 'pause', 'next', 'previous', 'mute', 'unmute', 'status']);
     case 'browser_tabs': return oneOf(a.action, ['list', 'new', 'close']) || a.action === 'switch' && text(a.targetId);
@@ -121,6 +126,8 @@ function stepIssue(step) {
     case 'browser_tabs': return 'browser_tabs needs an action: list, new, close, or switch with an observed targetId';
     case 'open_meeting': return 'open_meeting accepts an optional provider: zoom, teams, or google-meet';
     case 'attend_meeting': return 'attend_meeting accepts an optional https meeting link and an optional brief string';
+    case 'tidy_files': return 'tidy_files accepts folder (desktop or downloads), request, shortcuts and undo';
+    case 'free_space': return 'free_space accepts names and remove: an array of ' + spaceKinds.join(', ');
     case 'create_artifact': return 'create_artifact needs a supported kind, nonempty title, and complete body, rows, or slides for that kind';
     case 'open_app': return 'open_app needs a nonempty app name and an optional observed appId';
     case 'find_apps': return 'find_apps needs a string query no longer than 120 characters';

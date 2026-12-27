@@ -15,7 +15,7 @@ try {
   $installed = Get-AppxPackage -Name 'Scold.TestBuild'
   if (-not $installed) { throw 'The package did not install.' }
   Write-Host "ok - installs as $($installed.PackageFullName)"
-  foreach ($name in 'FluffyDesktop.exe', 'FluffyVoice.exe', 'FluffyOffice.exe', 'FluffyGuard.exe', 'FluffyWatch.exe') {
+  foreach ($name in 'FluffyDesktop.exe', 'FluffyVoice.exe', 'FluffyOffice.exe', 'FluffyGuard.exe', 'FluffyWatch.exe', 'FluffyCare.exe') {
     if (-not (Get-ChildItem $installed.InstallLocation -Recurse -Filter $name)) { throw "$name is missing from the package." }
   }
   Write-Host 'ok - holds the Windows helpers'

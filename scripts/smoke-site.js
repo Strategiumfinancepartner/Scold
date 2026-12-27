@@ -23,12 +23,13 @@ if (!process.versions.electron) {
       const get = id => document.getElementById(id), wait = ms => new Promise(done => setTimeout(done, ms));
       const images = [...document.images].every(img => img.naturalWidth > 0);
       get('demo-no').click(); const refuse = get('demo-answer').textContent.includes('Not sent');
-      get('demo-tabs').children[3].click(); await wait(3600); const demo = get('demo-answer').textContent.includes('85 minutes');
+      get('demo-tabs').children[5].click(); await wait(3600); const demo = get('demo-answer').textContent.includes('85 minutes');
+      get('demo-tabs').children[2].click(); await wait(2800); const tidy = get('demo-play').textContent === 'Tidy 22 items' && get('demo-no').textContent === 'Leave it';
       get('find').value = 'excel'; get('find').dispatchEvent(new Event('input')); const search = get('tasks').children.length === 1;
       get('find').value = 'zzz'; get('find').dispatchEvent(new Event('input')); const empty = !get('none').hidden;
       get('find').value = ''; get('chips').children[2].click(); const filter = [...get('tasks').children].every(row => row.textContent.includes('Email'));
       const links = [...document.querySelectorAll('a[href^="#"]')].every(link => document.querySelector(link.getAttribute('href')));
-      return { images, refuse, demo, search, empty, filter, links };
+      return { images, refuse, demo, tidy, search, empty, filter, links };
     })()`);
     if (!Object.values(result).every(Boolean) || errors.length) throw Error(JSON.stringify({ result, errors }));
     win.setSize(500, 700);

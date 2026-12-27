@@ -34,6 +34,9 @@ jobs:
       - name: Join a pretend meeting with a real browser and the Windows voice
         run: node scripts/check-meeting.js
         timeout-minutes: 5
+      - name: Free space with the real Recycle Bin
+        run: node scripts/check-care.js
+        timeout-minutes: 3
 
   store-package:
     runs-on: windows-latest

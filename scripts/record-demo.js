@@ -71,7 +71,7 @@ app.whenReady().then(async () => {
     const save = async name => fs.writeFileSync(path.join(out, name + '.png'), (await win.webContents.capturePage()).toPNG());
     await dom('new Promise(done => { const timer = setInterval(() => { if (document.querySelector("#welcome-dialog").open) { clearInterval(timer); done(); } }, 100); })'); await delay(1200);
 
-    recorder = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'gdigrab', '-framerate', '15', '-draw_mouse', '1', '-i', 'desktop', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', path.join(out, 'demo.mp4')], { stdio: ['pipe', 'inherit', 'inherit'] });
+    recorder = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'gdigrab', '-framerate', '15', '-draw_mouse', '1', '-i', 'desktop', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', path.join(out, 'demo.mp4')], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
     recorder.on('error', error => log('ffmpeg', error.message)); await delay(2200);
     await save('name'); await type('#welcome-name', 'Sara'); await delay(500); await press('Continue', '#welcome-name-step');
     await delay(900); await save('key'); await type('#welcome-key', 'AIza-demo-only'); await delay(500); await press('Continue', '#welcome-key-step');
@@ -79,7 +79,8 @@ app.whenReady().then(async () => {
 
     await type('#agent-input', 'Tidy up my desktop'); await delay(400); await dom('document.querySelector("#send-button").click()');
     await until('the tidy plan', () => dom('!!document.querySelector(".care-panel")')); await delay(2600); await save('tidy');
-    await press('Tidy '); await idle(); await delay(2600);
+    await dom('document.querySelector(".care-panel .artifact-controls").scrollIntoView({ behavior: "smooth", block: "end" })'); await delay(1500);
+    await press('Tidy ', '.care-panel'); await idle(); await delay(2600);
     log('on the desktop after', fs.readdirSync(desktop).join(', '));
 
     await type('#agent-input', 'Open Notepad and write a shopping list'); await delay(400); await dom('document.querySelector("#send-button").click()');

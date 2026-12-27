@@ -24,7 +24,7 @@ function answer(messages, options) {
   }
   if (options.task === 'desktop-planning') {
     const elements = JSON.parse(text.match(/Visible accessibility labels and bounds: (\[.*\])/)[1]);
-    if (!desktopRounds) log('labels', JSON.stringify(elements));
+
     const page = elements.find(item => /^(?:edit|document)$/i.test(item.role));
     return ++desktopRounds === 1
       ? { summary: 'Writing the list in Notepad.', status: 'continue', confidence: 'high', expect: 'Milk', actions: [{ type: 'uia_type', elementId: page.id, expectedName: page.name, text: list, x: Math.round(page.x + page.width / 2), y: Math.round(page.y + page.height / 2) }] }

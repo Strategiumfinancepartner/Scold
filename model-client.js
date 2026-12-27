@@ -431,7 +431,7 @@ async function requestWithSwitching(settings, own, instructions, messages, image
     }
     keys[provider] = list.map(value => ({ id: value && keyId(value), value }));
   }
-  const routes = switcher.routes(settings.autoSwitch ? settings : { ...settings, siblings: true }, config, presets, configured, keys, { image: !!image, light: lightTasks.has(options.task) }), failures = [], skip = new Set();
+  const routes = switcher.routes(settings.autoSwitch ? settings : { ...settings, siblings: true }, config, presets, configured, keys, { image: !!image, light: lightTasks.has(options.task), hard: options.hard === true }), failures = [], skip = new Set();
   if (!routes.length) throw new Error('Add an API key for the selected provider in Settings.');
   let shown = false;
   for (const [index, route] of routes.entries()) {
@@ -440,7 +440,7 @@ async function requestWithSwitching(settings, own, instructions, messages, image
     const last = index === routes.length - 1, short = options.maxOutputTokens <= 1024 || options.onDelta;
     const attempt = { ...options, _attemptCount: 0,
       // A silent model should not hold everything up while another is ready.
-      _moreRoutes: !last, _switching: last ? REQUEST_TIMEOUT_MS : quickAnswer(route.provider, options) ? SILENT_MS : short ? 15000 : 45000,
+      _moreRoutes: !last, _switching: last ? REQUEST_TIMEOUT_MS : quickAnswer(route.provider, options) ? /flash-lite/.test(route.model) ? 5000 : SILENT_MS : short ? 15000 : 45000,
       // Groq reserves its limit from this number, and its small default cuts plans short.
       ...(route.provider === 'groq' && !options.maxOutputTokens ? { maxOutputTokens: 1536 } : {}),
       // Never mix the text of two models in one visible reply.
@@ -461,7 +461,7 @@ async function requestWithSwitching(settings, own, instructions, messages, image
       const result = await requestModelWithDeadline({ ...settings, autoSwitch: false, fallbackProvider: '', provider: route.provider, model: route.model,
         apiBase: route.base, apiMode: route.mode }, route.key, instructions, sent, image, signal, attempt);
       trace.provider = route.provider;
-      if (route.provider !== config.provider || route.model !== config.model) options.onProviderFallback?.(label(route));
+      if (failures.length && (route.provider !== config.provider || route.model !== config.model)) options.onProviderFallback?.(label(route));
       return result;
     } catch (error) {
       const reason = signal?.aborted ? '' : switcher.failed(route, error, { image: !!image });
@@ -469,6 +469,13 @@ async function requestWithSwitching(settings, own, instructions, messages, image
       if (reason === 'key') skip.add(keyName(route)); else if (reason === 'model') skip.add(modelName(route));
       failures.push({ route, error, reason });
     }
+  }
+  // Everything else is used up, but one service only stayed silent or was busy: ask that one once more.
+  const quiet = item => [500, 502, 503, 504, 529].includes(item.error.status) || /could not reach|timed out|did not respond/i.test(item.error.message);
+  if (failures.length > 1 && failures.some(quiet) && failures.some(item => item.reason === 'limit') && !options._waited && !shown) {
+    for (const item of failures.filter(quiet)) switcher.resting.delete(modelName(item.route));
+    await abortableDelay(500, signal);
+    return requestWithSwitching(settings, own, instructions, messages, image, signal, { ...options, _waited: true }, trace);
   }
   // A limit per minute refills soon. Waiting a few seconds beats giving up.
   const wait = Math.min(...failures.filter(item => item.reason === 'limit' && item.error.retryAfterMs > 0).map(item => item.error.retryAfterMs));
@@ -513,7 +520,8 @@ async function requestModelWithDeadline(settings, key, instructions, messages, i
 // Open the connection while the person is still typing or speaking. Sends no request, key or text.
 let warmed = { origin: '', at: 0 };
 function warmConnection(settings, session, now = Date.now()) {
-  const origin = new URL(providerConfig(settings).base).origin;
+  const config = providerConfig(settings), first = settings.autoSwitch ? switcher.routes(settings, config, presets, configuredProviders())[0] : null;
+  const origin = new URL((first || config).base).origin;
   if (!origin.startsWith('https:') || (warmed.origin === origin && now - warmed.at < 20000)) return false;
   warmed = { origin, at: now };
   session.preconnect({ url: origin, numSockets: 1 });

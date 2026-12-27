@@ -455,9 +455,9 @@ ipcMain.handle('fluffy:settings:save-key', async (_event, provider, key) => {
 });
 // One press on "Switch automatically".
 ipcMain.handle('fluffy:settings:auto-switch', (_event, on) => { writeSettings({ ...readSettings(), autoSwitch: on === true, autoSwitchOff: on !== true }); return { autoSwitch: on === true }; });
-ipcMain.handle('fluffy:settings:switch-order', (_event, provider, model) => {
+ipcMain.handle('fluffy:settings:switch-order', (_event, provider, model, modelUse) => {
   const current = readSettings(), chosen = Object.hasOwn(presets, provider) && provider !== current.provider ? { provider, model: String(model || presets[provider].model), apiBase: presets[provider].base, apiMode: presets[provider].mode } : {};
-  return modelClient.switchingOrder({ ...current, ...chosen });
+  return modelClient.switchingOrder({ ...current, ...chosen, ...(modelUse ? { modelUse } : {}) });
 });
 ipcMain.handle('fluffy:settings:keys', () => providerKeys.describe());
 ipcMain.handle('fluffy:settings:remove-key', async (_event, provider, id) => { await providerKeys.remove(provider, String(id)); return providerKeys.describe(); });
@@ -479,6 +479,7 @@ ipcMain.handle('fluffy:settings:save', async (_event, values) => {
   const provider = Object.hasOwn(presets, values.provider) ? values.provider : 'openai';
   const preset = presets[provider];
   const next = { ...current, provider, autoSwitch: values.autoSwitch === undefined ? current.autoSwitch === true : values.autoSwitch === true,
+    modelUse: values.modelUse === 'best' || values.modelUse === undefined && current.modelUse === 'best' ? 'best' : 'saver',
     autoSwitchOff: values.autoSwitch === true ? false : values.autoSwitch === false && current.autoSwitch === true || current.autoSwitchOff === true,
     fallbackProvider: Object.hasOwn(presets, values.fallbackProvider) && values.fallbackProvider !== provider ? values.fallbackProvider : '',
     apiBase: String(values.apiBase || preset.base).trim().replace(/\/+$/, ''),

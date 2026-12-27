@@ -44,7 +44,7 @@ test('a used-up key hands over to the next one for the same model, even with swi
 
 test('a model that is down is not asked again with every key', async t => {
   const { calls, ask } = serve(t, call => call.host.includes('groq') ? json(503, { error: { message: 'busy' } }) : json(200, { candidates: [{ content: { parts: [{ text: 'gemini' }] } }] }), { groq: ['a', 'b'], gemini: ['g'] });
-  assert.equal(await ask({ autoSwitch: true }), 'gemini');
+  assert.equal(await ask({ autoSwitch: true, modelUse: 'best' }), 'gemini');
   assert.deepEqual(calls.map(call => call.key + ':' + call.model), ['a:qwen/qwen3.8-27b', 'a:openai/gpt-oss-120b', 'g:gemini-3.8-flash']);
 });
 

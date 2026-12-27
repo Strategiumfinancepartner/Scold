@@ -103,7 +103,11 @@ jobs:
           body: |
             Electron desktop release for Windows.
 
-            New in 0.6.4:
+            New in 0.6.5:
+            - Free limits last longer. Everyday requests start with Gemini 3.1 Flash-Lite, then Groq. Hard tasks start with Gemini 3.8 Flash. Prefer the strongest model every time? Choose "Get the best answers first" in Settings, AI.
+            - Sharing questions name every service that switching may use.
+
+            In 0.6.4:
             - With switching on, small background checks use the provider's small model, so the main model's daily limit goes further.
             - Meeting notes move to another model of the same service when one is used up, instead of failing.
             - Groq's second model has room to finish its answers.

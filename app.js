@@ -802,14 +802,16 @@ async function showSwitchOrder() {
   await null; // The fields for a newly chosen service are filled in first.
   const list = $('#switch-order'), on = $('#auto-switch').checked;
   let order = [];
-  try { if (on) order = await window.fluffy.switchOrder($('#provider').value, $('#model').value.trim()); } catch {}
+  try { if (on) order = await window.fluffy.switchOrder($('#provider').value, $('#model').value.trim(), $('#model-use').value); } catch {}
   list.hidden = order.length < 2;
+  $('#model-use-row').hidden = !on || !['gemini', 'groq'].includes($('#provider').value);
   list.replaceChildren(...order.map(item => {
     const row = document.createElement('li'); row.textContent = item.name;
     if (item.until) { const rest = document.createElement('small'); rest.textContent = 'used up until ' + new Date(item.until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); row.append(rest); }
     return row;
   }));
 }
+$('#model-use').addEventListener('change', () => void showSwitchOrder());
 $('#auto-switch').addEventListener('change', event => { event.currentTarget.dataset.touched = 'yes'; void showSwitchOrder(); });
 function populateProvider(changed = false) {
   describeSwitching();
@@ -866,7 +868,7 @@ $('#settings-open').onclick = async () => {
       ...Object.keys(settings.providers).filter(id => id !== 'local').map(id => new Option(providerLabels[id] || id, id)));
     $('#provider').value = settings.provider; $('#model').value = settings.model; $('#api-base').value = settings.apiBase;
     $('#fallback-provider').value = settings.fallbackProvider || '';
-    $('#auto-switch').checked = settings.autoSwitch === true; delete $('#auto-switch').dataset.touched;
+    $('#auto-switch').checked = settings.autoSwitch === true; delete $('#auto-switch').dataset.touched; $('#model-use').value = settings.modelUse === 'best' ? 'best' : 'saver';
     $('#api-key').value = ''; $('#api-key').type = 'password'; $('#api-key-toggle').textContent = 'Show'; $('#api-key-toggle').setAttribute('aria-pressed', 'false'); $('#personality').value = settings.personality; $('#speak-replies').checked = speakReplies;
     $('#settings-error').textContent = ''; populateProvider(); void showSavedKeys(); showSettingsTab('ai'); dialog.showModal();
   } catch (error) { toast(error.message); }
@@ -948,7 +950,7 @@ $('#settings-form').onsubmit = async event => {
     await flushProviderKey();
     $('#api-key').value = '';
     await window.fluffy.saveSettings({
-      provider: id, autoSwitch: $('#auto-switch').checked, fallbackProvider: $('#fallback-provider').value,
+      provider: id, autoSwitch: $('#auto-switch').checked, modelUse: $('#model-use').value, fallbackProvider: $('#fallback-provider').value,
       model: $('#model').value.trim(), apiBase: $('#api-base').value, apiMode: settings.providers[id].mode,
     fastModel: $('#fast-model').value, visionModel: $('#vision-model').value, deepModel: $('#deep-model').value,
       apiKey: $('#api-key').value, personality: $('#personality').value, speakReplies: $('#speak-replies').checked,

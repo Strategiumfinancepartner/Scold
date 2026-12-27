@@ -7,6 +7,11 @@ const backupModels = {
   openai: ['gpt-6-luna'],
   anthropic: ['claude-sonnet-5-6', 'claude-haiku-5-5']
 };
+// "Make free limits last": everyday requests start with the light Gemini model and then Groq. Hard ones
+// start with the strongest model, so that its small daily limit goes to the tasks that need it.
+const everyday = ['gemini:gemini-3.1-flash-lite', 'groq:qwen/qwen3.8-27b', 'groq:openai/gpt-oss-120b', 'gemini:gemini-3.7-flash', 'gemini:gemini-3.8-flash'];
+const demanding = ['gemini:gemini-3.8-flash', 'gemini:gemini-3.7-flash', 'groq:qwen/qwen3.8-27b', 'gemini:gemini-3.1-flash-lite', 'groq:openai/gpt-oss-120b'];
+const savesLimits = (settings, config) => settings.autoSwitch === true && settings.modelUse !== 'best' && ['gemini', 'groq'].includes(config.provider) && (backupModels[config.provider].includes(config.model));
 const lightModels = { gemini: 'gemini-3.1-flash-lite', anthropic: 'claude-haiku-5-5' };
 const names = { openai: 'OpenAI', anthropic: 'Anthropic', gemini: 'Gemini', groq: 'Groq', compatible: 'your compatible service', local: 'the local model' };
 const label = route => (names[route.provider] || route.provider) + ' · ' + route.model;
@@ -44,7 +49,7 @@ class ModelSwitcher {
   }
   // The chosen model with each of its keys, then its siblings, then other providers with
   // saved keys. Without automatic switching only the keys of the chosen model take turns.
-  routes(settings, config, presets, configured = [], keys = {}, { image = false, light = false } = {}) {
+  routes(settings, config, presets, configured = [], keys = {}, { image = false, light = false, hard = false } = {}) {
     const list = [], add = (provider, model, base, mode) => {
       if (!model || list.some(item => item.provider === provider && item.model === model)) return;
       for (const item of keys[provider] || [{ id: '' }]) list.push({ provider, model, base, mode, keyId: item.id, key: item.value });
@@ -60,7 +65,9 @@ class ModelSwitcher {
       for (const model of [remembered, ...backupModels[provider]]) add(provider, model, preset.base, preset.mode);
     }
     // Only when the person uses one of the usual models; a model of their own choice does everything.
-    const small = lightModels[config.provider], chosen = item => item.provider === config.provider;
+    const place = savesLimits(settings, config) && (hard ? demanding : everyday);
+    if (place) list.sort((a, b) => (place.indexOf(modelName(a)) + 1 || 99) - (place.indexOf(modelName(b)) + 1 || 99));
+    const small = place ? '' : lightModels[config.provider], chosen = item => item.provider === config.provider;
     if (light && small && small !== config.model && backupModels[config.provider].includes(config.model) && list.some(item => chosen(item) && item.model === small))
       list.sort((a, b) => (chosen(b) && b.model === small) - (chosen(a) && a.model === small));
     const now = this.now(), ready = list.filter(route => this.until(route) <= now && !(image && this.blind.has(modelName(route))));

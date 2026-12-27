@@ -52,7 +52,7 @@ contextBridge.exposeInMainWorld('fluffy', {
   connectLocalModel: choice => invoke('settings:connect-local', choice),
   saveProviderKey: (provider, key) => invoke('settings:save-key', provider, key),
   setAutoSwitch: on => invoke('settings:auto-switch', on === true),
-  switchOrder: (provider, model) => invoke('settings:switch-order', provider, model),
+  switchOrder: (provider, model, use) => invoke('settings:switch-order', provider, model, use),
   savedKeys: () => invoke('settings:keys'),
   removeProviderKey: (provider, id) => invoke('settings:remove-key', provider, id),
   getCompanionAppearance: () => invoke('companion:appearance'),

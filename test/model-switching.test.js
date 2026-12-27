@@ -5,7 +5,7 @@ const client = require('../model-client');
 const { ModelSwitcher } = require('../model-switching');
 const { draftMeetingNote } = require('../meeting-notes');
 
-const settings = { provider: 'gemini', model: 'gemini-3.8-flash', autoSwitch: true };
+const settings = { provider: 'gemini', model: 'gemini-3.8-flash', autoSwitch: true, modelUse: 'best' };
 const json = (status, data, headers = {}) => new Response(JSON.stringify(data), { status, headers });
 const gemini = text => json(200, { candidates: [{ content: { parts: [{ text }] } }] });
 const quota = json(429, { error: { message: 'quota', details: [{ retryDelay: '40s' }] } });
@@ -89,6 +89,24 @@ test('GPT-OSS on Groq gets room to think, and thinks little', async t => {
   const { calls, ask } = await scenario(t, () => json(200, { choices: [{ message: { content: 'ok' } }] }), ['groq']);
   await ask({ provider: 'groq', model: 'openai/gpt-oss-120b' }, { maxOutputTokens: 384, reasoningEffort: 'none' });
   const { reasoning_effort, include_reasoning, max_tokens } = calls[0].body; assert.deepEqual([reasoning_effort, include_reasoning, max_tokens], ['low', false, 1084]);
+});
+
+test('free limits last: everyday work starts light, hard work starts strong', async t => {
+  const told = [], { calls, ask } = await scenario(t, call => call.host.includes('groq') ? json(200, { choices: [{ message: { content: 'ok' } }] }) : gemini('ok'));
+  const saver = { modelUse: undefined }, note = name => told.push(name);
+  await ask(saver, { onProviderFallback: note }); await ask(saver, { hard: true });
+  await ask({ ...saver, provider: 'groq', model: 'qwen/qwen3.8-27b' }, { onProviderFallback: note });
+  await ask({ ...saver, model: 'gemini-own' }); await ask({ ...saver, autoSwitch: false });
+  assert.deepEqual(calls.map(call => call.model), ['gemini-3.1-flash-lite', 'gemini-3.8-flash', 'gemini-3.1-flash-lite', 'gemini-own', 'gemini-3.8-flash']);
+  assert.deepEqual(told, [], 'the usual order is not announced as a problem');
+  const order = client.switchingOrder({ provider: 'gemini', model: 'gemini-3.8-flash', autoSwitch: true }).map(item => item.name);
+  assert.deepEqual(order.slice(0, 2), ['Gemini · gemini-3.1-flash-lite', 'Groq · qwen/qwen3.8-27b']);
+});
+
+test('a service that was only busy is asked again when the others are used up', async t => {
+  const { calls, ask } = await scenario(t, (call, count) => call.model !== 'gemini-3.1-flash-lite' ? quota.clone() : count === 1 ? json(503, { error: { message: 'busy' } }) : gemini('ok'), ['gemini']);
+  assert.equal(await ask({ modelUse: 'saver' }), 'ok');
+  assert.deepEqual(calls.map(call => call.model), ['gemini-3.1-flash-lite', 'gemini-3.7-flash', 'gemini-3.8-flash', 'gemini-3.1-flash-lite']);
 });
 
 test('models return after their limit resets', () => {

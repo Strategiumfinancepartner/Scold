@@ -1,6 +1,6 @@
 'use strict';
 // Connects the meeting assistant to Scold's settings, voices, notes and window.
-const { providerDestination, modelFetch, presets } = require('./model-client');
+const { providerDestination, providerDestinations, modelFetch, presets } = require('./model-client');
 const fs = require('node:fs'), path = require('node:path');
 const { createMeetingAssistant } = require('./meeting-assistant');
 const { catchUp } = require('./meeting-brain');
@@ -65,7 +65,7 @@ function registerMeetingAssistant(ipcMain, { keys, readSettings, modelKey, agent
   // Named to the user before the first meeting. Changing a service asks again.
   const destination = () => {
     const hears = { gemini: 'Google Gemini', groq: 'Groq' }[transcriber.service()] || '';
-    return { hears, thinks: providerDestination(readSettings()), ready: !!hears, id: hears + '|' + providerDestination(readSettings()) };
+    return { hears, thinks: providerDestinations(readSettings()), ready: !!hears, id: hears + '|' + providerDestinations(readSettings()) };
   };
   // What was said so far, until the notes are written. A crash or a failed request leaves it here.
   const draftFile = () => path.join(userDataPath(), 'meeting-draft.json');

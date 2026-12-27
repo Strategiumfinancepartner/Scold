@@ -17,18 +17,18 @@ users:
   - name: sara
     shell: /bin/bash
     sudo: ALL=(ALL) NOPASSWD:ALL
-    lock_passwd: true
+    lock_passwd: false
+    plain_text_passwd: demo
 write_files:
-  - path: /etc/systemd/system/getty@tty1.service.d/autologin.conf
-    content: |
-      [Service]
-      ExecStart=
-      ExecStart=-/sbin/agetty --autologin sara --noclear --noissue %I linux
   # A plain text screen, without start-up messages, is easier to read in a recording.
   - path: /etc/modprobe.d/plain-screen.conf
     content: |
       blacklist vmwgfx
       blacklist vboxvideo
+  - path: /etc/default/grub.d/99-text.cfg
+    content: |
+      GRUB_TERMINAL=console
+      GRUB_GFXPAYLOAD_LINUX=text
   - path: /etc/sysctl.d/99-quiet.conf
     content: |
       kernel.printk = 1 1 1 1
@@ -43,6 +43,7 @@ write_files:
       [Install]
       WantedBy=graphical.target
 runcmd:
+  - update-grub
   - touch /home/sara/.hushlogin /etc/demo-prepared
   - systemctl enable demo-ready.service
   - systemctl disable --now snapd.service snapd.socket unattended-upgrades.service
@@ -68,11 +69,11 @@ iso.write(r'$Folder' + '\\seed.iso')
 & $vbox setextradata $Name GUI/ShowMiniToolBar false
 foreach ($bar in 'MenuBar', 'StatusBar') { & $vbox setextradata $Name "GUI/$bar/Enabled" false }
 if ($Boot) {
-  # Start it once and save it, so it opens at its prompt during the recording.
-  & $vbox startvm $Name --type headless
-  for ($i = 0; $i -lt 40; $i++) { Start-Sleep 5; if ((Get-Content "$Folder\serial.log" -Raw -ErrorAction SilentlyContinue) -match 'DEMO-READY') { "Ready after $($i * 5) seconds"; break } }
-  if ($i -ge 40) { Get-Content "$Folder\serial.log" -Tail 25; & $vbox controlvm $Name screenshotpng work\demo\vm.png; throw 'Ubuntu did not finish starting.' }
-  & $vbox controlvm $Name keyboardputstring "clear`n"; Start-Sleep 2
+  # Start it and sign in, as the person would, before the recording begins.
+  & $vbox startvm $Name --type gui
+  for ($i = 0; $i -lt 50; $i++) { Start-Sleep 5; if ((Get-Content "$Folder\serial.log" -Raw -ErrorAction SilentlyContinue) -match 'DEMO-READY') { "Ready after $($i * 5) seconds"; break } }
+  if ($i -ge 50) { Get-Content "$Folder\serial.log" -Tail 25 }
+  foreach ($line in 'sara', 'demo', 'clear') { & $vbox controlvm $Name keyboardputstring "$line`n"; Start-Sleep 5 }
   & $vbox controlvm $Name screenshotpng work\demo\vm.png
-  & $vbox controlvm $Name savestate
+  if ($i -ge 50) { throw 'Ubuntu did not finish starting.' }
 }

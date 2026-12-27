@@ -933,6 +933,7 @@ $('#settings-form').onsubmit = async event => {
   }
 };
 window.fluffy.onAssistantFocus(() => $('#agent-input').focus());
+window.fluffy.appVersion?.().then(version => { $('#app-version').textContent = 'You have Scold ' + version + '.'; }).catch(() => {});
 window.fluffy.onUpdateStatus?.(update => {
   $('#update-status').textContent = update.text || 'Update status changed.';
   $('#update-download').hidden = !update.available;

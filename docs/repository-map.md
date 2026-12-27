@@ -91,6 +91,7 @@ Where to find things. The app has no bundler: files in the root folder are loade
 | `meeting-notes.js`, `meeting-notes-ui.js` | Meeting notes |
 | `tidy-files.js`, `free-space.js`, `pc-care-service.js`, `pc-care-ui.js`, `native/FluffyCare.cs` | Tidying and freeing space |
 | `report-answer.js` | Reporting an AI answer |
+| `other-copies.js` | Noticing that a different copy of Scold is already open |
 | `mcp-*.js`, `plugin-sdk.js` | Connections from other tools, and plugins |
 
 ## Voice

@@ -287,7 +287,7 @@ function updateCompanion(settings) {
 function createTray() {
   const image = app.isPackaged ? path.join(process.resourcesPath, 'fluffy-tray.png') : path.join(__dirname, 'assets', 'fluffy-tray.png');
   tray = new Tray(nativeImage.createFromPath(image));
-  tray.setToolTip('Fluffy Scold desktop agent');
+  tray.setToolTip('Fluffy Scold ' + app.getVersion());
   tray.setContextMenu(require('electron').Menu.buildFromTemplate([
     { label: 'Open agent', click: () => showAgent() },
     { label: 'Talk to Scold', click: () => showAgent(true) },
@@ -614,8 +614,20 @@ async function startMcpBridge() {
   mcpBridge = bridge;
 }
 
-if (!instance) app.quit();
-else {
+// Another Scold is already open. If it is a different copy, ask which one to use instead of silently showing the old one.
+async function replaceOtherCopy() {
+  await app.whenReady();
+  // The other copy comes to the front by itself, so the question needs a window that stays above it.
+  const above = new BrowserWindow({ width: 1, height: 1, frame: false, transparent: true, alwaysOnTop: true, skipTaskbar: true, center: true });
+  const replace = await require('./other-copies').offerToReplace({ userData: app.getPath('userData'), executable: process.execPath, version: app.getVersion(),
+    ask: async options => (await dialog.showMessageBox(above, options)).response });
+  if (replace) app.relaunch();
+}
+if (!instance) {
+  if (process.platform === 'win32' && app.isPackaged && !process.windowsStore && !packagedSmokePhase)
+    replaceOtherCopy().catch(error => console.error('Another copy of Scold could not be checked: ' + error.message)).finally(() => app.exit(0));
+  else app.quit();
+} else {
   app.on('second-instance', (_event, argv) => { void handleLaunch(argv).then(done => { if (!done) showAgent(); }); });
   app.whenReady().then(async () => {
     if (packagedSmokePhase) {

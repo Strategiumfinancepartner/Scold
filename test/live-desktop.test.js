@@ -110,6 +110,11 @@ test('the window watcher reports changes, dialogs and rest, and stops when the h
   watcher.stop();
 });
 
+test('a switched-off control is refused with the reason before anything runs', () => {
+  const { resolvePlan } = require('../desktop-actions'), capture = { width: 800, height: 600, elements: [el(1, 'Button', 'Next', { enabled: false })] };
+  for (const type of ['click', 'uia_click']) assert.throws(() => resolvePlan({ status: 'continue', actions: [{ type, elementId: 1, expectedName: 'Next' }] }, capture, true), /“Next” is switched off right now/);
+});
+
 test('the kind of app shapes the advice', () => {
   assert.match(describeApp({ framework: 'Win32', program: 'EXCEL' }, []), /Office Excel/);
   assert.match(describeApp({ framework: 'Chrome' }, []), /very few controls/);

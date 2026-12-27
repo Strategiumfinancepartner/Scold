@@ -21,6 +21,7 @@ function desktopInstructions({ scope = 'window', strict = false, background = fa
     'Prefer accessible controls with matching meaning and exact elementId and expectedName. Use screenshot coordinates when labels do not identify the target. Interpret ordinal targets by visible order. Candidate hints are approximate and may be wrong; compare their meaning and location with the goal and screenshot.',
 
     'Put every step whose control is already listed into one plan, such as all fields of a form followed by its button. Never fill a form one field per plan.',
+    'A label with enabled false is switched off. Do what it waits for first, such as an empty required field.',
     'What changed since your last step is listed in the message. Trust it over your expectation: a new dialog or an error comes first, and a step marked confirmed is done.',
     ...(strict ? [] : ['next is optional. Use it only when you are sure what follows, such as the one button in a dialog that your step opens: {"when":"the title or label that will newly appear, copied without words like dialog or opens","actions":[{"type":"uia_click","expectedName":"exact name"}]}. It runs without another look only if exactly that appears. Never use it to send, pay, delete or confirm.']),
     'remember holds facts from this window that a later part needs, such as a total or a name. pending lists the parts of the task that are still open. Leave both out when nothing changed, and never put passwords or codes in them.',

@@ -104,6 +104,7 @@ internal static class FluffyDesktop
     [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr SendMessageTimeout(
         IntPtr window, uint message, IntPtr wParam, IntPtr lParam, uint flags, uint timeout, out IntPtr result);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] private static extern bool IsWindowEnabled(IntPtr window);
     [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr window);
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr window);
     [DllImport("user32.dll", EntryPoint = "SendMessageTimeoutW", CharSet = CharSet.Unicode)] private static extern IntPtr ReadWindowText(IntPtr window, uint message, IntPtr size, StringBuilder text, uint flags, uint timeout, out IntPtr result);
@@ -730,9 +731,23 @@ internal static class FluffyDesktop
         if (name.Length == 0) name = Regex.Replace(info.AutomationId ?? "", @"^\d+$", "").Trim();
         return name.Length > 0 ? name : "Unnamed " + kind.ProgrammaticName.Replace("ControlType.", "");
     }
+    // A greyed-out Next button says that something is still missing, so it is listed too. Behind an open
+    // question the whole window is switched off, and then only the question counts.
+    private static readonly HashSet<ControlType> TellingWhenOff = new HashSet<ControlType> { ControlType.Button, ControlType.MenuItem, ControlType.Edit, ControlType.CheckBox,
+        ControlType.RadioButton, ControlType.ComboBox, ControlType.TabItem, ControlType.Slider };
+    private static bool Listed(AutomationElement.AutomationElementInformation info, bool windowInUse)
+    {
+        return info.IsEnabled || windowInUse && TellingWhenOff.Contains(info.ControlType);
+    }
+    private static void RequireSwitchedOn(AutomationElement element)
+    {
+        if (!element.Current.IsEnabled) throw new InvalidOperationException("The control is switched off right now, so nothing was pressed.");
+    }
     private static AutomationElement FindAccessible(DesktopAction action)
     {
-        AutomationElement root = AutomationElement.FromHandle(fullDesktop ? GetForegroundWindow() : target);
+        IntPtr place = fullDesktop ? GetForegroundWindow() : target;
+        bool windowInUse = IsWindowEnabled(place);
+        AutomationElement root = AutomationElement.FromHandle(place);
         if (root == null) throw new InvalidOperationException("The selected app has no accessibility tree.");
         CacheRequest cache = new CacheRequest();
         cache.TreeScope = TreeScope.Element;
@@ -755,7 +770,7 @@ internal static class FluffyDesktop
                 var info = element.Cached;
                 Rect bounds = Bounds();
                 string name = NameOf(element, info);
-                if (!info.IsOffscreen && !info.IsPassword && info.IsEnabled && !info.BoundingRectangle.IsEmpty &&
+                if (!info.IsOffscreen && !info.IsPassword && Listed(info, windowInUse) && !info.BoundingRectangle.IsEmpty &&
                     info.BoundingRectangle.Left >= bounds.Left && info.BoundingRectangle.Top >= bounds.Top &&
                     info.BoundingRectangle.Right <= bounds.Right && info.BoundingRectangle.Bottom <= bounds.Bottom &&
                     name.Length > 0)
@@ -853,6 +868,7 @@ internal static class FluffyDesktop
     private static void InvokeAccessible(DesktopAction action)
     {
         AutomationElement element = FindAccessible(action);
+        RequireSwitchedOn(element);
         object pattern;
         if (element.TryGetCurrentPattern(InvokePattern.Pattern, out pattern))
         {
@@ -919,8 +935,9 @@ internal static class FluffyDesktop
     // The remaining steps were meant for what was in front before. A dialog that opens in between must not receive them.
     private static void StopForNewWindow(HashSet<IntPtr> before, DesktopAction last, string expected)
     {
-        bool canOpen = last.type == "key" || last.type.EndsWith("click");
-        for (int waited = 0; waited <= (canOpen ? 90 : 0); waited += 30)
+        // A switch or a list row answers at once. A button may need a moment to open its question.
+        bool canOpen = last.type == "key" || last.type.EndsWith("click") && outcome != "confirmed";
+        for (int waited = 0; waited <= (canOpen ? 240 : 0); waited += 30)
         {
             foreach (IntPtr window in CaptionedWindows())
             {
@@ -930,15 +947,19 @@ internal static class FluffyDesktop
                 if (!String.IsNullOrEmpty(expected) && title.IndexOf(expected, StringComparison.OrdinalIgnoreCase) >= 0) continue;
                 throw new InvalidOperationException("A window opened: \"" + (title.Length > 120 ? title.Substring(0, 120) : title) + "\". The remaining steps were not run.");
             }
-            if (canOpen && waited < 90) Thread.Sleep(30);
+            if (canOpen && waited < 240) Thread.Sleep(30);
         }
     }
     private static string Plain(string text) { return Regex.Replace(text ?? "", @"\s+", " ").Trim(); }
     private static void SetAccessibleValue(DesktopAction action)
     {
         AutomationElement element = FindAccessible(action);
+        RequireSwitchedOn(element);
         object pattern;
-        if (element.TryGetCurrentPattern(ValuePattern.Pattern, out pattern))
+        ControlType kind = element.Current.ControlType;
+        // Browsers offer sliders as text too, and quietly cut a number that is out of range.
+        bool measured = (kind == ControlType.Slider || kind == ControlType.Spinner) && element.TryGetCurrentPattern(RangeValuePattern.Pattern, out pattern);
+        if (!measured && element.TryGetCurrentPattern(ValuePattern.Pattern, out pattern))
         {
             ValuePattern value = (ValuePattern)pattern;
             if (value.Current.IsReadOnly) throw new InvalidOperationException("The selected field is read-only.");
@@ -1096,6 +1117,7 @@ internal static class FluffyDesktop
         if (IsPrivate(window)) return;
         AutomationElement root = AutomationElement.FromHandle(window);
         if (root == null) throw new InvalidOperationException("No accessibility tree available.");
+        bool windowInUse = IsWindowEnabled(window);
         List<ElementHint> hints = new List<ElementHint>();
         Queue<AutomationElement> pending = new Queue<AutomationElement>();
         Console.OutputEncoding = new UTF8Encoding(false);
@@ -1126,7 +1148,7 @@ internal static class FluffyDesktop
                 AutomationElement.AutomationElementInformation info = element.Cached;
                 System.Windows.Rect bounds = info.BoundingRectangle;
                 string name = NameOf(element, info);
-                if (!info.IsOffscreen && !info.IsPassword && info.IsEnabled && name.Length > 0 && !bounds.IsEmpty &&
+                if (!info.IsOffscreen && !info.IsPassword && Listed(info, windowInUse) && name.Length > 0 && !bounds.IsEmpty &&
                     bounds.Left >= frame.Left && bounds.Top >= frame.Top && bounds.Right <= frame.Right && bounds.Bottom <= frame.Bottom)
                 {
                     int x = (int)Math.Floor((bounds.Left - frame.Left) * imageWidth / (frame.Right - frame.Left));
@@ -1153,6 +1175,22 @@ internal static class FluffyDesktop
             }
             catch (ElementNotAvailableException) { }
             catch (InvalidOperationException) { }
+        }
+    }
+    // Windows centres many questions on the screen, away from the app that asks. Scold sees and uses only
+    // the chosen window, so such a question of the same app is moved in front of it, like a person would.
+    private static void BringDialogsInside(Rect frame)
+    {
+        if (IsWindowEnabled(target)) return;
+        foreach (IntPtr item in CaptionedWindows())
+        {
+            Rect place;
+            if (item == target || !BelongsToTarget(item) || IsPrivate(item) || !GetWindowRect(item, out place)) continue;
+            int w = place.Right - place.Left, h = place.Bottom - place.Top, wide = frame.Right - frame.Left, high = frame.Bottom - frame.Top;
+            if (place.Left >= frame.Left && place.Top >= frame.Top && place.Right <= frame.Right && place.Bottom <= frame.Bottom) continue;
+            if (w > wide || h > high) continue;
+            SetWindowPos(item, IntPtr.Zero, frame.Left + (wide - w) / 2, frame.Top + (high - h) / 2, 0, 0, 0x0001 | 0x0004 | 0x0010);
+            Thread.Sleep(60);
         }
     }
     // A window's own picture leaves out its dialogs, menus and drop-down lists. Add those in
@@ -1205,6 +1243,7 @@ internal static class FluffyDesktop
         if (IsPrivate(target)) throw new InvalidOperationException("Scold does not capture password managers.");
         Rect outer;
         if (!GetWindowRect(target, out outer)) throw new InvalidOperationException("The window has no bounds.");
+        BringDialogsInside(Bounds());
         int w = outer.Right - outer.Left, h = outer.Bottom - outer.Top;
         if (w < 2 || h < 2 || w > 8192 || h > 8192 || (long)w * h > 32000000)
             throw new InvalidOperationException("The window size is unsupported.");
@@ -1622,6 +1661,7 @@ internal static class FluffyDesktop
             if (args.Length == 4 && args[0] == "--elements-window")
             {
                 target = new IntPtr(Int64.Parse(args[1]));
+                BringDialogsInside(Bounds());
                 ListElements(target, Bounds(), Int32.Parse(args[2]), Int32.Parse(args[3]));
                 return 0;
             }
@@ -1684,8 +1724,8 @@ internal static class FluffyDesktop
             for (int actionIndex = 0; actionIndex < job.actions.Length; actionIndex++)
             {
                 DesktopAction action = job.actions[actionIndex];
-                outcome = "";
                 if (openBefore != null && actionIndex > 0) StopForNewWindow(openBefore, job.actions[actionIndex - 1], job.expect);
+                outcome = "";
                 Run(action);
                 if (strictBackground)
                 {
